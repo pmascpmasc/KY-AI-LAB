@@ -1,0 +1,15 @@
+{
+  "name": "ky-rover-01",
+  "version": "0.1.0",
+  "private": true,
+  "description": "KY ROVER-01 interactive stair-climbing simulator (concept; dimensions are assumptions)",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "esbuild": "0.25.10",
+    "three": "0.170.0"
+  },
+  "type": "module"
+}
