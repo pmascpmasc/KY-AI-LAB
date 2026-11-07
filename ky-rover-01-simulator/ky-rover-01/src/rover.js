@@ -148,30 +148,43 @@ export function buildRover() {
   const tIn = gz - P.trackW / 2; // inner face of the tracks
   const deckY = 0.125;
   const topY = 0.25;
+  // the body keeps its overhangs past the axles (as configure() in kin.js does for the collision outline): parts at
+  // the ends move with their axle by d, parts along the sides scale with the axle base by k (d = 0, k = 1 for the
+  // concept vehicle)
+  const d = (P.axle - 0.62) / 2;
+  const k = P.axle / 0.62;
+  const a2 = P.axle / 2;
+  // a rebuild starts from opaque shells, whatever X-RAY left on the shared materials
+  for (const m of [M.orange, M.shell]) {
+    if (m.transparent) m.needsUpdate = true;
+    Object.assign(m, {transparent: false, opacity: 1, depthWrite: true});
+  }
 
   // belly between the tracks: the lower part of the collision outline in kin.js
   const belly = extrudeXY(P.body.map(([x, y]) => [x, Math.min(y, deckY + 0.01)]), 2 * (tIn - 0.006), M.shell, 0.006);
   root.add(belly);
   shells.push(belly);
   // orange deck over everything
-  const deck = extrudeXY([[-0.39, deckY], [0.37, deckY], [0.37, topY], [-0.39, topY]], 0.6, M.orange, 0.012);
+  const deck = extrudeXY([[-0.39 - d, deckY], [0.37 + d, deckY], [0.37 + d, topY], [-0.39 - d, topY]], 0.6, M.orange, 0.012);
   root.add(deck);
   shells.push(deck);
   // dark nose and tail caps, chamfered on top
-  const nose = extrudeXY([[0.36, deckY], [0.47, deckY], [0.47, 0.215], [0.435, topY], [0.36, topY]], 0.59, M.shell, 0.01);
-  const tail = extrudeXY([[-0.46, deckY], [-0.38, deckY], [-0.38, topY], [-0.43, topY], [-0.46, 0.22]], 0.59, M.shell, 0.01);
+  const nose = extrudeXY([[0.36 + d, deckY], [0.47 + d, deckY], [0.47 + d, 0.215], [0.435 + d, topY], [0.36 + d, topY]], 0.59, M.shell, 0.01);
+  const tail = extrudeXY([[-0.46 - d, deckY], [-0.38 - d, deckY], [-0.38 - d, topY], [-0.43 - d, topY], [-0.46 - d, 0.22]], 0.59, M.shell, 0.01);
   root.add(nose, tail);
   shells.push(nose, tail);
   // side skirts over the road wheels, outboard of the tracks (4 plates a side)
   for (const sz of [-1, 1]) {
     for (let i = 0; i < 4; i++) {
-      const x = -0.21 + i * 0.14;
-      root.add(at(box(0.128, 0.11, 0.008, M.frame), x, 0.0, sz * (gz + P.trackW / 2 + 0.008)));
+      const x = k * (-0.21 + i * 0.14);
+      root.add(at(box(0.128 * k, 0.11, 0.008, M.frame), x, 0.0, sz * (gz + P.trackW / 2 + 0.008)));
     }
-    root.add(at(box(0.6, 0.016, 0.03, M.frame), 0, 0.064, sz * (gz + P.trackW / 2 + 0.006)));
+    root.add(at(box(0.6 * k, 0.016, 0.03, M.frame), 0, 0.064, sz * (gz + P.trackW / 2 + 0.006)));
     // lettering on the orange sides
-    const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.115), new THREE.MeshBasicMaterial({map: textTexture('KY ROVER-01'), transparent: true, depthWrite: false}));
-    lab.position.set(-0.02, 0.186, sz * 0.3015);
+    const ks = Math.min(1, k);
+    const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.46 * ks, 0.115 * ks), new THREE.MeshBasicMaterial({map: textTexture('KY ROVER-01'), transparent: true, depthWrite: false}));
+    lab.userData.own = true;
+    lab.position.set(-0.02 * k, 0.186, sz * 0.3015);
     if (sz < 0) lab.rotation.y = Math.PI;
     lab.renderOrder = 2;
     root.add(lab);
@@ -180,27 +193,27 @@ export function buildRover() {
   {
     const win = new THREE.Mesh(new THREE.ExtrudeGeometry(roundRect(-0.13, -0.05, 0.13, 0.05, 0.022), {depth: 0.012, bevelEnabled: false}), M.frame);
     win.rotation.y = Math.PI / 2;
-    win.position.set(0.47, 0.155, 0);
+    win.position.set(0.47 + d, 0.155, 0);
     const glass = new THREE.Mesh(new THREE.ExtrudeGeometry(roundRect(-0.115, -0.038, 0.115, 0.038, 0.016), {depth: 0.004, bevelEnabled: false}), M.glass);
     glass.rotation.y = Math.PI / 2;
-    glass.position.set(0.481, 0.155, 0);
+    glass.position.set(0.481 + d, 0.155, 0);
     root.add(win, glass);
     for (const z of [-0.062, 0.062]) {
       const l = cyl(0.022, 0.01, M.steel);
       l.rotation.set(0, 0, Math.PI / 2);
       const g = cyl(0.016, 0.012, M.lens);
       g.rotation.set(0, 0, Math.PI / 2);
-      root.add(at(l, 0.484, 0.155, z), at(g, 0.487, 0.155, z));
+      root.add(at(l, 0.484 + d, 0.155, z), at(g, 0.487 + d, 0.155, z));
     }
-    for (const z of [-0.13, 0.13]) root.add(at(box(0.006, 0.012, 0.075, M.led), 0.473, 0.075, z));
+    for (const z of [-0.13, 0.13]) root.add(at(box(0.006, 0.012, 0.075, M.led), 0.473 + d, 0.075, z));
   }
   // deck top: hatch, two handles, e-stop, antenna, LiDAR
-  root.add(at(box(0.2, 0.006, 0.14, M.frame), -0.24, topY + 0.003, 0.11));
+  root.add(at(box(0.2 * k, 0.006, 0.14, M.frame), -0.24 * k, topY + 0.003, 0.11));
   for (const z of [-0.14, 0.12]) {
     const h = new THREE.Group();
     const r = 0.011;
-    const x0 = -0.2;
-    const x1 = 0.04;
+    const x0 = -0.2 * k;
+    const x1 = 0.04 * k;
     const hy = 0.065;
     h.add(at(cyl(r, 0.01, M.frame), 0, 0, 0));
     const post = (x) => at(new THREE.Mesh(new THREE.CylinderGeometry(r, r, hy, 16), M.frame), x, topY + hy / 2, z);
@@ -213,7 +226,7 @@ export function buildRover() {
   }
   const estop = new THREE.Group();
   {
-    estop.position.set(-0.34, topY, 0.19);
+    estop.position.set(-0.34 - d, topY, 0.19);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.044, 0.014, 40), M.yellow);
     base.position.y = 0.007;
     estop.add(base);
@@ -231,14 +244,14 @@ export function buildRover() {
   }
   {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.03, 20), M.frame);
-    base.position.set(-0.415, topY + 0.015, -0.25);
+    base.position.set(-0.415 - d, topY + 0.015, -0.25);
     const whip = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0075, 0.27, 12), M.rubber);
-    whip.position.set(-0.415, topY + 0.03 + 0.135, -0.25);
+    whip.position.set(-0.415 - d, topY + 0.03 + 0.135, -0.25);
     root.add(base, whip);
   }
   const lidar = new THREE.Group();
   {
-    lidar.position.set(0.19, topY, 0);
+    lidar.position.set(0.19 + d, topY, 0);
     const plate = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.008, 0.15), M.frame);
     plate.position.y = 0.004;
     const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.053, 0.055, 0.016, 48), M.steel);
@@ -260,8 +273,8 @@ export function buildRover() {
       root.add(at(cyl(rWheel, P.trackW * 0.86, M.wheel), a[0], a[1], z));
       root.add(at(cyl(rWheel * 0.55, P.trackW * 0.9, M.frame), a[0], a[1], z));
     }
-    for (let i = 0; i < 4; i++) root.add(at(cyl(0.04, P.trackW * 0.8, M.wheel, 24), -0.21 + i * 0.14, -rWheel + 0.04, z));
-    for (const x of [-0.12, 0.12]) root.add(at(cyl(0.022, P.trackW * 0.7, M.wheel, 20), x, rWheel - 0.022, z));
+    for (let i = 0; i < 4; i++) root.add(at(cyl(0.04, P.trackW * 0.8, M.wheel, 24), -(a2 - 0.1) + (i * 2 * (a2 - 0.1)) / 3, -rWheel + 0.04, z));
+    for (const x of [-(a2 - 0.19), a2 - 0.19]) root.add(at(cyl(0.022, P.trackW * 0.7, M.wheel, 20), x, rWheel - 0.022, z));
   }
   const mainPath = beltPath(AXLE_R, rPath, AXLE_F, rPath);
   const nMain = Math.round(mainPath.L / 0.04);
@@ -273,7 +286,7 @@ export function buildRover() {
   // flippers: a group per flipper at its pivot, local +x along the flipper
   const flippers = [];
   const plateShape = capsule(0.078, 0.046, P.flipL);
-  plateShape.holes.push(roundRect(0.1, -0.024, 0.24, 0.024, 0.022));
+  plateShape.holes.push(roundRect(0.1, -0.024, P.flipL - 0.1, 0.024, 0.022));
   const plateGeo = new THREE.ExtrudeGeometry(plateShape, {depth: 0.008, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1});
   const flipMat = std({color: '#2d2f33', roughness: 0.5, metalness: 0.55, emissive: new THREE.Color(ACCENT), emissiveIntensity: 0});
   for (const end of ['F', 'R']) {
@@ -300,11 +313,12 @@ export function buildRover() {
   root.add(flipPadMesh);
   flipPads.push(flipPadMesh);
 
-  // X-RAY internals: battery, two drive motors at the rear sprockets, two flipper actuators, the compute box
-  inner.add(at(box(0.36, 0.1, 0.26, M.battery), -0.06, 0.035, 0));
+  // X-RAY internals: battery (it carries most of the mass, so it sits where the centre of mass says), two drive
+  // motors at the rear sprockets, two flipper actuators, the compute box
+  inner.add(at(box(0.36 * k, 0.1, 0.26, M.battery), -0.06 * k + (P.com[0] - 0.01), 0.035 + (P.com[1] - 0.07) * 0.5, 0));
   for (const z of [-0.12, 0.12]) inner.add(at(cyl(0.045, 0.11, M.motor), AXLE_R[0], 0, z));
   for (const x of [AXLE_F[0], AXLE_R[0]]) inner.add(at(cyl(0.032, 0.3, M.inner, 24), x, 0.0, 0));
-  inner.add(at(box(0.12, 0.04, 0.16, M.inner), 0.24, 0.09, 0));
+  inner.add(at(box(0.12, 0.04, 0.16, M.inner), 0.24 + d, 0.09, 0));
 
   root.traverse((o) => {
     if (o.isMesh) {
@@ -368,11 +382,11 @@ export function buildRover() {
   }
   // anchors for labels, in the body frame
   const anchors = {
-    estop: [-0.34, topY + 0.05, 0.19],
-    lidar: [0.19, topY + 0.09, 0],
-    camera: [0.49, 0.155, 0.06],
+    estop: [-0.34 - d, topY + 0.05, 0.19],
+    lidar: [0.19 + d, topY + 0.09, 0],
+    camera: [0.49 + d, 0.155, 0.06],
     flipper: null, // follows the front-right flipper tip
-    track: [-0.05, -0.1, gz + 0.06],
+    track: [-0.05 * k, -0.1, gz + 0.06],
   };
-  return {root, update, anchors, lidarMount: [0.19, topY + 0.05, 0], cams: [[0.487, 0.155, -0.062], [0.487, 0.155, 0.062]], materials: M};
+  return {root, update, anchors, lidarMount: [0.19 + d, topY + 0.05, 0], cams: [[0.487 + d, 0.155, -0.062], [0.487 + d, 0.155, 0.062]], materials: M};
 }

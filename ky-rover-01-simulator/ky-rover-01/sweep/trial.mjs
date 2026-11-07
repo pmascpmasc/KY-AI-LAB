@@ -1,16 +1,13 @@
 // One design, one obstacle, one flipper policy -> did it get over, and how safely. Then a whole design evaluated
 // over a set of stairs and single steps, each with the best policy from a small grid.
 //
-// The flipper controller here is generic on purpose: the page's AUTO schedule is hand-tuned to one staircase and one
-// vehicle, so comparing designs with it would only measure that tuning. This one reads where the vehicle is relative
-// to the obstacle's first edge (a, height h1) and top edge (b) and works its angles out from the vehicle's own
-// geometry, with three free numbers per climb (upOff, catch, push) and one per descent (k) that the grid search picks
-// per design.
-import {P, AXLE_F, AXLE_R, bodyToWorld, configure, contactsOf, createSim, readouts, setTerrain, stairsTreads, step} from '../src/kin.js';
+// The flipper controller is the page's AUTO controller, flipperAuto() in src/kin.js: generic, worked out from each
+// vehicle's own geometry, with four free numbers per design (upOff, catch, push for climbing; k for backing down)
+// that the grid search below picks.
+import {P, AXLE_F, AXLE_R, STOW, bodyToWorld, configure, contactsOf, createSim, flipperAuto, readouts, setTerrain, stairsTreads, step} from '../src/kin.js';
 
 const D2R = Math.PI / 180;
 export const DT = Number(process.env.SWEEP_DT) || 1 / 60; // s; 1/60 checked against 1/120 on the baseline
-const STOW = 25;
 const SPEED = 0.25; // m/s on every obstacle: the page's AUTO stair speed
 
 // ------------------------------------------------------------ obstacles; a, b: first and top edge x; sigma: slope of
@@ -23,46 +20,6 @@ export const OB = {
     return {kind: 'ramp', name: `ramp ${deg}`, treads: [{x0: -50, x1: 0, y: 0}, {x0: 0, x1: len, y: 0, k}, {x0: len, x1: 50, y: len * k}], a: 0, b: len, h1: 0, sigma: deg};
   },
 };
-const sigAt = (o, x) => (x > o.a && x < o.b ? o.sigma : 0);
-// under the rear flipper: once the rear axle is over the obstacle, the flight behind it is the obstacle line
-const sigRear = (o, rx) => (rx > o.a && rx < o.b + 0.1 ? o.sigma : 0);
-
-// ------------------------------------------------------------ the generic controller: [front, rear] targets in deg
-function control(s, o, pol, dir, mem) {
-  const beta = Math.asin((P.rRoot - P.rTip) / P.flipL) / D2R; // the flipper underside rises by beta toward its tip
-  const fx = bodyToWorld(s, AXLE_F)[0];
-  const rx = bodyToWorld(s, AXLE_R)[0];
-  const th = s.th;
-  let f;
-  let r;
-  if (dir > 0) {
-    // hooking angle: the tip pulley's underside 30 mm above the first edge (the edge height comes from the sensors)
-    const need = Math.asin(Math.min(1, Math.max(-1, (o.h1 + 0.03 - P.rMain + P.rTip) / P.flipL))) / D2R;
-    const up = Math.min(70, Math.max(15, need)) + pol.upOff;
-    // once a front flipper presses on the first edge (felt as motor current), stop hooking and lever the front up
-    if (!mem.hooked && s.cs.some((c) => c.part === 'ff' && c.nose && c.x <= o.a + 0.01)) mem.hooked = true;
-    if (fx < o.a - P.flipL - 0.35) f = STOW;
-    else if (fx < o.a + 0.02 && !mem.hooked) f = up; // reach up and hook the first edge
-    else if (fx < o.b - 0.15) f = sigAt(o, fx + 0.2) - th - beta; // lie along the obstacle line
-    else if (fx < o.b + 0.45) f = pol.catch; // over the top: reach down to catch the nose-over
-    else f = STOW;
-    if (rx < o.a - 0.4) r = STOW;
-    else if (rx < o.b + 0.05 || th > 4) r = th - sigRear(o, rx) - beta - pol.push; // lie along what is behind, pressing
-    else r = STOW;
-  } else {
-    if (rx > o.b + 0.25 && th < 4) r = STOW;
-    // backing over the top: reach down to the flight behind, further the flatter the body still is, so the hull is
-    // lowered onto the stair line instead of dropping onto it
-    else if (th < o.sigma - 2 && rx > o.a) r = th - o.sigma - beta - pol.k * (o.sigma - th);
-    else if (rx > o.a - 0.05) r = th - sigRear(o, rx) - beta;
-    else r = th < 3 ? STOW : th - beta;
-    if (fx > o.b + 0.3 && th < 4 && rx > o.b + 0.25) f = STOW;
-    else if (fx > o.a + 0.25) f = sigAt(o, fx - 0.1) - th - beta;
-    else f = 30; // lift off the first edge at the bottom
-  }
-  return [f, r];
-}
-
 // ------------------------------------------------------------ one trial
 // ok: reached the far end and settled level. safe: no free tip (COM outside the support) over 15 deg, and on a
 // flight (both axles over the obstacle) a rear tip-over margin above 5 deg.
@@ -85,7 +42,7 @@ export function trial(design, o, pol, dir, onFrame) {
   const mem = {};
   const res = (ok, why) => ({ok, why, safe: ok && freeTip <= 15 && minBack > 5, freeTip: +freeTip.toFixed(1), minBack: minBack === 99 ? null : +minBack.toFixed(1), torque: +torque.toFixed(1), t: +s.t.toFixed(1)});
   for (let t = 0; t < 70; t += DT) {
-    [inp.fCmd, inp.rCmd] = control(s, o, pol, dir, mem);
+    [inp.fCmd, inp.rCmd] = flipperAuto(s, o, pol, dir, mem);
     step(s, inp, DT);
     if (s.stall) {
       stallT += DT;
@@ -105,7 +62,7 @@ export function trial(design, o, pol, dir, onFrame) {
     if (s.atEnd) {
       inp.drive = 0;
       for (let k = 0; k < 180; k++) {
-        [inp.fCmd, inp.rCmd] = control(s, o, pol, dir, mem);
+        [inp.fCmd, inp.rCmd] = flipperAuto(s, o, pol, dir, mem);
         step(s, inp, DT);
       }
       return res(Math.abs(s.th) < 1, Math.abs(s.th) < 1 ? '' : 'not level');

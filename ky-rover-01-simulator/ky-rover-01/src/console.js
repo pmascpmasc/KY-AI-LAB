@@ -1,7 +1,7 @@
 // The console, laid out at 1600 x 900: header, vehicle state, flippers, drive, stability schematic, power, views,
 // the course profile and the callouts with leaders into the 3D model. update() redraws every live part from the
 // simulation state and its readouts; nothing here computes physics.
-import {P, STAIRS, SLOPE, outlines} from './kin.js';
+import {DESIGNS, P, STAIRS, SLOPE, outlines} from './kin.js';
 
 export const C = {ink: '#24272b', mute: '#868c93', faint: '#d3d7db', line: '#e0e3e6', panel: 'rgba(250,251,252,.94)', ac: '#e8742c', green: '#2f9e6a', red: '#d23a2e'};
 export const VIEWS = ['hero', 'side', 'front', 'top', 'flipper', 'chase', 'stairs'];
@@ -92,6 +92,9 @@ export function createConsole(app) {
   add(`<div style="position:absolute;left:156px;top:56px;font-size:15px;font-weight:600;letter-spacing:4px">自主越野車 · 爬階模擬器 <span class="mo" style="font-size:10px;letter-spacing:2px;color:${C.mute};margin-left:8px">STAIR-CLIMBING SIMULATOR</span></div>`);
   add(`<div style="position:absolute;right:24px;top:20px;padding:6px 12px;border:1px dashed ${C.ac};border-radius:5px;font-size:12px;font-weight:600;color:${C.ink};background:rgba(255,255,255,.8)">概念示意｜所有尺寸為假設值，待工程驗證</div>`);
   add(`<div class="mo" style="position:absolute;right:24px;top:56px;font-size:10px;letter-spacing:1.4px;color:${C.mute}">${P.steps} 階 · 級高 ${P.rise * 1000} mm · 級深 ${P.run * 1000} mm · 斜率 ${SLOPE.toFixed(1)}°</div>`);
+  // the vehicle: the concept's proportions, or the sweep's recommendation (sweep/RESULTS.md)
+  add(`<div class="k" style="left:640px;top:12px">車輛設計<em>DESIGN</em></div>`);
+  Object.entries(DESIGNS).forEach(([id, d], i) => button('design-' + id, 640 + i * 178, 32, 172, `${d.name}<span class="mo" style="font-size:9.5px;font-weight:500;opacity:.75">${d.note}</span>`));
   els.tour = add(`<div class="tour"><i></i><span>自動導覽中 · 點任意處接手</span></div>`);
   els.banner = add(`<div class="banner"></div>`);
 
@@ -119,9 +122,12 @@ export function createConsole(app) {
     s.appendChild(arm);
     s.appendChild(svgEl('circle', {cx: 60, cy: 52, r: 6, fill: C.ink}));
     ui.appendChild(s);
-    add(`<div class="k" style="left:${cx - 60}px;top:476px;width:120px;text-align:center">${label}</div>`);
-    const val = add(`<div class="mo" style="position:absolute;left:${cx - 60}px;top:490px;width:120px;text-align:center;font-size:17px;font-weight:700">0°</div>`);
-    return {arm, tgt, val, flip: label.startsWith('後')};
+    // the arm sweeps one side only (front: right, rear: left, at most 70 deg), so the text sits on the other side
+    const flip = label.startsWith('後');
+    const pos = flip ? `left:${cx - 8}px;width:70px;text-align:right` : `left:${cx - 62}px;width:70px;text-align:left`;
+    add(`<div class="k" style="${pos};top:476px">${label}</div>`);
+    const val = add(`<div class="mo" style="position:absolute;${pos};top:490px;font-size:17px;font-weight:700">0°</div>`);
+    return {arm, tgt, val, flip};
   };
   els.dF = dial(98, '前臂 FRONT');
   els.dR = dial(250, '後臂 REAR');
@@ -359,6 +365,7 @@ export function createConsole(app) {
     mark.setAttribute('transform', `translate(${cxs(s.X).toFixed(1)} 0)`);
     mark.lastChild.setAttribute('cy', ptY(s.th).toFixed(1));
     // views and displays
+    for (const id in DESIGNS) els['design-' + id].classList.toggle('on', st.design === id);
     for (const v of VIEWS) els['view-' + v].classList.toggle('on', st.view === v);
     for (const k of DISPLAY) els['disp-' + k].classList.toggle('on', !!st.disp[k]);
     els.tour.classList.toggle('on', st.tour);

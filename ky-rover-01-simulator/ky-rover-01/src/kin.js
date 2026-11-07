@@ -57,7 +57,14 @@ function makeTerrain(treads) {
     t.edge = !p ? null : tY(p, p.x1) < t.y - 1e-9 ? 'riser' : (p.k || 0) > (t.k || 0) + 1e-9 ? 'crest' : null;
   });
   const noses = treads.filter((t) => t.edge).map((t) => [t.x0, t.y]);
-  return {treads, noses, top: noses.length ? noses[noses.length - 1][0] : 0, height: treads[treads.length - 1].y};
+  // what the flipper controller needs to know about the obstacle (from the map, or the LiDAR in a real vehicle):
+  // a, b: first and top edge x; h1: height of the first edge; sigma: slope of the line through them (deg)
+  const t1 = treads[1];
+  const a = t1 ? t1.x0 : 0;
+  const b = noses.length ? noses[noses.length - 1][0] : a;
+  const yb = (treads.find((t) => t.x0 === b) || t1 || treads[0]).y;
+  const feat = {a, b, h1: t1 ? t1.y - tY(treads[0], a) : 0, sigma: b > a ? Math.atan2(yb - t1.y, b - a) / D2R : 0};
+  return {treads, noses, feat, top: noses.length ? noses[noses.length - 1][0] : 0, height: treads[treads.length - 1].y};
 }
 export function stairsTreads(rise, run, steps) {
   const treads = [{x0: -50, x1: 0, y: 0}];
@@ -254,28 +261,69 @@ export function blockOf(cs, dir) {
   return null;
 }
 
-// ------------------------------------------------------------ the AUTO flipper controller (by course position)
-// keyframes [X, front, rear] for climbing (dir +1) and for backing down (dir -1)
-const AUTO_UP = [[-9, 25, 25], [-0.85, 25, 25], [-0.6, 40, 20], [-0.36, 40, 20], [-0.16, 8, 20], [-0.1, 4, 20], [0.1, -7, -7], [1.0, -7, -7], [1.22, -45, -7], [1.55, -45, -7], [1.85, 25, 25]];
-const AUTO_DN = [[-9, 25, 25], [-0.45, 25, 25], [-0.15, 30, -7], [0.5, -7, -7], [1.1, -7, -7], [1.3, -7, -45], [1.85, -7, -45], [2.15, 25, 25]];
-const smooth = (u) => u * u * (3 - 2 * u);
-export function autoFlippers(X, dir) {
-  const K = dir < 0 ? AUTO_DN : AUTO_UP;
-  for (let i = 0; i < K.length - 1; i++) {
-    const [xa, fa, ra] = K[i];
-    const [xb, fb, rb] = K[i + 1];
-    if (X <= xb) {
-      const u = smooth(Math.min(1, Math.max(0, (X - xa) / (xb - xa))));
-      return [fa + (fb - fa) * u, ra + (rb - ra) * u];
-    }
+// ------------------------------------------------------------ the AUTO flipper controller
+// Generic: it reads where the vehicle is relative to the obstacle's first edge (o.a, height o.h1) and top edge (o.b)
+// and works its angles out from this vehicle's own geometry, so any design in DESIGNS (and any design the sweep
+// tries) runs on it. Four numbers per design (pol) are picked by the sweep's grid search: upOff (extra hook angle),
+// catch (front flipper angle over the top), push (rear flipper press while climbing), k (rear flipper feedback while
+// backing down). mem keeps whether a front flipper has hooked the first edge. Returns [front, rear] targets, deg.
+export const STOW = 25;
+const sigAt = (o, x) => (x > o.a && x < o.b ? o.sigma : 0);
+// under the rear flipper: once the rear axle is over the obstacle, the flight behind it is the obstacle line
+const sigRear = (o, rx) => (rx > o.a && rx < o.b + 0.1 ? o.sigma : 0);
+export function flipperAuto(s, o, pol, dir, mem) {
+  const beta = Math.asin((P.rRoot - P.rTip) / P.flipL) / D2R; // the flipper underside rises by beta toward its tip
+  const fx = bodyToWorld(s, AXLE_F)[0];
+  const rx = bodyToWorld(s, AXLE_R)[0];
+  const th = s.th;
+  let f;
+  let r;
+  if (dir > 0) {
+    // hooking angle: the tip pulley's underside 30 mm above the first edge (the edge height comes from the sensors)
+    const need = Math.asin(Math.min(1, Math.max(-1, (o.h1 + 0.03 - P.rMain + P.rTip) / P.flipL))) / D2R;
+    const up = Math.min(70, Math.max(15, need)) + pol.upOff;
+    // once a front flipper presses on the first edge (felt as motor current), stop hooking and lever the front up;
+    // back on the approach, start over
+    if (fx < o.a - P.flipL - 0.35) mem.hooked = false;
+    if (!mem.hooked && s.cs.some((c) => c.part === 'ff' && c.nose && c.x <= o.a + 0.01)) mem.hooked = true;
+    if (fx < o.a - P.flipL - 0.35) f = STOW;
+    else if (fx < o.a + 0.02 && !mem.hooked) f = up; // reach up and hook the first edge
+    else if (fx < o.b - 0.15) f = sigAt(o, fx + 0.2) - th - beta; // lie along the obstacle line
+    else if (fx < o.b + 0.45) f = pol.catch; // over the top: reach down to catch the nose-over
+    else f = STOW;
+    if (rx < o.a - 0.4) r = STOW;
+    else if (rx < o.b + 0.05 || th > 4) r = th - sigRear(o, rx) - beta - pol.push; // lie along what is behind, pressing
+    else r = STOW;
+  } else {
+    if (rx > o.b + 0.25 && th < 4) r = STOW;
+    // backing over the top: reach down to the flight behind, further the flatter the body still is, so the hull is
+    // lowered onto the stair line instead of dropping onto it
+    else if (th < o.sigma - 2 && rx > o.a) r = th - o.sigma - beta - pol.k * (o.sigma - th);
+    else if (rx > o.a - 0.05) r = th - sigRear(o, rx) - beta;
+    else r = th < 3 ? STOW : th - beta;
+    if (fx > o.b + 0.3 && th < 4 && rx > o.b + 0.25) f = STOW;
+    else if (fx > o.a + 0.25) f = sigAt(o, fx - 0.1) - th - beta;
+    else f = 30; // lift off the first edge at the bottom
   }
-  const l = K[K.length - 1];
-  return [l[1], l[2]];
+  return [f, r];
+}
+
+// ------------------------------------------------------------ the vehicles on the page
+// concept: the proportions of the reference render. sweep: the recommendation of sweep/RESULTS.md for a ~1.5 m
+// vehicle. pol: each one's best controller numbers for the page's staircase, from the sweep's grid search.
+export const DESIGNS = {
+  concept: {name: '原始概念', note: '臂 340 · 軸距 620', over: {}, pol: {upOff: 0, catch: -70, push: 15, k: 1.5}},
+  sweep: {name: '掃描建議', note: '臂 440 · 軸距 500', over: {flipL: 0.44, axle: 0.5, com: [0.04, 0.03]}, pol: {upOff: 10, catch: -30, push: 15, k: 0.5}},
+};
+export let DESIGN = DESIGNS.concept;
+export function useDesign(id) {
+  DESIGN = DESIGNS[id];
+  configure(DESIGN.over);
 }
 
 // ------------------------------------------------------------ the simulation step
 export function createSim(X = -1.6) {
-  const s = {X, th: 0, h: P.rMain, phF: 25, phR: 25, v: 0, odo: 0, dir: 1, stall: null, estop: false, t: 0};
+  const s = {X, th: 0, h: P.rMain, phF: 25, phR: 25, v: 0, odo: 0, dir: 1, stall: null, estop: false, t: 0, mem: {}, fA: STOW, rA: STOW};
   const comps = components(s.phF, s.phR);
   const p0 = settle(comps, X, 0, 60);
   Object.assign(s, {th: p0.th, h: p0.h, pose: p0, cs: contactsOf(p0)});
@@ -287,7 +335,9 @@ const toward = (a, b, d) => (Math.abs(b - a) <= d ? b : a + Math.sign(b - a) * d
 export function step(s, inp, dt) {
   s.t += dt;
   if (inp.drive) s.dir = inp.drive;
-  const [fA, rA] = autoFlippers(s.X, s.dir);
+  const [fA, rA] = flipperAuto(s, STAIRS.feat, DESIGN.pol, s.dir, s.mem);
+  s.fA = fA;
+  s.rA = rA;
   const fT = inp.auto ? fA : inp.fCmd;
   const rT = inp.auto ? rA : inp.rCmd;
   const lim = (v) => Math.min(P.flipLim[1], Math.max(P.flipLim[0], v));
@@ -337,9 +387,11 @@ export function bodyToWorld(s, p) {
   const n = Math.sin(s.th * D2R);
   return [s.X + p[0] * c - p[1] * n, s.h + p[0] * n + p[1] * c];
 }
-// support: the contacts that count as holding the vehicle up (defaults to the step's own; the design sweep passes a
-// looser set so a flipper bearing load a hair above the ground still counts)
-export function readouts(s, support = s.cs) {
+// support: the contacts that count as holding the vehicle up. A flipper pressing on a step can sit up to one tipping
+// step (0.1 deg, ~1.6 mm at its tip) above it while carrying load, more than contactsOf's 1.5 mm default, so the
+// support set uses 4 mm. Readouts never feed back into step(), so this changes what the panels show, not the motion.
+export const SUPPORT_TOL = 0.004;
+export function readouts(s, support = contactsOf(s.pose, SUPPORT_TOL)) {
   const g = 9.81;
   const com = bodyToWorld(s, P.com);
   const sup = support.length ? support : [{x: com[0], y: 0}];

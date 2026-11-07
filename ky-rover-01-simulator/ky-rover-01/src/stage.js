@@ -85,8 +85,8 @@ export function createStage(canvas) {
     scene.add(w);
   }
 
-  // the rover
-  const rover = buildRover();
+  // the rover (rebuilt when the page switches design)
+  let rover = buildRover();
   scene.add(rover.root);
 
   // LiDAR: 16 channels, -15..+15 deg, 3 deg azimuth steps, ray-cast against the floor and the step blocks
@@ -168,8 +168,8 @@ export function createStage(canvas) {
   }
 
   // stereo camera field of view: two frusta, 70 x 45 deg, 1.2 m deep, in the body frame
-  const fov = new THREE.Group();
-  {
+  function makeFov() {
+    const fov = new THREE.Group();
     const v = [];
     const d = 1.2;
     const hx = Math.tan(35 * D2R) * d;
@@ -185,9 +185,27 @@ export function createStage(canvas) {
     face.rotation.y = Math.PI / 2;
     face.position.set(rover.cams[0][0] + d, rover.cams[0][1], 0);
     fov.add(face);
+    fov.visible = false;
+    return fov;
   }
-  fov.visible = false;
+  let fov = makeFov();
   rover.root.add(fov);
+  // a new vehicle from the current P: drop the old meshes (shared materials stay), build, re-attach the camera view
+  function rebuild() {
+    scene.remove(rover.root);
+    rover.root.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.userData.own) {
+        o.material.map?.dispose();
+        o.material.dispose();
+      }
+    });
+    rover = buildRover();
+    scene.add(rover.root);
+    fov = makeFov();
+    rover.root.add(fov);
+    lastScan = -1;
+  }
 
   // camera
   const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 60);
@@ -241,5 +259,7 @@ export function createStage(canvas) {
     camera.lookAt(...cam.target);
     renderer.render(scene, camera);
   }
-  return {frame, resize, setQuality, toScreen, rover, renderer};
+  return {frame, resize, setQuality, toScreen, rebuild, renderer, get rover() {
+    return rover;
+  }};
 }

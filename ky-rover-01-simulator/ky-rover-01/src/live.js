@@ -1,7 +1,7 @@
 // The page you drive. The simulation runs at a fixed 120 Hz; buttons, sliders, keys, a drag orbit and a wheel zoom
 // steer it. Left alone it tours itself with a cursor that presses the same buttons; any click, drag, wheel or key hands
 // control to the visitor, and 25 s of quiet hands it back.
-import {P, AXLE_F, autoFlippers, bodyToWorld, createSim, readouts, step, tipF} from './kin.js';
+import {P, AXLE_F, DESIGNS, bodyToWorld, createSim, readouts, step, tipF, useDesign} from './kin.js';
 import {createConsole, DISPLAY, VIEWS} from './console.js';
 import {createStage} from './stage.js';
 
@@ -92,6 +92,18 @@ export function runLive() {
     },
   };
   for (const v of VIEWS) A['view-' + v] = () => ((view = v), Object.assign(orbit, {az: 0, el: 0, k: 1}));
+  // switching design rebuilds the vehicle and starts it again at the bottom of the course
+  let design = 'concept';
+  for (const id in DESIGNS) A['design-' + id] = () => {
+    if (id === design) return;
+    design = id;
+    useDesign(id);
+    st.rebuild();
+    Object.assign(s, createSim(P.xMin + 0.3), {atEnd: false, stall: null, vg: 0, gov: false});
+    inp.drive = 0;
+    inp.fCmd = inp.rCmd = 25;
+    ui.clearTrace();
+  };
   for (const k of DISPLAY) A['disp-' + k] = () => (disp[k] = disp[k] ? 0 : 1);
   for (const id in A) {
     const n = ui.els[id];
@@ -290,8 +302,7 @@ export function runLive() {
     camPos = camPos ? camPos.map((p, i) => p + (want[i] - p) * k) : want;
     camTgt = camTgt ? camTgt.map((p, i) => p + (v.t[i] - p) * k) : v.t.slice();
     st.frame(s, {pos: camPos, target: camTgt}, {t: T, xray: dispE.xray > 0.02 ? dispE.xray : 0, lidar: dispE.lidar, camfov: dispE.camfov, flipGlow: glow});
-    const [fA, rA] = autoFlippers(s.X, s.dir);
-    ui.update(s, r, {auto: inp.auto, fT: inp.auto ? fA : inp.fCmd, rT: inp.auto ? rA : inp.rCmd, drive: inp.drive, speed: inp.speed, view, disp, tour: tour.on});
+    ui.update(s, r, {auto: inp.auto, fT: inp.auto ? s.fA : inp.fCmd, rT: inp.auto ? s.rA : inp.rCmd, drive: inp.drive, speed: inp.speed, view, disp, tour: tour.on, design});
     // callouts follow their parts on screen
     const tip = tipF(s.phF);
     const an = st.rover.anchors;
