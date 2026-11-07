@@ -8,7 +8,9 @@
 //  3. the solver lays the hull along the stair line: mid-flight, with both flippers aligned to the track underside,
 //     the pitch settles at atan(rise/run) (AUTO may hold it lower on purpose: its rear flippers press while climbing);
 //  4. with the flippers folded up out of the way, the bare tracks cannot climb the first 170 mm riser (so the flippers
-//     are what make it a stair-climber).
+//     are what make it a stair-climber);
+//  5. parked under AUTO while backing over the top edge (where the rear flipper reaches deepest), the hull stays put:
+//     its pitch moves less than 5 deg in 4 s.
 import {DESIGNS, P, SLOPE, STAIRS, createSim, step, readouts, groundAt, outlines, useDesign} from './src/kin.js';
 
 const dt = 1 / 120;
@@ -110,6 +112,19 @@ console.log(`\n== ${DESIGNS[id].name} (${DESIGNS[id].note})`);
   const s = createSim(-1.6);
   drive(s, {drive: 1, speed: 1, auto: false, fCmd: 70, rCmd: 70}, (s) => s.X > 0.2, 15);
   ok(s.X < 0 && s.stall, `flippers folded (+70 deg): bare tracks stuck at the first riser (X ${s.X.toFixed(3)} m, stall: ${s.stall ? s.stall.part + '/' + s.stall.why : 'none'})`);
+}
+
+// 5. parked at the top edge on the way down
+{
+  let worst = 0;
+  for (const stopX of [1.85, 1.75, 1.7, 1.62]) {
+    const s = createSim(P.xMax);
+    drive(s, {drive: -1, speed: 1, auto: true}, (s) => s.X <= stopX, 30);
+    const th0 = s.th;
+    const log = drive(s, {drive: 0, speed: 1, auto: true}, () => false, 4);
+    worst = Math.max(worst, th0 - log.minPitch, log.maxPitch - th0);
+  }
+  ok(worst < 5, `parked under AUTO at the top edge on the way down, the hull stays put (largest pitch change in 4 s: ${worst.toFixed(1)} deg)`);
 }
 }
 

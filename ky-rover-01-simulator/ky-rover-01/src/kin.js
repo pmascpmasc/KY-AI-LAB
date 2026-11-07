@@ -335,7 +335,10 @@ const toward = (a, b, d) => (Math.abs(b - a) <= d ? b : a + Math.sign(b - a) * d
 export function step(s, inp, dt) {
   s.t += dt;
   if (inp.drive) s.dir = inp.drive;
-  const [fA, rA] = flipperAuto(s, STAIRS.feat, DESIGN.pol, s.dir, s.mem);
+  let [fA, rA] = flipperAuto(s, STAIRS.feat, DESIGN.pol, s.dir, s.mem);
+  // AUTO moves the flippers as part of a traverse. Parked (no drive asked, tracks at rest) it holds them: its angles
+  // assume the vehicle keeps moving, and held still at the top edge the deep rear reach would lift the tail
+  if (!inp.drive && s.v === 0) [fA, rA] = [s.phF, s.phR];
   s.fA = fA;
   s.rA = rA;
   const fT = inp.auto ? fA : inp.fCmd;
