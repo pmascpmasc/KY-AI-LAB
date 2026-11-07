@@ -31,6 +31,7 @@ export const P = {
   vStair: 0.25, // m/s, AUTO speed limit near and on the stairs
   stairZone: [-0.95, 2.25], // m, body origin X where the limit applies
   mu: 0.06, // rolling resistance coefficient on concrete
+  muTrack: 0.7, // traction coefficient, rubber track on dry concrete (assumed); limits smooth slopes, not stair noses
   eta: 0.72, // drive train efficiency, battery to belt
   vBus: 48, // V
   // the staircase in the scene
@@ -44,23 +45,53 @@ export const P = {
 
 export const SLOPE = Math.atan2(P.rise, P.run) / D2R; // 31.26 deg
 
-// ------------------------------------------------------------ terrain: floor, treads, landing (a step function)
-export const STAIRS = (() => {
+// ------------------------------------------------------------ terrain: a list of treads {x0, x1, y, k?}, each a straight
+// segment starting at height y with slope k (k omitted = level). A step up between treads is a vertical riser.
+// The page uses the staircase below; the design sweep swaps in other terrain with setTerrain().
+const tY = (t, x) => t.y + (t.k || 0) * (x - t.x0);
+function makeTerrain(treads) {
+  // a tread's left end is a convex edge when a riser rises to it ('riser', a stair nose the grousers hook on) or the
+  // slope eases there ('crest', the top of a ramp)
+  treads.forEach((t, i) => {
+    const p = treads[i - 1];
+    t.edge = !p ? null : tY(p, p.x1) < t.y - 1e-9 ? 'riser' : (p.k || 0) > (t.k || 0) + 1e-9 ? 'crest' : null;
+  });
+  const noses = treads.filter((t) => t.edge).map((t) => [t.x0, t.y]);
+  return {treads, noses, top: noses.length ? noses[noses.length - 1][0] : 0, height: treads[treads.length - 1].y};
+}
+export function stairsTreads(rise, run, steps) {
   const treads = [{x0: -50, x1: 0, y: 0}];
-  for (let k = 1; k < P.steps; k++) treads.push({x0: (k - 1) * P.run, x1: k * P.run, y: k * P.rise});
-  treads.push({x0: (P.steps - 1) * P.run, x1: 50, y: P.steps * P.rise});
-  const noses = treads.slice(1).map((t) => [t.x0, t.y]);
-  return {treads, noses, top: (P.steps - 1) * P.run, height: P.steps * P.rise};
-})();
+  for (let k = 1; k < steps; k++) treads.push({x0: (k - 1) * run, x1: k * run, y: k * rise});
+  treads.push({x0: (steps - 1) * run, x1: 50, y: steps * rise});
+  return treads;
+}
+export let STAIRS = makeTerrain(stairsTreads(P.rise, P.run, P.steps));
+export function setTerrain(treads) {
+  STAIRS = makeTerrain(treads);
+  return STAIRS;
+}
 export const groundAt = (x) => {
   let y = 0;
-  for (const t of STAIRS.treads) if (x >= t.x0) y = t.y;
+  for (const t of STAIRS.treads) if (x >= t.x0) y = tY(t, x);
   return y;
 };
 
 // ------------------------------------------------------------ geometry of the parts that can touch the ground
-export const AXLE_F = [P.axle / 2, 0];
-export const AXLE_R = [-P.axle / 2, 0];
+export let AXLE_F = [P.axle / 2, 0];
+export let AXLE_R = [-P.axle / 2, 0];
+
+// the design sweep tries other vehicles: configure(over) resets every value to the defaults above, then applies
+// over. The body keeps its overhangs past the axles (it grows with the axle base), and the flipper root pulley keeps
+// the main wheel's radius unless over says otherwise. Mass stays 48 kg: what a part change weighs is not modelled.
+export const DEFAULTS = JSON.parse(JSON.stringify(P));
+export function configure(over = {}) {
+  Object.assign(P, JSON.parse(JSON.stringify(DEFAULTS)), over);
+  if (over.rMain !== undefined && over.rRoot === undefined) P.rRoot = P.rMain;
+  const d = (P.axle - DEFAULTS.axle) / 2;
+  if (!over.body) P.body = DEFAULTS.body.map(([x, y]) => [x + Math.sign(x) * d, y]);
+  AXLE_F = [P.axle / 2, 0];
+  AXLE_R = [-P.axle / 2, 0];
+}
 // flipper angles in deg: front measured from +x, rear from -x; positive = tip up
 export const tipF = (phF) => [AXLE_F[0] + P.flipL * Math.cos(phF * D2R), P.flipL * Math.sin(phF * D2R)];
 export const tipR = (phR) => [AXLE_R[0] - P.flipL * Math.cos(phR * D2R), P.flipL * Math.sin(phR * D2R)];
@@ -114,16 +145,19 @@ function chainY(ch, x) {
   }
   return [ch[ch.length - 1][1], ch.length - 2];
 }
-// lowest point of a convex lower chain over [a, b]; null when the chain does not reach the interval
-function chainMin(ch, a, b) {
-  const lo = Math.max(a, ch[0][0]);
-  const hi = Math.min(b, ch[ch.length - 1][0]);
+// lowest point of a convex lower chain over tread t, measured against the tread's slope: v is the chain height minus
+// the tread's rise from its left end, so for a level tread v is just the height. null when the chain misses t.
+function chainGap(ch, t) {
+  const k = t.k || 0;
+  const v = (x, y) => y - k * (x - t.x0);
+  const lo = Math.max(t.x0, ch[0][0]);
+  const hi = Math.min(t.x1, ch[ch.length - 1][0]);
   if (lo > hi) return null;
   let [y, seg] = chainY(ch, lo);
-  let best = {y, x: lo, seg, left: lo === a};
-  for (const p of ch) if (p[0] > lo && p[0] < hi && p[1] < best.y) best = {y: p[1], x: p[0], seg: -1, left: false};
+  let best = {v: v(lo, y), x: lo, seg, left: lo === t.x0};
+  for (const p of ch) if (p[0] > lo && p[0] < hi && v(p[0], p[1]) < best.v) best = {v: v(p[0], p[1]), x: p[0], seg: -1, left: false};
   [y, seg] = chainY(ch, hi);
-  if (y < best.y) best = {y, x: hi, seg, left: false};
+  if (v(hi, y) < best.v) best = {v: v(hi, y), x: hi, seg, left: false};
   return best;
 }
 
@@ -140,8 +174,8 @@ function posed(comps, X, th) {
 function liftOf(ps) {
   let h = -Infinity;
   for (const k of ps) for (const t of STAIRS.treads) {
-    const m = chainMin(k.lo, t.x0, t.x1);
-    if (m && t.y - m.y > h) h = t.y - m.y;
+    const m = chainGap(k.lo, t);
+    if (m && t.y - m.v > h) h = t.y - m.v;
   }
   return h;
 }
@@ -184,10 +218,11 @@ export function contactsOf(pose, tol = 0.0015) {
   const out = [];
   pose.ps.forEach((k) => {
     STAIRS.treads.forEach((t, ti) => {
-      const m = chainMin(k.lo, t.x0, t.x1);
-      if (!m || m.y + pose.h - t.y > tol) return;
-      let n = [0, -1];
-      const nose = m.left && ti > 0;
+      const m = chainGap(k.lo, t);
+      if (!m || m.v + pose.h - t.y > tol) return;
+      const tk = t.k || 0;
+      let n = tk ? [tk / Math.hypot(1, tk), -1 / Math.hypot(1, tk)] : [0, -1];
+      const nose = m.left && !!t.edge;
       if (nose && m.seg >= 0) {
         const a = k.lo[m.seg];
         const b = k.lo[m.seg + 1];
@@ -196,11 +231,11 @@ export function contactsOf(pose, tol = 0.0015) {
         const l = Math.hypot(dx, dy) || 1;
         n = [dy / l, -dx / l];
       }
-      out.push({part: k.id, track: k.track, x: m.x, y: t.y, nose, tread: ti, n});
+      out.push({part: k.id, track: k.track, x: m.x, y: tY(t, m.x), nose, edge: nose ? t.edge : null, tread: ti, n});
       // a flat contact is a patch, not a point: every hull vertex lying on the tread is a support point too
       for (const q of k.lo) {
         if (q[0] <= t.x0 || q[0] >= t.x1 || Math.abs(q[0] - m.x) < 1e-9) continue;
-        if (q[1] + pose.h - t.y <= tol) out.push({part: k.id, track: k.track, x: q[0], y: t.y, nose: false, tread: ti, n: [0, -1]});
+        if (q[1] + pose.h - tY(t, q[0]) <= tol) out.push({part: k.id, track: k.track, x: q[0], y: tY(t, q[0]), nose: false, edge: null, tread: ti, n: tk ? n : [0, -1]});
       }
     });
   });
@@ -279,6 +314,15 @@ export function step(s, inp, dt) {
       cs = contactsOf(pose);
     }
   }
+  // traction: when every contact is on a smooth slope steeper than the traction coefficient allows (tan > muTrack),
+  // the belts slip, up or down. A part still on level ground or hooked on a stair nose keeps the vehicle driving.
+  const slipping = cs.length > 0 && cs.every((c) => Math.abs(STAIRS.treads[c.tread].k || 0) > P.muTrack);
+  if (s.v !== 0 && !s.stall && slipping) {
+    s.stall = {part: 'main', why: 'slip'};
+    X1 = s.X;
+    pose = settle(comps, X1, s.th, maxRot);
+    cs = contactsOf(pose);
+  }
   s.atEnd = (X1 === P.xMax && s.v > 0) || (X1 === P.xMin && s.v < 0);
   if (s.atEnd) s.v = 0;
   s.odo += s.v * dt;
@@ -293,10 +337,12 @@ export function bodyToWorld(s, p) {
   const n = Math.sin(s.th * D2R);
   return [s.X + p[0] * c - p[1] * n, s.h + p[0] * n + p[1] * c];
 }
-export function readouts(s) {
+// support: the contacts that count as holding the vehicle up (defaults to the step's own; the design sweep passes a
+// looser set so a flipper bearing load a hair above the ground still counts)
+export function readouts(s, support = s.cs) {
   const g = 9.81;
   const com = bodyToWorld(s, P.com);
-  const sup = s.cs.length ? s.cs : [{x: com[0], y: 0}];
+  const sup = support.length ? support : [{x: com[0], y: 0}];
   const rear = sup.reduce((a, b) => (b.x < a.x ? b : a));
   const front = sup.reduce((a, b) => (b.x > a.x ? b : a));
   const back = Math.atan2(com[0] - rear.x, com[1] - rear.y) / D2R;

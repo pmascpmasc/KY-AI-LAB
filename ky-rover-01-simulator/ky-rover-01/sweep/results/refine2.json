@@ -1,0 +1,910 @@
+[
+ {
+  "design": {
+   "com": [
+    0.04,
+    0.03
+   ],
+   "flipL": 0.49,
+   "axle": 0.5
+  },
+  "length": 1.61,
+  "stairs": [
+   {
+    "rise": 0.15,
+    "run": 0.3,
+    "deg": 26.6,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 0,
+     "minBack": 46.7,
+     "torque": 11.8,
+     "t": 17.9,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 3.9,
+     "minBack": 47.3,
+     "torque": 13,
+     "t": 18.3,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.17,
+    "run": 0.28,
+    "deg": 31.3,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 0,
+     "minBack": 41.8,
+     "torque": 13.7,
+     "t": 17.8,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 3.9,
+     "minBack": 42.9,
+     "torque": 14.9,
+     "t": 18.2,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.18,
+    "run": 0.26,
+    "deg": 34.7,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 0,
+     "minBack": 34.6,
+     "torque": 12.7,
+     "t": 17.3,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 30
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 1.5,
+     "minBack": 39.9,
+     "torque": 15.3,
+     "t": 18,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.19,
+    "run": 0.25,
+    "deg": 37.2,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 1.3,
+     "minBack": 31.9,
+     "torque": 14,
+     "t": 17.2,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 30
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 1.7,
+     "minBack": 37.3,
+     "torque": 16.2,
+     "t": 18,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.2,
+    "run": 0.24,
+    "deg": 39.8,
+    "up": {
+     "ok": false
+    },
+    "dn": {
+     "ok": false
+    },
+    "ok": false
+   }
+  ],
+  "stepMax": 400,
+  "stepTried": {
+   "160": true,
+   "180": true,
+   "200": true,
+   "220": true,
+   "240": true,
+   "260": true,
+   "280": true,
+   "300": true,
+   "320": true,
+   "340": true,
+   "360": true,
+   "380": true,
+   "400": true,
+   "420": false
+  }
+ },
+ {
+  "design": {
+   "com": [
+    0.04,
+    0.03
+   ],
+   "flipL": 0.54,
+   "axle": 0.5
+  },
+  "length": 1.71,
+  "stairs": [
+   {
+    "rise": 0.15,
+    "run": 0.3,
+    "deg": 26.6,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 0,
+     "minBack": 47.5,
+     "torque": 11.8,
+     "t": 18.3,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 3.9,
+     "minBack": 48.8,
+     "torque": 13,
+     "t": 18.7,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.17,
+    "run": 0.28,
+    "deg": 31.3,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 0,
+     "minBack": 42.6,
+     "torque": 13.7,
+     "t": 18.2,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 3.9,
+     "minBack": 44.3,
+     "torque": 14.9,
+     "t": 18.6,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.18,
+    "run": 0.26,
+    "deg": 34.7,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 1.3,
+     "minBack": 39,
+     "torque": 15.2,
+     "t": 18,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 3.7,
+     "minBack": 41.2,
+     "torque": 16,
+     "t": 18.3,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.19,
+    "run": 0.25,
+    "deg": 37.2,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 1.3,
+     "minBack": 36.3,
+     "torque": 16.2,
+     "t": 18,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 1.5,
+     "minBack": 38.7,
+     "torque": 16,
+     "t": 18.3,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.2,
+    "run": 0.24,
+    "deg": 39.8,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 3.8,
+     "minBack": 33.7,
+     "torque": 17.2,
+     "t": 18,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 3.6,
+     "minBack": 36.2,
+     "torque": 17.2,
+     "t": 18.2,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   }
+  ],
+  "stepMax": 420,
+  "stepTried": {
+   "160": true,
+   "180": true,
+   "200": true,
+   "220": true,
+   "240": true,
+   "260": true,
+   "280": true,
+   "300": true,
+   "320": true,
+   "340": true,
+   "360": true,
+   "380": true,
+   "400": true,
+   "420": true,
+   "440": false
+  }
+ },
+ {
+  "design": {
+   "com": [
+    0.04,
+    0.03
+   ],
+   "flipL": 0.44,
+   "axle": 0.44
+  },
+  "length": 1.45,
+  "stairs": [
+   {
+    "rise": 0.15,
+    "run": 0.3,
+    "deg": 26.6,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 0,
+     "minBack": 43.6,
+     "torque": 11.8,
+     "t": 17.3,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 7.8,
+     "minBack": 44.2,
+     "torque": 13.5,
+     "t": 17.7,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.17,
+    "run": 0.28,
+    "deg": 31.3,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 0,
+     "minBack": 38.8,
+     "torque": 13.7,
+     "t": 17.1,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 7.8,
+     "minBack": 39.8,
+     "torque": 15.5,
+     "t": 17.6,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.18,
+    "run": 0.26,
+    "deg": 34.7,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 0,
+     "minBack": 35.5,
+     "torque": 15.1,
+     "t": 16.9,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 9.1,
+     "minBack": 36.9,
+     "torque": 16.8,
+     "t": 17.4,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.19,
+    "run": 0.25,
+    "deg": 37.2,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 1,
+     "minBack": 32.8,
+     "torque": 16.2,
+     "t": 16.9,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 9.1,
+     "minBack": 34.5,
+     "torque": 18.1,
+     "t": 17.4,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.2,
+    "run": 0.24,
+    "deg": 39.8,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 2.5,
+     "minBack": 29.9,
+     "torque": 17.2,
+     "t": 16.9,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 11.7,
+     "minBack": 31.9,
+     "torque": 19.4,
+     "t": 17.4,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   }
+  ],
+  "stepMax": 360,
+  "stepTried": {
+   "160": true,
+   "180": true,
+   "200": true,
+   "220": true,
+   "240": true,
+   "260": true,
+   "280": true,
+   "300": true,
+   "320": true,
+   "340": true,
+   "360": true,
+   "380": false
+  }
+ },
+ {
+  "design": {
+   "com": [
+    0.04,
+    0.03
+   ],
+   "flipL": 0.49,
+   "axle": 0.44
+  },
+  "length": 1.55,
+  "stairs": [
+   {
+    "rise": 0.15,
+    "run": 0.3,
+    "deg": 26.6,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 0,
+     "minBack": 45.8,
+     "torque": 11.8,
+     "t": 17.7,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 6.5,
+     "minBack": 46.2,
+     "torque": 13.4,
+     "t": 18.1,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.17,
+    "run": 0.28,
+    "deg": 31.3,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 0,
+     "minBack": 41,
+     "torque": 13.8,
+     "t": 17.5,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 7.8,
+     "minBack": 41.8,
+     "torque": 15.3,
+     "t": 18,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.18,
+    "run": 0.26,
+    "deg": 34.7,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 0,
+     "minBack": 37.7,
+     "torque": 15.2,
+     "t": 17.3,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 7.8,
+     "minBack": 38.8,
+     "torque": 16.8,
+     "t": 17.8,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.19,
+    "run": 0.25,
+    "deg": 37.2,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 1.3,
+     "minBack": 31,
+     "torque": 13.8,
+     "t": 16.9,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 30
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 9.1,
+     "minBack": 36.3,
+     "torque": 18.2,
+     "t": 17.7,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.2,
+    "run": 0.24,
+    "deg": 39.8,
+    "up": {
+     "ok": false
+    },
+    "dn": {
+     "ok": false
+    },
+    "ok": false
+   }
+  ],
+  "stepMax": 380,
+  "stepTried": {
+   "160": true,
+   "180": true,
+   "200": true,
+   "220": true,
+   "240": true,
+   "260": true,
+   "280": true,
+   "300": true,
+   "320": true,
+   "340": true,
+   "360": true,
+   "380": true,
+   "400": false
+  }
+ },
+ {
+  "design": {
+   "com": [
+    0.04,
+    0.03
+   ],
+   "flipL": 0.54,
+   "axle": 0.44
+  },
+  "length": 1.65,
+  "stairs": [
+   {
+    "rise": 0.15,
+    "run": 0.3,
+    "deg": 26.6,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 0,
+     "minBack": 46.7,
+     "torque": 11.8,
+     "t": 18,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 6.5,
+     "minBack": 47.9,
+     "torque": 13.3,
+     "t": 18.5,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.17,
+    "run": 0.28,
+    "deg": 31.3,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 0,
+     "minBack": 41.9,
+     "torque": 13.7,
+     "t": 17.9,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 7.8,
+     "minBack": 43.5,
+     "torque": 15.3,
+     "t": 18.3,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.18,
+    "run": 0.26,
+    "deg": 34.7,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 0,
+     "minBack": 38.5,
+     "torque": 15.2,
+     "t": 17.7,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 7.8,
+     "minBack": 40.4,
+     "torque": 16.8,
+     "t": 18.1,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.19,
+    "run": 0.25,
+    "deg": 37.2,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 0.9,
+     "minBack": 36,
+     "torque": 16.2,
+     "t": 17.7,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 6.5,
+     "minBack": 37.9,
+     "torque": 17.9,
+     "t": 18,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   },
+   {
+    "rise": 0.2,
+    "run": 0.24,
+    "deg": 39.8,
+    "up": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 0,
+     "minBack": 33.4,
+     "torque": 17.2,
+     "t": 17.6,
+     "pol": {
+      "upOff": 10,
+      "catch": -30,
+      "push": 15
+     }
+    },
+    "dn": {
+     "ok": true,
+     "why": "",
+     "safe": true,
+     "freeTip": 5.2,
+     "minBack": 35.3,
+     "torque": 18.8,
+     "t": 18,
+     "pol": {
+      "k": 0.5
+     }
+    },
+    "ok": true
+   }
+  ],
+  "stepMax": 400,
+  "stepTried": {
+   "160": true,
+   "180": true,
+   "200": true,
+   "220": true,
+   "240": true,
+   "260": true,
+   "280": true,
+   "300": true,
+   "320": true,
+   "340": true,
+   "360": true,
+   "380": true,
+   "400": true,
+   "420": false
+  }
+ }
+]
