@@ -10,8 +10,8 @@
 |---|---|
 | `ky-rover-01-<design>.blend` | 模型、樓梯場景、4 台相機、約 35 秒的上下樓動畫（24 fps）|
 | `ky-rover-01-<design>-drawing.pdf` / `.png` | 設計圖：A2、比例 1:5、第三角法三視圖加尺寸 |
-| `hero.png`、`stairs.png`、`stairs_side.png` | 算圖：起點主視、樓梯中段 3/4 視角與側視 |
-| `internals.png` | 拿掉外殼後的內部配置：電池、驅動馬達、履帶臂軸、電腦 |
+| `hero.jpg`、`stairs.jpg`、`stairs_side.jpg` | 算圖：起點主視、樓梯中段 3/4 視角與側視 |
+| `internals.jpg` | 拿掉外殼和外殼上的配件後的內部配置：電池、驅動馬達、履帶臂軸、電腦 |
 | `ky-rover-01-<design>.mp4` | 動畫預覽影片 |
 
 ## 開啟 `.blend`
