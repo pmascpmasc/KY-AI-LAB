@@ -62,13 +62,16 @@ export function buildRover(designKey, opts = {}) {
   const CZ = (x, y, z0, z1, r, m, seg) => { const o = mesh(cyl(r, z1 - z0, 'z', seg), m); o.position.set(x, y, (z0 + z1) / 2); return o; };
   const CY = (x, z, y0, y1, r, m, seg) => { const o = mesh(cyl(r, y1 - y0, 'y', seg), m); o.position.set(x, (y0 + y1) / 2, z); return o; };
   const CX = (y, z, x0, x1, r, m, seg) => { const o = mesh(cyl(r, x1 - x0, 'x', seg), m); o.position.set((x0 + x1) / 2, y, z); return o; };
-  const circ = (x, y, r) => { const p = new THREE.Path(); p.absarc(x, y, r, 0, Math.PI * 2, true); return p; };
+  const circ = (x, y, r) => { const p = new THREE.Path(); p.absarc(x, y, r, 0, Math.PI * 2, true); p._f = { t: 'c', x, y, r }; return p; };
   const rrect = (x0, y0, x1, y1, r, T = THREE.Shape) => { const s = new T(); s.moveTo(x0 + r, y0); s.lineTo(x1 - r, y0); s.absarc(x1 - r, y0 + r, r, -Math.PI / 2, 0); s.lineTo(x1, y1 - r); s.absarc(x1 - r, y1 - r, r, 0, Math.PI / 2); s.lineTo(x0 + r, y1); s.absarc(x0 + r, y1 - r, r, Math.PI / 2, Math.PI); s.lineTo(x0, y0 + r); s.absarc(x0 + r, y0 + r, r, Math.PI, Math.PI * 1.5); return s; };
-  const hole = (x0, y0, x1, y1, r = 3) => rrect(x0, y0, x1, y1, r, THREE.Path);
+  const hole = (x0, y0, x1, y1, r = 3) => { const p = rrect(x0, y0, x1, y1, r, THREE.Path); p._f = { t: 's', x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) }; return p; };
+  // 記下板件上的孔與長孔（位置、軸向、大小），出圖時列成孔位表。map 把形狀平面座標轉成網格座標
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const feat = (o, shape, map) => { o.userData.feat = shape.holes.filter(h => h._f).map(({ _f: f }) => ({ t: f.t, p: map(f.x, f.y), n: map(0, 0, 1), r: f.r, u: f.w && map(f.w, 0).sub(map(0, 0)), v: f.h && map(0, f.h).sub(map(0, 0)) })); return o; };
   const ext = (shape, d, seg = 12) => { const g = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: seg }); g.translate(0, 0, -d / 2); return g; };
-  const PZ = (shape, z0, z1, m, seg) => { const o = mesh(ext(shape, Math.abs(z1 - z0), seg), m); o.position.z = (z0 + z1) / 2; return o; };            // 形狀在 x-y，厚度沿 z
-  const PY = (shape, y0, y1, m, seg) => { const g = ext(shape, Math.abs(y1 - y0), seg); g.rotateX(Math.PI / 2); const o = mesh(g, m); o.position.y = (y0 + y1) / 2; return o; }; // 形狀在 x-z
-  const PX = (shape, x0, x1, m, seg) => { const g = ext(shape, Math.abs(x1 - x0), seg); g.rotateY(Math.PI / 2); const o = mesh(g, m); o.position.x = (x0 + x1) / 2; return o; }; // 形狀在 (-z)-y
+  const PZ = (shape, z0, z1, m, seg) => { const o = mesh(ext(shape, Math.abs(z1 - z0), seg), m); o.position.z = (z0 + z1) / 2; return feat(o, shape, (x, y, w = 0) => V(x, y, w)); };            // 形狀在 x-y，厚度沿 z
+  const PY = (shape, y0, y1, m, seg) => { const g = ext(shape, Math.abs(y1 - y0), seg); g.rotateX(Math.PI / 2); const o = mesh(g, m); o.position.y = (y0 + y1) / 2; return feat(o, shape, (x, y, w = 0) => V(x, -w, y)); }; // 形狀在 x-z
+  const PX = (shape, x0, x1, m, seg) => { const g = ext(shape, Math.abs(x1 - x0), seg); g.rotateY(Math.PI / 2); const o = mesh(g, m); o.position.x = (x0 + x1) / 2; return feat(o, shape, (x, y, w = 0) => V(w, y, -x)); }; // 形狀在 (-z)-y
   const RZ = (x, y, z0, z1, ro, ri, m, extra = []) => { const s = new THREE.Shape(); s.absarc(0, 0, ro, 0, Math.PI * 2); s.holes.push(circ(0, 0, ri), ...extra); const o = PZ(s, z0, z1, m, 20); o.position.x = x; o.position.y = y; return o; };
   const toothed = (rp, n, depth, lo = 0.27, hi = 0.12) => { const s = new THREE.Shape(), p = Math.PI * 2 / n; for (let i = 0; i < n; i++) for (const [r, f] of [[rp - depth, -lo], [rp, -hi], [rp, hi], [rp - depth, lo]]) { const g = (i + f) * p, x = r * Math.cos(g), y = r * Math.sin(g); i || f !== -lo ? s.lineTo(x, y) : s.moveTo(x, y); } return s; };
   const ring = (n, r, rh, ph = 0) => Array.from({ length: n }, (_, i) => circ(r * Math.cos(i / n * Math.PI * 2 + ph), r * Math.sin(i / n * Math.PI * 2 + ph), rh));
@@ -76,13 +79,13 @@ export function buildRover(designKey, opts = {}) {
   const NI = g => g.index ? g.toNonIndexed() : g.clone();
   // 多個網格合成一個零件：同材質併成一個網格，原點移到外框中心
   const G = (...ms) => {
-    const flat = [], walk = (o, pm) => { o.updateMatrix(); const m = pm.clone().multiply(o.matrix); if (o.isMesh) flat.push([o.geometry, o.material, m]); o.children.forEach(c => walk(c, m)); };
+    const flat = [], feats = [], walk = (o, pm) => { o.updateMatrix(); const m = pm.clone().multiply(o.matrix); if (o.isMesh) flat.push([o.geometry, o.material, m]); for (const f of o.userData.feat || []) feats.push({ ...f, p: f.p.clone().applyMatrix4(m), n: f.n.clone().transformDirection(m), u: f.u && f.u.clone().transformDirection(m).multiplyScalar(f.u.length()), v: f.v && f.v.clone().transformDirection(m).multiplyScalar(f.v.length()) }); o.children.forEach(c => walk(c, m)); };
     ms.flat(3).filter(Boolean).forEach(o => walk(o, new THREE.Matrix4()));
     const by = new Map(), box = new THREE.Box3(), out = [];
     for (const [g, mat, m] of flat) { const gg = NI(g).applyMatrix4(m); for (const kk of Object.keys(gg.attributes)) if (!['position', 'normal', 'uv'].includes(kk)) gg.deleteAttribute(kk); (by.get(mat) || by.set(mat, []).get(mat)).push(gg); }
     for (const [mat, gs] of by) { const g = gs.length > 1 ? mergeGeometries(gs) : gs[0]; g.computeBoundingBox(); box.union(g.boundingBox); out.push([g, mat]); }
     const c = box.getCenter(new THREE.Vector3()), grp = new THREE.Group();
-    for (const [g, mat] of out) { g.translate(-c.x, -c.y, -c.z); grp.add(mesh(g, mat)); } grp.position.copy(c); return grp;
+    for (const [g, mat] of out) { g.translate(-c.x, -c.y, -c.z); grp.add(mesh(g, mat)); } grp.position.copy(c); grp.userData.feat = feats.map(f => ({ ...f, p: f.p.sub(c) })); return grp;
   };
   const zs = (s, z0, z1) => s > 0 ? [z0, z1] : [-z1, -z0];
   const RHO = { alu: 2.7e-6, steel: 7.85e-6, rubber: 1.2e-6 }; // kg/mm³
@@ -93,7 +96,7 @@ export function buildRover(designKey, opts = {}) {
     const size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3());
     const m = info.m ?? size.x * size.y * size.z * RHO[info.rho] * (info.fill ?? 1);
     obj.name = `${info.n} ${parts.filter(p => p.n === info.n).length + 1}`;
-    parent.add(obj); parts.push({ obj, parent, size, ...info, m }); return obj;
+    parent.add(obj); parts.push({ obj, parent, size, feat: obj.userData.feat || [], ...info, m }); return obj;
   }
   const bolt = (r, len, ax, m = MAT.steel) => { // 內六角圓柱頭螺栓的頭部
     const s = new THREE.Shape(); s.absarc(0, 0, r, 0, Math.PI * 2); const hx = new THREE.Path(); for (let i = 0; i < 6; i++) { const g = -i * Math.PI / 3; i ? hx.lineTo(r * 0.55 * Math.cos(g), r * 0.55 * Math.sin(g)) : hx.moveTo(r * 0.55, 0); } s.holes.push(hx);
@@ -131,7 +134,7 @@ export function buildRover(designKey, opts = {}) {
     add(PY(s, 122, 125, MAT.alu), { n: '甲板底板', L: 0, src: '加工', spec: `${AL(3)}；${XF - XR}×600，走線長孔 ×6、四角散熱孔`, rho: 'alu', fill: 0.92 }); }
 
   // ================= 1 軸系與軸承 =================
-  const bearing = (x, y, z0, z1, ro, ri) => [RZ(x, y, z0, z1, ro, ro - (ro - ri) * 0.28, MAT.steel), RZ(x, y, z0 + 0.6, z1 - 0.6, ro - (ro - ri) * 0.28, ri + (ro - ri) * 0.28, MAT.blueCap), RZ(x, y, z0, z1, ri + (ro - ri) * 0.28, ri, MAT.steel)];
+  const bearing = (x, y, z0, z1, ro, ri) => [RZ(x, y, z0, z1, ro, ro - (ro - ri) * 0.28, MAT.steel), RZ(x, y, z0 + 0.6, z1 - 0.6, ro - (ro - ri) * 0.28, ri + (ro - ri) * 0.28, MAT.blueCap), RZ(x, y, z0, z1, ri + (ro - ri) * 0.28, ri, MAT.steel)].map(o => { o.userData.feat = []; return o; });
   const lathe = (pr, x, y, m) => { m = m.clone(); m.side = THREE.DoubleSide; const g = new THREE.LatheGeometry(pr.map(([r, z]) => new THREE.Vector2(r, z)), 28); g.rotateX(Math.PI / 2); return at(mesh(g, m), x, y, 0); }; // 輪廓 [半徑, z]
   for (const xa of [-a, a]) {
     add(G(CZ(xa, 0, -399, 399, 12.5, MAT.steel), B(xa - 4, xa + 4, 9, 16, -25, 25, MAT.blackOx), ...[-1, 1].map(s => CZ(xa, 0, ...zs(s, 399, 401), 11, MAT.steel))), { n: '履帶臂橫軸', L: 1, src: '加工', spec: 'SCM440 調質，Ø25 h6 × 802，兩端倒角，中段 8×7×50 平鍵（接蝸輪減速機）', m: 3.1 });
@@ -288,11 +291,15 @@ export function buildRover(designKey, opts = {}) {
     anchors.relayIn = [rx0 + 6, Y0 + 100, rz0 + 11]; anchors.relayOut = [rx0 + 94, Y0 + 100, rz0 + 11];
     const dx0 = 60 * k + 30, dx1 = dx0 + 120;
     E(G(B(dx0 - 10, dx1 + 10, Y0, Y0 + 3, 150, 250, MAT.alu), B(dx0, dx1, Y0 + 3, Y0 + 28, 152, 248, MAT.motor), ...fins(dx0, dx1, Y0 + 28, Y0 + 40, 154, 246, 14, 'z', MAT.motor), B(dx0 - 8, dx0, Y0 + 6, Y0 + 20, 165, 235, MAT.chip), ...[175, 192, 209, 226].map(z => CX(Y0 + 15, z, dx0 - 9, dx0 - 8, 3, MAT.steel, 8)), B(dx0 + 25, dx1 - 25, Y0 + 12, Y0 + 24, 151.4, 152, MAT.white)),
-      'DC-DC 轉換器', '隔離式降壓 48 V → 12 V／150 W，黑色鋁散熱殼 120×96×37，螺絲端子（輸入 ±、輸出 ±）；供 Jetson、光達與相機', 0.55);
+      '24 V DC-DC 轉換器', '隔離式降壓 48 V → 24 V／150 W，黑色鋁散熱殼 120×96×37，螺絲端子（輸入 ±、輸出 ±）；供安全繼電器、接觸器線圈、煞車與驅動器邏輯電源', 0.55);
+    const ex0 = a - 85, ex1 = a - 5;
+    E(G(B(ex0 - 8, ex1 + 8, Y0, Y0 + 3, -30, 30, MAT.alu), B(ex0, ex1, Y0 + 3, Y0 + 22, -28, 28, MAT.aluDark), ...fins(ex0, ex1, Y0 + 22, Y0 + 30, -26, 26, 9, 'z', MAT.aluDark), B(ex0 - 7, ex0, Y0 + 5, Y0 + 17, -22, 22, MAT.greenTerm), ...[-15, -5, 5, 15].map(z => CX(Y0 + 12, z, ex0 - 7.6, ex0 - 7, 2.2, MAT.steel, 8)), B(ex0 + 15, ex1 - 15, Y0 + 9, Y0 + 18, 28, 28.5, MAT.white)),
+      '12 V DC-DC 轉換器', '隔離式降壓 48 V → 12 V／100 W，鋁散熱殼 80×56×27，插拔式端子；供 Jetson、光達、無線模組與燈條', 0.3);
+    anchors.dc12In = [ex0 - 9, Y0 + 12, -12]; anchors.dc12Out = [ex0 - 9, Y0 + 12, 12];
     anchors.dcIn = [dx0 - 10, Y0 + 15, 183]; anchors.dcOut = [dx0 - 10, Y0 + 15, 218];
     const fuseCols = [MAT.red, MAT.blueCap, MAT.yellow, MAT.red, MAT.greenTerm, MAT.blueCap];
     E(G(B(dx0, dx1, Y0, Y0 + 12, -250, -150, MAT.chip), ...fuseCols.map((m, i) => B(dx0 + 12 + i * 17, dx0 + 22 + i * 17, Y0 + 12, Y0 + 24, -215, -196, m)), ...fuseCols.map((_, i) => CY(dx0 + 17 + i * 17, -232, Y0 + 12, Y0 + 17, 3, MAT.brass, 8)), CY(dx0 + 12, -165, Y0 + 12, Y0 + 24, 4, MAT.brass, 12), CY(dx1 - 12, -165, Y0 + 12, Y0 + 24, 4, MAT.brass, 12), B(dx0 + 10, dx1 - 10, Y0 + 12, Y0 + 14, -178, -170, MAT.copper), B(dx0, dx1, Y0 + 12, Y0 + 28, -250, -150, MAT.clear)),
-      '配電保險絲盒', '6 路刀片式保險絲盒附正負匯流排（M6 螺柱）與透明護蓋；分路到 4 台驅動器、DC-DC 與燈條', 0.3);
+      '配電保險絲盒', '6 路刀片式保險絲盒附正負匯流排（M6 螺柱）與透明護蓋；F1–F4 25 A 到 4 台驅動器，F5 7.5 A 到 24 V 轉換器，F6 5 A 到 12 V 轉換器', 0.3);
     anchors.busP = [dx0 + 12, Y0 + 25, -165]; anchors.busN = [dx1 - 12, Y0 + 25, -165]; anchors.busOut = i => [dx0 + 17 + i * 17, Y0 + 18, -232];
     E(G(B(-15, 25, Y0, Y0 + 3, -24, 24, MAT.alu), B(-12, 22, Y0 + 3, Y0 + 20, -17, 17, MAT.imu), CX(Y0 + 11, 0, 22, 30, 5, MAT.blackOx, 12), B(-4, 14, Y0 + 20, Y0 + 20.4, -8, 8, MAT.white)), '慣性量測單元', '9 軸 IMU（橘色鋁殼 34×34×17），輸出俯仰與側傾 ≥ 100 Hz，USB／RS-232', 0.05);
     anchors.imu = [31, Y0 + 11, 0];
@@ -325,8 +332,8 @@ export function buildRover(designKey, opts = {}) {
 
   // ================= 10 感測與配件 =================
   const xe = -a - 30, xl = a - 120, xan = -a - 105.5;
-  add(G(at(mesh(ext(rrect(-43, -43, 43, 43, 6), 30).rotateX(Math.PI / 2), MAT.yellow), xe, 265, 190), CY(xe, 190, 280, 286, 24, MAT.blackOx), CY(xe, 190, 286, 292, 14, MAT.red), at(mesh(new THREE.SphereGeometry(40, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.32), MAT.red), xe, 263, 190), B(xe - 30, xe + 30, 280, 280.4, 150, 162, MAT.white)),
-    { n: '急停開關', L: 10, src: '採購', spec: 'Ø40 紅色蘑菇頭急停附黃色按鈕盒 86×86×30，雙常閉接點、旋轉復歸，串接安全繼電器', m: 0.25 });
+  add(G(at(mesh(ext(rrect(-43, -43, 43, 43, 6), 30).rotateX(Math.PI / 2), MAT.yellow), xe, 265, 190), CY(xe, 190, 280, 286, 24, MAT.blackOx), CY(xe, 190, 286, 292, 14, MAT.red), at(mesh(new THREE.SphereGeometry(40, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.32), MAT.red), xe, 263, 190), B(xe - 30, xe + 30, 280, 280.4, 150, 162, MAT.white), CY(xe - 30, 222, 280, 286, 7, MAT.greenTerm, 16), CY(xe - 30, 222, 280, 282, 9, MAT.steel, 16)),
+    { n: '急停開關', L: 10, src: '採購', spec: 'Ø40 紅色蘑菇頭急停附黃色按鈕盒 86×86×30，雙常閉接點、旋轉釋放；盒上另有綠色復歸按鈕（常開），都接到安全繼電器', m: 0.25 });
   for (const z of [-140, 120]) { const hx0 = -200 * k, hx1 = 40 * k, r = 18;
     add(G(tube([[hx0, 252, z], [hx0, 315 - r, z], [hx0 + r * 0.3, 315 - r * 0.3, z], [hx0 + r, 315, z], [hx1 - r, 315, z], [hx1 - r * 0.3, 315 - r * 0.3, z], [hx1, 315 - r, z], [hx1, 252, z]], 11, MAT.steel, 12), ...[hx0, hx1].map(x => [CY(x, z, 250, 256, 20, MAT.steel, 20), at(cap5.y(MAT.blackOx), x - 14, 258, z), at(cap5.y(MAT.blackOx), x + 14, 258, z)]), at(mesh(cyl(12.5, (hx1 - hx0) * 0.5, 'x', 16), MAT.rubber), (hx0 + hx1) / 2, 315, z)),
       { n: '把手', L: 10, src: '採購', spec: `Ø22 不鏽鋼彎管把手，孔距 ${Math.round(240 * k)}、高 65，中段橡膠握套，法蘭 M5×2 鎖穿上蓋到甲板底板`, m: 0.5 }); }
@@ -365,18 +372,20 @@ export function buildRover(designKey, opts = {}) {
   }
   { const j = anchors.jet, dl = anchors.drv.L, dr = anchors.drv.R, al = anchors.arm.L, ar = anchors.arm.R;
     W('CAN 匯流排線', '雙絞隔離線 120 Ω（黃綠），Jetson 經 USB-CAN 轉接後串接 4 台驅動器，末端加終端電阻', 0.04, ...pair([j.hdr, [j.hdr[0], HY + 4, 52], [j.hdr[0] - 30, HY, 70], [al.can2[0] + 6, HY, -96], al.can2, [al.can[0] + 10, HY + 4, al.can[2] - 14], [dl.can2[0] + 20, HY, -128], dl.can2, [dl.can[0] + 12, HY + 6, -110], [dr.can[0] + 14, HY, 96], dr.can, [dr.can2[0] + 16, HY + 4, 140], [ar.can[0] - 20, HY, 132], ar.can], 1.3, MAT.wYellow, MAT.wGreen));
-    W('DC-DC 輸入線', '14 AWG 紅黑雙線，自配電保險絲盒', 0.05, ...pair([anchors.busOut(4), [anchors.busOut(4)[0], HY, -138], [60 * k + 12, HY, -138], [60 * k + 12, HY, 183], anchors.dcIn], 1.8, MAT.wRed, MAT.wBlack));
-    W('Jetson 電源線', '12 V 雙芯線加 5.5×2.5 mm DC 插頭', 0.04, tube([anchors.dcOut, [anchors.dcOut[0] - 12, HY, 218], [60 * k - 12, HY, 110], [60 * k - 12, HY, -58], [j.dc[0], HY + 4, -58], j.dc], 2.4, MAT.wBlack));
+    W('24 V 轉換器輸入線', '16 AWG 紅黑雙線，自配電保險絲盒 F5', 0.05, ...pair([anchors.busOut(4), [anchors.busOut(4)[0], HY, -138], [60 * k + 12, HY, -138], [60 * k + 12, HY, 183], anchors.dcIn], 1.8, MAT.wRed, MAT.wBlack));
+    W('12 V 轉換器輸入線', '18 AWG 紅黑雙線，自配電保險絲盒 F6', 0.03, ...pair([anchors.busOut(5), [anchors.busOut(5)[0], HY, -142], [anchors.dc12In[0] - 14, HY, -100], [anchors.dc12In[0] - 12, HY + 2, -12], anchors.dc12In], 1.4, MAT.wRed, MAT.wBlack));
+    W('Jetson 電源線', '12 V 雙芯線加 5.5×2.5 mm DC 插頭', 0.04, tube([anchors.dc12Out, [anchors.dc12Out[0] - 14, HY, 14], [anchors.dc12Out[0] - 16, HY, -62], [j.dc[0], HY + 4, -60], j.dc], 2.4, MAT.wBlack));
+    W('24 V 控制電源線', '18 AWG 紅黑雙線，24 V 轉換器到安全繼電器（A1／A2），並分接驅動器邏輯電源', 0.03, ...pair([anchors.dcOut, [anchors.dcOut[0] - 14, HY, 216], [anchors.dcOut[0] - 18, HY, 104], [anchors.relayOut[0] + 16, HY, 96], [anchors.relayOut[0] + 4, Y0 + 104, anchors.relayOut[2] + 10], anchors.relayOut], 1.4, MAT.wRed, MAT.wBlack));
     W('光達纜線', '光達介面盒纜線（乙太網路加 12 V，藍色護套），經雷達座板過線孔', 0.07, tube([j.eth, [j.eth[0], HY + 3, -60], [j.eth[0] + 30, HY, -74], [xl - 40, HY, -74], [xl - 62, 200, -30], [xl - 70, 258, 0], [xl - 62, 266, 0]], 3, MAT.wBlue));
     W('相機 USB 線', 'USB 3.0 Type-C 對 Type-A 傳輸線（黑色）', 0.05, tube([j.usb1, [j.usb1[0], HY + 8, -62], [j.usb1[0] + 20, HY, -84], [a + 30, HY, -84], [XF - 60, 150, -84], anchors.cam], 2.4, MAT.wBlack));
     W('IMU 連接線', 'USB 傳輸線（黑色）', 0.03, tube([anchors.imu, [anchors.imu[0] + 8, HY, -30], [60 * k - 6, HY, -54], [j.usb2[0], HY + 8, -66], j.usb2], 1.8, MAT.wBlack));
     W('無線模組網路線', 'Cat.6 藍色網路線，經 USB 乙太網路轉接器接 Jetson', 0.04, tube([anchors.wifi.eth, [anchors.wifi.eth[0] + 14, HY, -249], [XR + 330, HY, -146], [j.usbc[0], HY, -146], [j.usbc[0], HY + 2, -62], j.usbc], 2.6, MAT.wBlue));
     W('天線饋線', 'RG-316 同軸線，N 型對 RP-SMA', 0.03, tube([[xan, 248, -250], [xan + 6, 200, -252], [anchors.wifi.sma[0] - 16, HY + 20, -252], anchors.wifi.sma], 1.6, MAT.wBlack));
-    W('急停迴路線', '4 芯黃色控制線（雙通道常閉），急停按鈕盒到安全繼電器', 0.04, tube([[xe, 248, 190], [xe + 10, 190, 186], [xe + 40, HY, 150], [anchors.relayIn[0], HY, 110], [anchors.relayIn[0], Y0 + 118, anchors.relayIn[2] + 16], anchors.relayIn], 2.2, MAT.wYellow));
+    W('急停迴路線', '6 芯黃色控制線（雙通道常閉加復歸鈕），急停按鈕盒到安全繼電器', 0.04, tube([[xe, 248, 190], [xe + 10, 190, 186], [xe + 40, HY, 150], [anchors.relayIn[0], HY, 110], [anchors.relayIn[0], Y0 + 118, anchors.relayIn[2] + 16], anchors.relayIn], 2.2, MAT.wYellow));
     W('接觸器線圈線', '2 芯白色控制線，安全繼電器輸出到主接觸器線圈', 0.03, tube([anchors.relayOut, [anchors.relayOut[0] + 6, Y0 + 118, 46], [anchors.relayOut[0] + 14, HY, 30], [XR + 345, HY, 28], [anchors.coil[0] + 12, HY + 20, 6], anchors.coil], 1.8, MAT.wWhite));
     W('STO 安全訊號線', '2 芯白色控制線，安全繼電器串接 4 台驅動器的 STO 輸入', 0.03, tube([anchors.relayOut, [anchors.relayOut[0] + 8, Y0 + 116, 78], [ar.sto[0] + 10, HY, 120], ar.sto, [ar.sto[0] + 14, HY + 5, 236], [dr.sto[0] + 14, HY, 238], dr.sto], 1.5, MAT.wWhite), tube([anchors.relayOut, [anchors.relayOut[0] + 10, Y0 + 116, 30], [al.sto[0] + 12, HY, -100], al.sto, [al.sto[0] + 14, HY + 5, -140], [dl.sto[0] + 14, HY, -142], dl.sto], 1.5, MAT.wWhite));
-    for (const s of [-1, 1]) W('燈條電源線', '20 AWG 紅黑雙線', 0.02, ...pair([anchors.busOut(5), [anchors.busOut(5)[0], HY, -140], [slotsXZ[5][0], HY, -84], [slotsXZ[5][0], 118, -70], [XF - 30, 80, s * 100], [XF - 4, 75, s * 130]], 1.1, MAT.wRed, MAT.wBlack));
-    W('無線模組電源線', '20 AWG 紅黑雙線，12 V', 0.02, ...pair([anchors.dcOut, [anchors.dcOut[0] - 16, HY, 226], [anchors.dcOut[0] - 20, HY, 262], [XR + 190, HY, 262], [XR + 182, HY, -200], anchors.wifi.pwr], 1.1, MAT.wRed, MAT.wBlack));
+    for (const s of [-1, 1]) W('燈條電源線', '20 AWG 紅黑雙線，12 V', 0.02, ...pair([anchors.dc12Out, [anchors.dc12Out[0] - 12, HY, 30], [slotsXZ[5][0] + 20, HY, -40], [slotsXZ[5][0], HY, -84], [slotsXZ[5][0], 118, -70], [XF - 30, 80, s * 100], [XF - 4, 75, s * 130]], 1.1, MAT.wRed, MAT.wBlack));
+    W('無線模組電源線', '20 AWG 紅黑雙線，12 V', 0.02, ...pair([anchors.dc12Out, [anchors.dc12Out[0] - 10, HY, 40], [anchors.dc12Out[0] - 14, HY, 262], [XR + 190, HY, 262], [XR + 182, HY, -200], anchors.wifi.pwr], 1.1, MAT.wRed, MAT.wBlack));
   }
 
   // ================= 12 緊固件 =================

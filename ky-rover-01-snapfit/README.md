@@ -16,6 +16,17 @@ python blender/render_course.py          # 需 pip install bpy==5.2.3；或 blen
 
 成品在 `blender/out/`：兩個設計各有七關與全景的 JPG（`shalun-<設計>-<關卡>.jpg`）和 `ky-rover-01-<設計>-shalun.blend`（賽道加車體，每個零件一個物件）。車體姿態與履帶臂角度取自 `src/sim.js` 在該位置的模擬結果；Blender 只負責匯入、打光與算圖，不做物理。
 
+### 設計圖冊（`drawings/`）
+
+`ky-rover-01-<設計>-drawings.pdf`：A3 橫式、一頁一張，含總組立三視圖與主要尺寸、車腹與甲板配置圖、每種零件一頁（三視圖、外形尺寸、加工件的孔位表）、主電源電路圖、急停安全迴路圖、訊號方塊圖、線束表與零件總表。
+
+```
+npm run build                            # 產生 drawings/drawings.html
+node drawings/make_pdf.cjs sweep         # concept 或 sweep；需 playwright 與 Chromium
+```
+
+視圖與尺寸數字都由 `src/parts.js` 的模型算出，改模型後重跑即可。
+
 ### 限制
 
 外形尺寸取自 ky-rover-01 的 Blender 模型與設計圖；內部零件、質量與重心是估計值，巡航是準靜態模擬（不含牽引力與馬達扭矩限制），不能直接當加工圖或性能驗證。
