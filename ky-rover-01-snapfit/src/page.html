@@ -1,0 +1,166 @@
+<title>KY ROVER-01 SnapFit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: full-bleed 3D stage, parts list and run console docked right (stacked under the stage on phones).
+   Tokens follow the 沙崙越野賽道 3D page so the two read as one set. */
+:root{
+  --bg:#e9ece8; --panel:#f8f9f6; --fg:#1d2420; --muted:#5d6862; --line:#cfd6d0;
+  --accent:#c9541c; --accent-fg:#fff; --chip:#eef1ec; --ok:#2f7d4f; --warn:#a86a00; --run:#1f6fb0; --stop:#c22f2a;
+  --font-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --font-num:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141917; --panel:#1b211e; --fg:#e6ebe7; --muted:#9aa59f; --line:#2e3833;
+  --accent:#ef7a3f; --accent-fg:#16110d; --chip:#242c28; --ok:#62c08a; --warn:#e0a644; --run:#6db4ee; --stop:#f0655f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141917; --panel:#1b211e; --fg:#e6ebe7; --muted:#9aa59f; --line:#2e3833;
+  --accent:#ef7a3f; --accent-fg:#16110d; --chip:#242c28; --ok:#62c08a; --warn:#e0a644; --run:#6db4ee; --stop:#f0655f; color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.5;overflow:hidden}
+*{box-sizing:border-box}
+.app{height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,420px)}
+.stage{position:relative;min-width:0;min-height:0}
+#view{position:absolute;inset:0}
+#view canvas{display:block}
+.hud{position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:12px;pointer-events:none;
+  background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.hud h1{margin:0;font-size:19px;font-weight:700;letter-spacing:.04em}
+.hud p{margin:0;font-size:13px;color:var(--muted)}
+.counter{position:absolute;right:16px;top:12px;pointer-events:none;text-align:right;
+  background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);border-radius:6px;padding:6px 12px}
+.counter b{font-family:var(--font-num);font-size:30px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--accent)}
+.counter span{font-size:13px;color:var(--muted);margin-left:4px;font-variant-numeric:tabular-nums}
+.hint{position:absolute;left:max(16px,env(safe-area-inset-left,0px));bottom:10px;font-size:13px;color:var(--muted);pointer-events:none}
+.lbl{font:500 13px var(--font-body);color:#1d2420;background:rgba(248,249,246,.9);border:1px solid #cfd6d0;border-radius:4px;padding:1px 7px;white-space:nowrap}
+.lbl.minor{font-size:12px;background:rgba(248,249,246,.7)}
+aside{background:var(--panel);border-left:1px solid var(--line);min-width:0;min-height:0;display:flex;flex-direction:column}
+.tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
+.tabs button{font:inherit;font-weight:500;padding:12px 8px;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+.pane{overflow-y:auto;min-height:0;flex:1;padding-block:14px 24px;padding-left:18px;padding-right:max(18px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{font:inherit;font-size:14px;padding:7px 12px;border-radius:6px;border:1px solid var(--line);background:var(--chip);color:var(--fg);cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:700;letter-spacing:.04em}
+.btn[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--panel)}
+.btn.stop{border-color:var(--stop);color:var(--stop);font-weight:700}
+.btn.stop[aria-pressed="true"]{background:var(--stop);color:#fff;border-color:var(--stop)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.prog{display:grid;gap:4px}
+.prog input{width:100%;accent-color:var(--accent)}
+.prog output{font-size:13px;color:var(--muted)}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px 14px}
+.stat div{display:flex;flex-direction:column;min-width:0}
+.stat b{font-family:var(--font-num);font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat span{font-size:12px;color:var(--muted)}
+h2{margin:0;font-size:14px;font-weight:700;letter-spacing:.06em;color:var(--muted)}
+#bom{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+#bom details{border-bottom:1px solid var(--line)}
+#bom summary{display:grid;grid-template-columns:26px 1fr auto;gap:6px;align-items:baseline;padding:8px 2px;cursor:pointer;list-style:none}
+#bom summary::-webkit-details-marker{display:none}
+#bom .ln{font-family:var(--font-num);font-size:13px;color:var(--muted)}
+#bom .lt{font-weight:700}
+#bom .lc{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+#bom details.cur summary .lt{color:var(--accent)}
+.part{display:grid;grid-template-columns:1fr auto;gap:0 8px;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-top:1px dashed var(--line);padding:7px 2px 7px 32px;cursor:pointer}
+.part:hover{background:var(--chip)}
+.pn{font-weight:500}
+.pq{font-family:var(--font-num);font-size:13px;font-variant-numeric:tabular-nums}
+.ps{grid-column:1/-1;font-size:12.5px;color:var(--muted)}
+.src{font-style:normal;font-size:11px;margin-left:6px;padding:0 5px;border-radius:3px;border:1px solid currentColor}
+.src.buy{color:var(--run)} .src.make{color:var(--warn)}
+.note{font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px}
+.note p{margin:0 0 6px}
+.mode{font-weight:700;padding:6px 10px;border-radius:6px;background:var(--chip);border-left:4px solid var(--muted)}
+.mode[data-state="run"]{border-left-color:var(--run)} .mode[data-state="stop"]{border-left-color:var(--stop);color:var(--stop)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:500;white-space:nowrap}
+td small{display:block;color:var(--muted);font-size:11.5px}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{display:inline-block;font-size:12px;padding:0 7px;border-radius:10px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pill[data-s="ok"]{color:var(--ok);border-color:var(--ok)} .pill[data-s="warn"]{color:var(--warn);border-color:var(--warn)} .pill[data-s="run"]{color:var(--run);border-color:var(--run)}
+select{font:inherit;font-size:14px;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--chip);color:var(--fg)}
+label{font-size:13px;color:var(--muted)}
+@media (max-width:760px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:46% minmax(0,1fr)}
+  aside{border-left:0;border-top:1px solid var(--line)}
+  .pane{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .hud h1{font-size:16px} .counter b{font-size:22px} .hint{display:none}
+  .stat b{font-size:14.5px}
+}
+</style>
+<div class="app">
+  <div class="stage">
+    <div id="view" aria-label="KY ROVER-01 3D 模型，可拖曳旋轉"></div>
+    <div class="hud"><h1>KY ROVER-01</h1><p id="hudsub">零件平鋪・逐層組裝・爆炸檢視</p></div>
+    <div class="counter" id="counter"><b id="cnt">0</b><span>／<span id="tot">0</span> 件</span></div>
+    <div class="hint">拖曳旋轉・滾輪縮放・右鍵平移</div>
+  </div>
+  <aside>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-mode="build" aria-selected="true">組裝</button>
+      <button role="tab" data-mode="run" aria-selected="false">賽道巡航</button>
+    </div>
+    <section class="pane" id="pBuild">
+      <div class="row">
+        <button class="btn primary" id="snap">SNAPFIT 組裝</button>
+        <button class="btn" id="unsnap">拆回平鋪</button>
+        <button class="btn" id="explode">爆炸檢視</button>
+      </div>
+      <div class="prog"><input type="range" id="prog" min="0" max="1000" value="0" aria-label="組裝進度"><output id="progOut" for="prog">零件平鋪</output></div>
+      <div class="row" role="group" aria-label="設計版本">
+        <label>設計</label>
+        <button class="btn" data-design="concept" aria-pressed="true">原始概念 340／620</button>
+        <button class="btn" data-design="sweep" aria-pressed="false">掃描建議 440／500</button>
+      </div>
+      <div class="stat">
+        <div><b id="mass">—</b><span>估計質量 kg</span></div>
+        <div><b id="cg">—</b><span>估計重心 mm（x 前、y 軸線上）</span></div>
+        <div><b id="dims">—</b><span>長×寬×高 mm</span></div>
+      </div>
+      <button class="btn primary" id="goRun" disabled>開上沙崙賽道</button>
+      <h2>零件表（點一列在模型上標出）</h2>
+      <div id="bom"></div>
+      <div class="note">
+        <p>外形尺寸取自 ky-rover-01 的 Blender 模型與設計圖。車體內部依 BUILD.md 的規格重新配置成可採購或可加工的零件，規格欄列出型式、材料與製程。</p>
+        <p>質量與重心由零件體積和估計重量加總，不是實秤值。估計質量約為 BUILD.md 假設 48 kg 的 2.4 倍，扭矩需求已依此放大。</p>
+        <p>未建模：線束、接頭、鍵與扣環、軸封。尚未做強度計算與干涉檢查，下單前須在 CAD 用實際零件型錄尺寸重畫。</p>
+      </div>
+    </section>
+    <section class="pane" id="pRun" hidden>
+      <div class="row">
+        <button class="btn primary" id="runPlay">開始自主巡航</button>
+        <button class="btn" id="runReset">回起點</button>
+        <button class="btn stop" id="estop" aria-pressed="false">急停</button>
+      </div>
+      <div class="row">
+        <label for="mult">播放</label>
+        <select id="mult"><option value="1">1×</option><option value="4" selected>4×</option><option value="10">10×</option><option value="20">20×</option></select>
+        <button class="btn" id="chase" aria-pressed="true">跟車視角：開</button>
+        <button class="btn" id="lblToggle" aria-pressed="true">標籤</button>
+      </div>
+      <div class="mode" id="tMode" data-state="idle" aria-live="polite">待命</div>
+      <div class="stat">
+        <div><b id="tDist">0.0</b><span>路線進度 m</span></div>
+        <div><b id="tTime">00:00</b><span>用時</span></div>
+        <div><b id="tV">0.00</b><span>車速 m/s</span></div>
+        <div><b id="tPitch">0.0</b><span>俯仰 °</span></div>
+        <div><b id="tRoll">0.0</b><span>側傾 °</span></div>
+        <div><b id="tFf">0.0</b><span>前臂 °</span></div>
+        <div><b id="tFr">0.0</b><span>後臂 °</span></div>
+      </div>
+      <h2>七關紀錄</h2>
+      <div class="tbl"><table><thead><tr><th>關</th><th>項目</th><th>結果</th><th>最大俯仰</th><th>用時</th></tr></thead><tbody id="stn"></tbody></table></div>
+      <div class="note">
+        <p>賽道尺寸與配置沿用「沙崙越野賽道 3D」頁面（依 NCAIR 簡報），正式規格以主辦賽前公告為準。</p>
+        <p>這是準靜態模擬：車身姿態由履帶外形貼著地形、重心最低求得，不含牽引力、打滑、衝擊與馬達扭矩限制，所以「通過」只代表幾何上過得去。</p>
+        <p>藍線是前方 2.4 m 的地形剖面，模擬理想的光達。履帶臂依這條剖面自動調整，平地 0.6 m/s、障礙上 0.25 m/s。急停解除後不會自動續行。</p>
+        <p>「車腹觸地」表示前鼻下緣或車腹先碰到障礙邊緣，實車應把前鼻下緣削成斜角。</p>
+      </div>
+    </section>
+  </aside>
+</div>
+<!--SCRIPT-->
