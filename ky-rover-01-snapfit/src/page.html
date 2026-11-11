@@ -109,6 +109,7 @@ label{font-size:13px;color:var(--muted)}
         <button class="btn primary" id="snap">SNAPFIT 組裝</button>
         <button class="btn" id="unsnap">拆回平鋪</button>
         <button class="btn" id="explode">爆炸檢視</button>
+        <button class="btn" id="shell" aria-pressed="false">拿掉外殼</button>
       </div>
       <div class="prog"><input type="range" id="prog" min="0" max="1000" value="0" aria-label="組裝進度"><output id="progOut" for="prog">零件平鋪</output></div>
       <div class="row" role="group" aria-label="設計版本">
@@ -125,9 +126,10 @@ label{font-size:13px;color:var(--muted)}
       <h2>零件表（點一列在模型上標出）</h2>
       <div id="bom"></div>
       <div class="note">
-        <p>外形尺寸取自 ky-rover-01 的 Blender 模型與設計圖。車體內部依 BUILD.md 的規格重新配置成可採購或可加工的零件，規格欄列出型式、材料與製程。</p>
-        <p>質量與重心由零件體積和估計重量加總，不是實秤值。估計質量約為 BUILD.md 假設 48 kg 的 2.4 倍，扭矩需求已依此放大。</p>
-        <p>未建模：線束、接頭、鍵與扣環、軸封。尚未做強度計算與干涉檢查，下單前須在 CAD 用實際零件型錄尺寸重畫。</p>
+        <p>外形尺寸取自 ky-rover-01 的 Blender 模型與設計圖。每個零件畫成該類實物的外形與材料顏色：主控電腦是 NVIDIA Jetson Orin Nano 開發套件，光達與相機分別照 Velodyne VLP-16、Stereolabs ZED 2 的外形；其餘採購件是該規格的常見樣式，不是指定廠牌。</p>
+        <p>「拿掉外殼」可以看甲板上的電控與線束。線束沿甲板底板走線、經走線孔下到車腹，是示意路徑，不是線束圖。</p>
+        <p>履帶臂只輔助越障，不單獨把車撐起來：驅動器限制臂扭矩，蝸輪減速機負責自鎖。</p>
+        <p>質量與重心由零件體積和估計重量加總，不是實秤值，約為 BUILD.md 假設 48 kg 的 2.4 倍。尚未做強度計算與干涉檢查，下單前須在 CAD 用實際型錄尺寸重畫。</p>
       </div>
     </section>
     <section class="pane" id="pRun" hidden>

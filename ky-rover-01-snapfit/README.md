@@ -1,10 +1,21 @@
 # 000
 ## KY ROVER-01 SnapFit
 
-用 three.js 以程式建模的 KY ROVER-01：零件平鋪、逐層組裝、爆炸檢視，以及在沙崙機器人越野賽道上的自主巡航模擬。
+用 three.js 以程式建模的 KY ROVER-01：零件平鋪、逐層組裝、爆炸檢視、線束，以及在沙崙機器人越野賽道上的自主巡航模擬；同一份模型可匯入 Blender 算圖。
 
 - 直接開啟 `ky-rover-01.html`（單一檔案，可離線；字型離線時改用系統字型）。
-- 原始碼在 `src/`：`parts.js` 零件與規格、`course.js` 賽道、`sim.js` 巡航模擬、`main.js` 頁面。
+- 原始碼在 `src/`：`parts.js` 零件與規格、`course.js`／`course3d.js` 賽道、`sim.js` 巡航模擬、`main.js` 頁面。
 - `npm install` 後，`npm run build` 重新產生 HTML，`npm run check` 無頭跑完兩個設計的七關。
+
+### Blender 賽道算圖（`blender/`）
+
+```
+node blender/export.mjs concept          # 匯出賽道與各關擺好姿態的車體到 blender/data/（GLB）
+python blender/render_course.py          # 需 pip install bpy==5.2.3；或 blender -b -P blender/render_course.py
+```
+
+成品在 `blender/out/`：七關各一張與全景的 JPG，以及 `ky-rover-01-concept-shalun.blend`（賽道加車體，每個零件一個物件）。車體姿態與履帶臂角度取自 `src/sim.js` 在該位置的模擬結果；Blender 只負責匯入、打光與算圖，不做物理。
+
+### 限制
 
 外形尺寸取自 ky-rover-01 的 Blender 模型與設計圖；內部零件、質量與重心是估計值，巡航是準靜態模擬（不含牽引力與馬達扭矩限制），不能直接當加工圖或性能驗證。

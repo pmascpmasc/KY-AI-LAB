@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildRover, DESIGNS, LAYERS } from './parts.js';
-import { C, SG, prFn, gfn, mudFn, buildRoute } from './course.js';
+import { buildRoute } from './course.js';
+import { buildCourseMeshes } from './course3d.js';
 import { createSim } from './sim.js';
 import AERIAL from '../assets/shalun-aerial.jpg';
 
@@ -15,58 +17,27 @@ const lr = new CSS2DRenderer(); Object.assign(lr.domElement.style, { position: '
 const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 900);
 const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.495;
 
+const envMap = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; // 讓金屬有東西可反射
 // ================= 工作檯場景 =================
-const studio = new THREE.Scene(); studio.background = new THREE.Color(0xdfe3de); studio.fog = new THREE.Fog(0xdfe3de, 14, 40);
+const studio = new THREE.Scene(); studio.background = new THREE.Color(0xdfe3de); studio.fog = new THREE.Fog(0xdfe3de, 14, 40); studio.environment = envMap; studio.environmentIntensity = 0.55;
 function lights(scene, tx, tz, span) {
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f84, 1.15));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f84, 0.75));
   const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(tx - span * 0.35, span, tz + span * 0.7); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 0.5, far: span * 4 }); sun.shadow.bias = -0.0004;
   sun.target.position.set(tx, 0, tz); scene.add(sun, sun.target); return sun;
 }
 lights(studio, -0.6, 0, 4.2);
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: 0xd3d8d2, roughness: 0.95 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; studio.add(floor);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: 0xd3d8d2, roughness: 0.95, envMapIntensity: 0 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; studio.add(floor);
 const grid = new THREE.GridHelper(12, 24, 0xb4bbb4, 0xc6ccc5); grid.position.y = 0.002; studio.add(grid);
 const STAND = new THREE.Vector3(1.25, 0.105, 0);
 
 // ================= 賽道場景 =================
-const course = new THREE.Scene(); course.background = new THREE.Color(0xbfd3dc); course.fog = new THREE.Fog(0xbfd3dc, 160, 420);
+const course = new THREE.Scene(); course.background = new THREE.Color(0xbfd3dc); course.fog = new THREE.Fog(0xbfd3dc, 160, 420); course.environment = envMap; course.environmentIntensity = 0.45;
 const sun2 = lights(course, 0, 0, 9);
 const route = buildRoute(); const labels = [];
-(function buildCourse() {
-  const Mt = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
-  const mat = { grass: Mt(0x6f8a52), concrete: Mt(0xb9b6ae), steel: Mt(0x9ca4ab, { metalness: 0.5, roughness: 0.5 }), mud: Mt(0x5e4127, { roughness: 0.35 }), water: Mt(0x7a6a4f, { roughness: 0.08, transparent: true, opacity: 0.55 }), wood: Mt(0xc9a46a), gravel: Mt(0x8d8a83), rock: Mt(0x7d7a74), cone: Mt(0xf05a1a), white: Mt(0xf2f2f2), bypass: Mt(0x9aa0a4, { transparent: true, opacity: 0.75 }) };
-  const box = (w, h, d, m, x, y, z) => { const g = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); g.position.set(x, y, z); g.castShadow = g.receiveShadow = true; course.add(g); return g; };
-  const plane = (w, d, m, x, z, y = 0) => { const g = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); g.rotation.x = -Math.PI / 2; g.position.set(x, y, z); g.receiveShadow = true; course.add(g); return g; };
-  const label = (text, x, y, z, minor) => { const d = document.createElement('div'); d.className = 'lbl' + (minor ? ' minor' : ''); d.textContent = text; const o = new CSS2DObject(d); o.position.set(x, y, z); course.add(o); labels.push(o); };
-  const field = (len, sx, sz, fn, m, cx, cz) => { const g = new THREE.PlaneGeometry(len, 2.4, sx, sz); g.rotateX(-Math.PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, fn(p.getX(i) + len / 2, p.getZ(i) + 1.2)); g.computeVertexNormals(); const o = new THREE.Mesh(g, m); o.position.set(cx, 0, cz); o.castShadow = o.receiveShadow = true; course.add(o); };
-  const stripe = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#f2c500'; x.fillRect(0, 0, 256, 32); x.fillStyle = '#141414'; for (let i = -32; i < 256; i += 32) { x.beginPath(); x.moveTo(i, 32); x.lineTo(i + 16, 32); x.lineTo(i + 32, 0); x.lineTo(i + 16, 0); x.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-  const { ZO, ZR, L } = C;
-  plane(700, 500, mat.grass, 44, 22, -0.06);
-  const photo = new THREE.TextureLoader().load(AERIAL); photo.colorSpace = THREE.SRGBColorSpace; photo.anisotropy = 8;
-  plane(255.6, 117.2, new THREE.MeshStandardMaterial({ map: photo, roughness: 1 }), 44.2, 22.2, -0.01);
-  const rl = new THREE.Line(new THREE.BufferGeometry().setFromPoints(route.path.filter((_, i) => i % 4 === 0).map(p => new THREE.Vector3(p[0], 0.04, p[1]))), new THREE.LineDashedMaterial({ color: 0xf2c500, dashSize: 1.2, gapSize: 0.8 })); rl.computeLineDistances(); course.add(rl);
-  plane(76, 1.4, mat.bypass, 50, ZO + 3, 0.02); plane(66, 1.4, mat.bypass, 62, ZR - 3, 0.02);
-  for (const [z, txt, col] of [[ZO, '起點', 0xc9541c], [ZR, '終點', 0x2f6fb2]]) { box(0.15, 3, 0.15, mat.steel, 1, 1.5, z - 2); box(0.15, 3, 0.15, mat.steel, 1, 1.5, z + 2); box(0.25, 0.6, 4.2, Mt(col), 1, 3, z); label(txt, 1, 3.8, z); }
-  for (const [x, h] of C.hurdles) { const sm = new THREE.MeshStandardMaterial({ map: stripe }), y = Mt(0xf2c500); const m = new THREE.Mesh(new THREE.BoxGeometry(0.10, h, 2.4), [sm, sm, y, y, y, y]); m.position.set(x, h / 2, ZO); m.castShadow = m.receiveShadow = true; course.add(m); label(`${h * 100} cm`, x, h + 0.5, ZO + 1.6, true); }
-  const mc = (C.mud[0] + C.mud[1]) / 2; for (const s of [-1, 1]) box(20.2, 0.1, 0.1, mat.concrete, mc, 0.05, ZO + s * 1.25);
-  field(20, 80, 10, mudFn, mat.mud, mc, ZO); plane(19.8, 2.3, mat.water, mc, ZO, 0.062);
-  const SW = C.stairs.width; for (let i = 0; i < 5; i++) { const h = 0.2 * (i + 1); box(SG.tread, h, SW, mat.steel, C.stairs.x0 + i * SG.tread + SG.tread / 2, h / 2, ZO); }
-  box(4, 1.0, SW, mat.steel, SG.px0 + 2, 0.5, ZO);
-  for (const s of [-1, 1]) { box(4 + 5 * SG.tread, 0.05, 0.05, mat.white, C.stairs.x0 + (4 + 5 * SG.tread) / 2, 1.95, ZO + s * SW / 2); for (let k = 0; k <= 4; k++) box(0.05, 1.0, 0.05, mat.white, SG.px0 + k, 1.5, ZO + s * SW / 2); }
-  { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(0, 1); s.lineTo(SG.rampLen, 0); s.lineTo(0, 0); const g = new THREE.ExtrudeGeometry(s, { depth: SW, bevelEnabled: false }); g.translate(0, 0, -SW / 2); const m = new THREE.Mesh(g, mat.steel); m.position.set(SG.pEnd, 0, ZO); m.castShadow = m.receiveShadow = true; course.add(m); }
-  label('5 階 × 20 cm・35°', C.stairs.x0 + 0.7, 2.4, ZO, true); label('20° 下坡', SG.pEnd + SG.rampLen / 2, 1.6, ZO + 1.2, true);
-  const cone = (x, z) => { const c = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.7, 16), mat.cone); c.position.set(x, 0.35, z); c.castShadow = true; course.add(c); box(0.4, 0.03, 0.4, Mt(0x222222), x, 0.015, z); };
-  for (const b of route.barriers) { cone(...b.a); cone(...b.b); const bar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 0.06), new THREE.MeshStandardMaterial({ map: stripe })); bar.position.set((b.a[0] + b.b[0]) / 2, 0.6, (b.a[1] + b.b[1]) / 2); bar.rotation.y = b.yaw; bar.castShadow = true; course.add(bar); }
-  const pc = (C.pitch[0] + C.pitch[1]) / 2, gc = (C.gravel[0] + C.gravel[1]) / 2;
-  field(20, 160, 16, prFn, mat.wood, pc, ZR); for (const s of [-1, 1]) box(20.2, 0.1, 0.1, mat.concrete, pc, 0.05, ZR + s * 1.25);
-  field(20, 100, 14, gfn, mat.gravel, gc, ZR); for (const s of [-1, 1]) box(20.4, 0.6, 0.2, mat.concrete, gc, 0.3, ZR + s * 1.3);
-  let seed = 11; const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat.rock, 500), dm = new THREE.Object3D();
-  for (let i = 0; i < 500; i++) { const u = rnd() * 20, v = 0.1 + rnd() * 2.2, s = 0.03 + rnd() * 0.05; dm.position.set(C.gravel[0] + u, gfn(u, v) + s * 0.1, ZR - 1.2 + v); dm.scale.set(s, s * 0.6, s * 1.1); dm.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); dm.updateMatrix(); rocks.setMatrixAt(i, dm.matrix); }
-  rocks.receiveShadow = true; course.add(rocks);
-  const lab = { 1: [18, ZO + 2.2], 2: [41.4, ZO + 2.2], 3: [77, ZO + 2.2], 4: [83, ZO + 2.2], 5: [110, -2], 6: [82.7, ZR - 2.2], 7: [41.4, ZR - 2.2] };
-  for (const s of route.stations) label(`${s.n}｜${s.name}`, lab[s.n][0], s.n === 5 ? 4 : 3, lab[s.n][1]);
-})();
+const stripeTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#f2c500'; x.fillRect(0, 0, 256, 32); x.fillStyle = '#141414'; for (let i = -32; i < 256; i += 32) { x.beginPath(); x.moveTo(i, 32); x.lineTo(i + 16, 32); x.lineTo(i + 32, 0); x.lineTo(i + 16, 0); x.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const photoTex = new THREE.TextureLoader().load(AERIAL); photoTex.colorSpace = THREE.SRGBColorSpace; photoTex.anisotropy = 8;
+course.add(buildCourseMeshes(route, { stripe: stripeTex, photo: photoTex, label(text, x, y, z, minor) { const d = document.createElement('div'); d.className = 'lbl' + (minor ? ' minor' : ''); d.textContent = text; const o = new CSS2DObject(d); o.position.set(x, y, z); course.add(o); labels.push(o); } }));
 const scanLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x00d0ff })); scanLine.frustumCulled = false; course.add(scanLine);
 const scanPos = new Float32Array(41 * 3); scanLine.geometry.setAttribute('position', new THREE.BufferAttribute(scanPos, 3));
 
@@ -128,7 +99,7 @@ function loadDesign(key) {
   $('cg').textContent = `x ${rover.cg.x.toFixed(0)}／y ${rover.cg.y.toFixed(0)}`;
   $('dims').textContent = `${2 * rover.design.a + 2 * rover.design.F + 130}×822×443`;
   for (const b of document.querySelectorAll('[data-design]')) b.setAttribute('aria-pressed', b.dataset.design === key);
-  applyBuild(true); resetRun();
+  applyBuild(true); resetRun(); applyShell();
 }
 let hlTimer = 0, hlOn = [];
 function highlight(items) {
@@ -152,6 +123,7 @@ function applyBuild(force) {
   for (const [L, det] of bomRows) det.classList.toggle('cur', st.p > 0 && st.p < 1 && L === curL);
   $('goRun').disabled = st.p < 1;
 }
+function applyShell() { for (const a of anim) if (a.p.L === 9 || a.p.L === 10) a.p.obj.visible = !(st.noShell && st.mode === 'build'); } // 拿掉外殼與外殼上的配件，看內部與線束
 function setFlippers(ff, fr) { const f = rover.flippers; f.FL.set(ff); f.FR.set(ff); f.RL.set(fr); f.RR.set(fr); }
 
 // ================= 巡航 =================
@@ -191,7 +163,7 @@ function renderRun(force) {
 const camGoal = { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), t: 1 };
 function flyTo(pos, tgt) { camGoal.pos.copy(pos); camGoal.tgt.copy(tgt); camGoal.t = 0; }
 function setMode(mode) {
-  st.mode = mode; clearHL();
+  st.mode = mode; clearHL(); applyShell();
   for (const t of document.querySelectorAll('[role=tab]')) t.setAttribute('aria-selected', t.dataset.mode === mode);
   $('pBuild').hidden = mode !== 'build'; $('pRun').hidden = mode !== 'run'; $('counter').hidden = mode !== 'build'; lr.domElement.hidden = mode !== 'run';
   $('hudsub').textContent = mode === 'build' ? '零件平鋪・逐層組裝・爆炸檢視' : '沙崙機器人越野賽道・自主巡航';
@@ -212,6 +184,7 @@ new ResizeObserver(resize).observe(view);
 $('snap').addEventListener('click', () => { st.pTarget = 1; st.explodeTarget = 0; });
 $('unsnap').addEventListener('click', () => { st.pTarget = 0; st.explodeTarget = 0; });
 $('explode').addEventListener('click', () => { st.pTarget = 1; st.explodeTarget = st.explodeTarget ? 0 : 1; });
+$('shell').addEventListener('click', e => { st.noShell = !st.noShell; e.currentTarget.setAttribute('aria-pressed', st.noShell); applyShell(); });
 $('prog').addEventListener('input', e => { st.p = st.pTarget = e.target.value / 1000; applyBuild(); });
 for (const b of document.querySelectorAll('[data-design]')) b.addEventListener('click', () => { try { localStorage.setItem('ky-design', b.dataset.design); } catch { } const keep = st.p; loadDesign(b.dataset.design); st.p = st.pTarget = keep; applyBuild(true); if (st.mode === 'run') placeRover(); });
 for (const t of document.querySelectorAll('[role=tab]')) t.addEventListener('click', () => { if (t.dataset.mode === 'run' && st.p < 1) { st.pTarget = 1; st.explodeTarget = 0; pendingRun = true; return; } setMode(t.dataset.mode); });
@@ -247,6 +220,8 @@ function frame() {
   controls.update();
   requestAnimationFrame(frame);
 }
+window.__info = () => ({ tris: renderer.info.render.triangles, calls: renderer.info.render.calls });
+window.__cam = (p, t) => { camera.position.set(...p); controls.target.set(...t); }; // 測試截圖用
 loadDesign(st.design); setMode('build');
 // 開頁先平鋪零件，接著自動組裝一次
 st.p = 0; st.pTarget = 1; applyBuild(true);
