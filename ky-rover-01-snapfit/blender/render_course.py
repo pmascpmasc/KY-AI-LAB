@@ -85,14 +85,14 @@ shots = [s for s in meta['shots'] if not ONLY or s['name'] == ONLY]
 for i, s in enumerate(shots):
     objs = import_glb(os.path.join(DATA, s['file']), c_rover); objs += lettering(objs)
     tg = B(s['target']); aim(tg + (B(s['camera']) - tg) * 0.7, tg)
-    scene.render.filepath = os.path.join(OUT, f"shalun-{s['name']}.jpg")
+    scene.render.filepath = os.path.join(OUT, f"shalun-{meta['design']}-{s['name']}.jpg")
     bpy.ops.render.render(write_still=True); print('rendered', scene.render.filepath, flush=True)
     if i < len(shots) - 1:
         for o in objs: bpy.data.objects.remove(o, do_unlink=True)
 # 全景（最後一關的車留在場景裡）
 if not ONLY:
     aim(Vector((-22, -52, 30)), Vector((52, 0, 0))); cam.data.lens = 30
-    scene.render.filepath = os.path.join(OUT, 'shalun-0-overview.jpg'); bpy.ops.render.render(write_still=True)
+    scene.render.filepath = os.path.join(OUT, f"shalun-{meta['design']}-0-overview.jpg"); bpy.ops.render.render(write_still=True)
     last = shots[-1]; tg = B(last['target']); aim(tg + (B(last['camera']) - tg) * 0.7, tg); cam.data.lens = 38
     bpy.ops.file.pack_all()
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, f"ky-rover-01-{meta['design']}-shalun.blend"), compress=True)

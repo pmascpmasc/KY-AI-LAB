@@ -10,11 +10,11 @@
 ### Blender 賽道算圖（`blender/`）
 
 ```
-node blender/export.mjs concept          # 匯出賽道與各關擺好姿態的車體到 blender/data/（GLB）
+node blender/export.mjs sweep            # concept 或 sweep；匯出賽道與各關擺好姿態的車體到 blender/data/（GLB）
 python blender/render_course.py          # 需 pip install bpy==5.2.3；或 blender -b -P blender/render_course.py
 ```
 
-成品在 `blender/out/`：七關各一張與全景的 JPG，以及 `ky-rover-01-concept-shalun.blend`（賽道加車體，每個零件一個物件）。車體姿態與履帶臂角度取自 `src/sim.js` 在該位置的模擬結果；Blender 只負責匯入、打光與算圖，不做物理。
+成品在 `blender/out/`：兩個設計各有七關與全景的 JPG（`shalun-<設計>-<關卡>.jpg`）和 `ky-rover-01-<設計>-shalun.blend`（賽道加車體，每個零件一個物件）。車體姿態與履帶臂角度取自 `src/sim.js` 在該位置的模擬結果；Blender 只負責匯入、打光與算圖，不做物理。
 
 ### 限制
 
