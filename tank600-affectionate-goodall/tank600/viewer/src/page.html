@@ -21,6 +21,7 @@
   --fail: #c4101a;
 }
 html, body { height: 100%; }
+[hidden] { display: none !important; }  /* 離線版沒有平台的重置樣式，自己補上 */
 body { background: var(--paper); color: var(--ink); font-family: var(--text); overflow: hidden; }
 #app { height: 100%; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 #app.run { grid-template: 46% minmax(0, 1fr) / minmax(0, 1fr); }
