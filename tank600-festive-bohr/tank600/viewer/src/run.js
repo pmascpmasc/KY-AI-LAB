@@ -17,6 +17,7 @@ export function createRun({ scene, camera, controls, root, key, floor, parts, ma
     const el = document.createElement('span');
     el.className = minor ? 'lbl minor' : 'lbl';
     el.textContent = text;
+    el.hidden = true;                       // 進賽道模式後才由 drawLabels 顯示
     layer.appendChild(el);
     labels.push({ el, p: new THREE.Vector3(x, y, z) });
   });
