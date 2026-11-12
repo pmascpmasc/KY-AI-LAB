@@ -188,6 +188,7 @@ export function createSim(P, route, height, opts = {}) {
       if (Math.abs(st.pitch) > pitchLim) note(r.fails, `俯仰超過上限 ${(pitchLim / DEG).toFixed(0)}°`);
       if (Math.abs(st.roll) > limits.tipSide) note(r.fails, `側傾超過側翻角 ${(limits.tipSide / DEG).toFixed(0)}°`);
       if (st.mu > r.mu) note(r.warns, `需求摩擦係數超過${r.surface}假設的 ${r.mu}`);
+      if (P.tilt_limit_deg && Math.atan(st.mu) > P.tilt_limit_deg * DEG) note(r.warns, `傾角超過引擎允許的 ${P.tilt_limit_deg}°（潤滑）`);
       if (st.contact !== '履帶') note(r.warns, `${st.contact}托底`);
       if (st.s >= r.b) { r.status = r.fails.length ? '不通過' : r.warns.length ? '有風險' : '通過'; r.tOut = st.t; }
     }

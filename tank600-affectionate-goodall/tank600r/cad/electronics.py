@@ -114,12 +114,12 @@ def din_group(n_term=10):
     lev = compound(*[box(s * 21 - 3, s * 21 + 3, y0 + 5.2 * i + 1, y0 + 5.2 * i + 4.4, 30, 39) for i in range(n_term) for s in (-1, 1)])
     stop = box(-22, 22, y0 - 7, y0, 2, 30)
     ys = y0 + 5.2 * n_term + 4
-    relay = box(-45, 45, ys, ys + 22.5, 2, 70)
+    relay = box(-40, 40, ys, ys + 22.5, 2, 70)
     face = box(-30, 30, ys - 0.3, ys + 22.8, 70, 70.6)
-    rterm = compound(*[box(s * 39 - 6, s * 39 + 6, ys + 1, ys + 21.5, 52, 60) for s in (-1, 1)])
+    rterm = compound(*[box(s * 34 - 6, s * 34 + 6, ys + 1, ys + 21.5, 62, 70.5) for s in (-1, 1)])
     leds = compound(*[cyl_z(-15 + 10 * i, ys + 11, 1.6, 70.6, 71.2) for i in range(4)])
     ports = {f"t{i + 1}": (21, y0 + 5.2 * i + 2.6, 39) for i in range(n_term)}
-    ports.update({"sr_in": (-39, ys + 11, 60), "sr_out": (39, ys + 11, 60)})
+    ports.update({"sr_in": (-34, ys + 11, 70.5), "sr_out": (34, ys + 11, 70.5)})
     return [(rail, "zinc"), (tb, "grey"), (lev, "orange"), (stop, "plastic"), (relay, "grey"), (face, "yellow"), (rterm, "termgreen"), (leds, "green")], ports
 
 
@@ -180,7 +180,7 @@ def precharge():
     return [(res, "gold"), (lugs, "stainless"), (relay, "blue"), (rpins, "brass")], {"a": (-34, 0, 7), "b": (34, 0, 7), "coil": (8, 42, 31)}
 
 
-def control_box(lx=274, ly=544, h_base=108, h_lid=48):
+def control_box(lx=300, ly=544, h_base=108, h_lid=48):
     """電控箱：灰色聚碳酸酯底座 + 透明上蓋 + 鋁安裝板；側面電纜固定頭。原點在底面中心。"""
     base = cut(rbox(-lx / 2, lx / 2, -ly / 2, ly / 2, 0, h_base, 14), rbox(-lx / 2 + 4, lx / 2 - 4, -ly / 2 + 4, ly / 2 - 4, 4, h_base + 1, 10))
     lid = cut(rbox(-lx / 2, lx / 2, -ly / 2, ly / 2, h_base, h_base + h_lid, 14), rbox(-lx / 2 + 3, lx / 2 - 3, -ly / 2 + 3, ly / 2 - 3, h_base - 1, h_base + h_lid - 3, 11))
@@ -216,9 +216,9 @@ def vlp16():
     bot = fuse(cyl_z(0, 0, 51.65, 0, 15), cyl_z(0, 0, 48, 15, 19))
     win = cyl_z(0, 0, 49.5, 19, 53)
     top = fuse(cyl_z(0, 0, 51.65, 53, 68), cone((0, 0, 68), (0, 0, 1), 51.65, 47, 3.7))
-    gland = fuse(cyl((-51, 0, 8), (-1, 0, 0), 6, 14), move(hexprism(15, 4, "x"), -55.5, 0, 8))
+    gland = fuse(cyl((-51, 0, 10), (-1, 0, 0), 6, 14), move(hexprism(15, 4, "x"), -55.5, 0, 10))
     lab = box(-20, 20, -51.9, -51, 3, 12)
-    return [(bot, "alu"), (win, "glass"), (top, "alu"), (gland, "anoblack"), (lab, "white")], {"cable": (-66, 0, 8)}
+    return [(bot, "alu"), (win, "glass"), (top, "alu"), (gland, "anoblack"), (lab, "white")], {"cable": (-66, 0, 10)}
 
 
 def zed2():
@@ -258,7 +258,7 @@ def led_bar(ln=300):
 def battery_lfp_100ah(lx=166, ly=444, lz=287):
     """48 V 100 Ah 磷酸鐵鋰電池組（16S，約 5.1 kWh）：16 顆 105 Ah 方形電芯側放 2 層 × 2 排 × 4 顆，含 BMS。原點在底面中心。"""
     case = cut(box(-lx / 2, lx / 2, -ly / 2, ly / 2, 0, lz - 4), box(-lx / 2 + 2.5, lx / 2 - 2.5, -ly / 2 + 2.5, ly / 2 - 2.5, 2.5, lz))
-    lid = fuse(box(-lx / 2 - 2, lx / 2 + 2, -ly / 2 - 2, ly / 2 + 2, lz - 4, lz), cut(box(-12, 12, -70, 70, lz, lz + 18), box(-13, 13, -58, 58, lz - 1, lz + 12)))
+    lid = fuse(box(-lx / 2 - 2, lx / 2 + 2, -ly / 2 - 2, ly / 2 + 2, lz - 4, lz), cut(box(-12, 12, -70, 70, lz, lz + 12), box(-13, 13, -58, 58, lz - 1, lz + 7)))
     cw, ct, ch = 130.3, 36.35, 200.5                       # 電芯：寬 × 厚 × 高（高沿 Y）
     cells, terms, bus = [], [], []
     for layer in range(2):
