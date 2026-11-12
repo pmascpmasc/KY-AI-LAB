@@ -15,16 +15,67 @@
   --live-soft: #e3f6f8;
   --display: 'Unbounded', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
   --text: 'Space Grotesk', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  --sky: #e6edee;
+  --ok: #1f7a4d;
+  --warn: #9a5f00;
+  --fail: #c4101a;
 }
 html, body { height: 100%; }
 body { background: var(--paper); color: var(--ink); font-family: var(--text); overflow: hidden; }
-#stage { position: relative; box-sizing: border-box; height: 100%; overflow: hidden; display: grid; gap: 10px;
+#app { height: 100%; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+#app.run { grid-template: 46% minmax(0, 1fr) / minmax(0, 1fr); }
+#stage { position: relative; box-sizing: border-box; min-width: 0; min-height: 0; height: 100%; overflow: hidden; display: grid; gap: 10px;
   grid-template: "head" auto "bom" auto "." 1fr "cards" auto "dock" auto / minmax(0, 1fr);
   padding-block: 14px 12px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; opacity: 0; transition: opacity .5s; }
 .ready #gl { opacity: 1; }
 #stage > :not(canvas) { position: relative; pointer-events: none; }
+#stage > #labels { position: absolute; inset: 0; overflow: hidden; }
+.lbl { position: absolute; left: 0; top: 0; font: 600 12px var(--text); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 1px 7px; white-space: nowrap; }
+.lbl.minor { font-weight: 400; font-size: 11px; }
+#app.run #stage { background: var(--sky); }
+#app.run #bom, #app.run #cards, #app.run #dock, #app.run #count { display: none; }
+
+/* 沙崙賽道測試面板 */
+#run { min-width: 0; min-height: 0; overflow-y: auto; background: var(--paper); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px;
+  padding-block: 14px 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+#run > * { flex-shrink: 0; }  /* 面板內容不被 flex 壓扁，超出時整欄捲動 */
+#run h2 { margin: 0; font: 700 15px var(--text); }
+#run h3 { margin: 4px 0 0; font: 600 11px var(--text); letter-spacing: .09em; color: var(--muted); text-transform: uppercase; }
+#run .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#run button, #run select { min-height: 36px; font-size: 13px; padding-inline: 12px; border-color: var(--line); }
+#run select { font-family: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 4px; }
+#run label { font-size: 12px; color: var(--muted); }
+#run button.primary { background: var(--red); border-color: var(--red); color: var(--red-ink); font-weight: 700; min-width: 108px; }
+#run button[aria-pressed="true"] { border-color: var(--live); background: var(--live-soft); }
+#run select:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+.mode { font-weight: 700; padding: 6px 10px; border-left: 4px solid var(--muted); background: var(--live-soft); }
+.mode[data-state="run"] { border-left-color: var(--live); }
+.mode[data-state="done"] { border-left-color: var(--ok); }
+.stat { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px 14px; }
+.stat div { display: flex; flex-direction: column; min-width: 0; }
+.stat b { font: 600 16px var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat span { font-size: 11px; color: var(--muted); }
+.verdict { font-weight: 600; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th, td { text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 11px; color: var(--muted); font-weight: 500; white-space: nowrap; }
+td small { display: block; color: var(--muted); font-size: 11px; }
+td small.why { color: var(--ink); }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pill { display: inline-block; font-size: 12px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.pill[data-s="ok"] { color: var(--ok); border-color: var(--ok); }
+.pill[data-s="warn"] { color: var(--warn); border-color: var(--warn); }
+.pill[data-s="fail"] { color: var(--paper); background: var(--fail); border-color: var(--fail); }
+.pill[data-s="run"] { color: var(--live); border-color: var(--live); }
+.limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 14px; }
+.limits div { display: flex; flex-direction: column; min-width: 0; border-top: 1px solid var(--line); padding-top: 6px; }
+.limits span { font-size: 11px; color: var(--muted); }
+.limits b { font-weight: 600; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.limits small { font-size: 10.5px; color: var(--muted); }
+.rnote { border-top: 1px solid var(--line); padding-top: 10px; font-size: 11.5px; line-height: 1.5; color: var(--muted); display: grid; gap: 6px; max-width: 68ch; }
 p, h1, ol { margin: 0; padding: 0; }
 
 #head { grid-area: head; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
@@ -66,9 +117,12 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
 .opts { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .opts button { min-height: 32px; border-color: var(--line); font-size: 12px; padding-inline: 10px; }
 .opts button[aria-pressed="true"] { border-color: var(--live); background: var(--live-soft); }
+.opts #goRun { border-color: var(--ink); font-weight: 600; }
 .note { flex: 1 1 220px; min-width: 0; font-size: 10.5px; line-height: 1.4; color: var(--muted); }
 
 @media (min-width: 900px) {
+  #app.run { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(340px, 430px); }
+  #run { border-top: 0; border-left: 1px solid var(--line); padding-left: 18px; }
   #stage { grid-template: "head head head" auto "bom . cards" 1fr "dock dock dock" auto / 232px minmax(0, 1fr) 212px; padding-block: 22px 18px; column-gap: 20px; }
   #bom { align-self: center; }
   #bom ol { flex-direction: column; gap: 0; }
@@ -91,8 +145,10 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
   .note { flex: 0 1 auto; }
 }
 </style>
+<div id="app">
 <div id="stage">
   <canvas id="gl" aria-label="TANK600 履帶式遙控割草機 3D 模型"></canvas>
+  <div id="labels" aria-hidden="true"></div>
   <header id="head">
     <div>
       <p class="kicker">MAX-POWER · 履帶式遙控割草機</p>
@@ -121,7 +177,48 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
     <div class="opts">
       <button id="auto" aria-pressed="true">AUTO 自動導覽</button>
       <button id="variant" aria-pressed="false">前端：<b>保險桿</b></button>
+      <button id="goRun">開上沙崙賽道 →</button>
       <p class="note">參考模型：外形 920×980×420 mm 與割草寬度 540 mm 取自規格書，其餘尺寸由照片推定。</p>
     </div>
   </footer>
+</div>
+<aside id="run" hidden aria-label="沙崙賽道模擬測試">
+  <div class="row">
+    <button id="backBuild">← 回到組裝</button>
+    <h2>沙崙越野賽道・模擬測試</h2>
+  </div>
+  <div class="row">
+    <button class="primary" id="runPlay">開始測試</button>
+    <button id="runReset">回起點</button>
+    <label for="mult">播放</label>
+    <select id="mult"><option value="1">1×</option><option value="4" selected>4×</option><option value="10">10×</option><option value="20">20×</option></select>
+  </div>
+  <div class="row">
+    <label for="deckH">刀盤</label>
+    <select id="deckH"><option value="150" selected>升到最高 150 mm</option><option value="80">80 mm</option><option value="30">最低 30 mm</option></select>
+    <button id="chase" aria-pressed="true">跟車</button>
+    <button id="lblToggle" aria-pressed="true">標籤</button>
+  </div>
+  <p class="mode" id="tMode" data-state="idle" aria-live="polite">待命</p>
+  <div class="stat">
+    <div><b id="tDist">0</b><span>路線進度 m</span></div>
+    <div><b id="tTime">00:00</b><span>用時</span></div>
+    <div><b id="tV">0.00</b><span>車速 m/s</span></div>
+    <div><b id="tPitch">0.0</b><span>俯仰 °</span></div>
+    <div><b id="tRoll">0.0</b><span>側傾 °</span></div>
+    <div><b id="tMu">0.00</b><span>需求摩擦係數</span></div>
+    <div><b id="tContact">履帶</b><span>觸地件</span></div>
+  </div>
+  <h3>七關紀錄</h3>
+  <p class="verdict" id="verdict">尚未開始</p>
+  <div class="tbl"><table><thead><tr><th>關</th><th>項目</th><th>判定</th><th>最大俯仰／側傾</th><th>需求 μ</th><th>用時</th></tr></thead><tbody id="stn"></tbody></table></div>
+  <h3>這台車的能力上限</h3>
+  <div class="limits" id="limits"></div>
+  <div class="rnote">
+    <p>賽道尺寸與配置沿用 KY ROVER-01 頁面的沙崙越野賽道（依 NCAIR 簡報），正式規格以主辦單位賽前公告為準。</p>
+    <p>這是準靜態模擬：姿態由履帶外形貼著地形、重心最低求得，不含動力、扭矩、打滑、陷入與衝擊。車子會照幾何包絡走完全程，過不過關看判定欄，各關獨立判定。</p>
+    <p>不通過：垂直障礙高於可攀越高度，或俯仰、側傾超過規格坡度與靜態翻覆角。有風險：需求摩擦係數超過該關地面的假設值，或刀盤、電控箱等車腹先於履帶觸地。</p>
+    <p>重心由機重 130 kg 依假設分配到各組件估得；各關地面的摩擦係數是假設值，不是實測。車速平地取規格上限 5 km/h，障礙上 0.3 m/s。</p>
+  </div>
+</aside>
 </div>

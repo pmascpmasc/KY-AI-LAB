@@ -9,6 +9,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import GLB from '../../out/tank600.glb';
 import MANIFEST from '../../out/parts.json';
+import { createRun } from './run.js';
 
 const SPEC = MANIFEST.spec;
 const LAYERS = MANIFEST.layers;
@@ -45,7 +46,9 @@ const fall = (k) => { // 落地：加速下墜 + 一次小彈跳
 const cadVec = (v) => new THREE.Vector3(v[0] * MM, v[2] * MM, -v[1] * MM); // CAD (X前,Y左,Z上) → three (x前,y上,z右)
 
 const $ = (s) => document.querySelector(s);
+const app = $('#app');
 const stage = $('#stage');
+let run = null; // 沙崙賽道測試模式（run.js），模型載入後建立
 const canvas = $('#gl');
 
 // ---------------------------------------------------------------- 攝影棚
@@ -277,6 +280,13 @@ function flyTo(name, dur) {
 function resize() {
   const w = stage.clientWidth;
   const h = stage.clientHeight;
+  if (run?.on) { // 賽道模式：畫面不用避開 HUD
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+    return;
+  }
   const wide = w >= 900;
   const box = (s) => $(s).getBoundingClientRect();
   const s0 = stage.getBoundingClientRect();
@@ -337,6 +347,7 @@ const AXIS = cadVec([55, 0, 0]); // 刀軸
 const UP = new THREE.Vector3(0, 1, 0);
 function frame() {
   const t = now();
+  if (run.on) { run.frame(t); renderer.render(scene, camera); requestAnimationFrame(frame); return; }
   if (!S.auto && !S.still && t - S.lastInput > IDLE_BACK) setAuto(true);
   if (S.auto) {
     const tt = t - S.tourT0;
@@ -397,8 +408,22 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
+// 組裝 ↔ 沙崙賽道測試
+function setPage(toRun) {
+  app.classList.toggle('run', toRun);
+  $('#run').hidden = !toRun;
+  for (const b of document.querySelectorAll('[data-act]')) b.classList.remove('on');
+  Object.assign(S, { auto: false, spin: null, cam: null, mode: 'built', camName: 'hero', lastInput: now() });
+  $('#auto').setAttribute('aria-pressed', false);
+  if (toRun) { S.variant = 'std'; run.enter(); } else { run.leave(); setVariant('std'); }
+  resize();
+}
+
 load().then(() => {
   buildHud();
+  run = createRun({ scene, camera, controls, root, key, floor, parts, manifest: MANIFEST, stage });
+  $('#goRun').addEventListener('click', () => setPage(true));
+  $('#backBuild').addEventListener('click', () => setPage(false));
   setVariant('std');
   resize();
   new ResizeObserver(resize).observe(stage);
@@ -409,6 +434,6 @@ load().then(() => {
   camera.position.copy(shot('hero').pos);
   controls.target.copy(shot('hero').tgt);
   stage.classList.add('ready');
-  window.SIM = { press: (a) => press(a, true), setAuto, setVariant, state: S, parts };
+  window.SIM = { press: (a) => press(a, true), setAuto, setVariant, setPage, run, state: S, parts };
   frame();
 });

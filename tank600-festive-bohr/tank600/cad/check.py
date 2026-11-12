@@ -5,7 +5,8 @@
   2. 刀片迴轉直徑 = 割草寬度 540，且刀片轉一圈不會打到刀盤外殼
   3. 割草高度 30~150 的行程內，刀盤/引擎不會撞到車架
   4. 零件之間沒有實體干涉
-  5. 輸出的 STEP 重新讀回後，實體數與外形尺寸不變
+  5. 估計重心落在履帶接地範圍內
+  6. 輸出的 STEP 重新讀回後，實體數與外形尺寸不變
 
 執行：python3 tank600/cad/check.py
 """
@@ -85,7 +86,12 @@ def main():
     for v, a, b in bad_p[:10]:
         print(f"        {a} × {b}: {v:.0f} mm³")
 
-    # 5. STEP 讀回
+    # 5. 估計重心要落在履帶接地範圍內（否則平地就會翻）
+    _, cg, _ = T.mass_model(std)
+    check("估計重心在履帶接地範圍內", T.TR_XR < cg[0] < T.TR_XF and abs(cg[1]) < T.BELT_Y0 and 0 < cg[2] < T.H_TOTAL,
+          f"x={cg[0]:.0f} y={cg[1]:.0f} z={cg[2]:.0f} mm")
+
+    # 6. STEP 讀回
     step = T.OUT / "tank600.step"
     if step.exists():
         back = cq.importers.importStep(str(step))

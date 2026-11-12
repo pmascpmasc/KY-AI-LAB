@@ -58,6 +58,20 @@ LAYERS = [
     ("front", "前保險桿", "FRONT BUMPER"),
 ]
 
+# 質量分配（假設值；合計 = 規格書機重 130 kg）。同一項內依零件體積分配，用來估計重心。
+MASS_KG = 130
+MASS_BUDGET = {  # (組裝層, BOM 名稱或 None=該層其餘零件) -> kg
+    ("frame", None): 17,
+    ("track", "橡膠履帶"): 13, ("track", "驅動輪"): 6, ("track", "履帶側板"): 9, ("track", None): 8,
+    ("drive", None): 12,
+    ("deck", "刀盤外殼"): 11, ("deck", None): 4,
+    ("lift", None): 8,
+    ("engine", None): 17,
+    ("power", "電控箱箱體"): 3.5, ("power", "12V 電池（串聯 24V）"): 11, ("power", None): 1.5,
+    ("cover", None): 5,
+    ("front", None): 4,
+}
+
 # 材質鍵 -> (R, G, B)
 COLORS = {
     "red": (0.76, 0.06, 0.09),
@@ -455,6 +469,42 @@ def build():
     return PARTS
 
 
+def mass_model(std):
+    """依 MASS_BUDGET 把 130 kg 分到每個零件，回傳 (各零件質量, 重心 mm, 隨刀盤升降的質量比例)。"""
+    assert abs(sum(MASS_BUDGET.values()) - MASS_KG) < 1e-6, sum(MASS_BUDGET.values())
+    named = {k for k in MASS_BUDGET if k[1]}
+    mass = {}
+    for (layer, bom), kg in MASS_BUDGET.items():
+        group = [p for p in std if p["layer"] == layer and (p["bom"] == bom if bom else (layer, p["bom"]) not in named)]
+        vol = sum(p["shape"].Volume() for p in group)
+        for p in group:
+            mass[p["id"]] = kg * p["shape"].Volume() / vol
+    assert len(mass) == len(std)
+    cg = [sum(mass[p["id"]] * getattr(p["shape"].Center(), ax) for p in std) / MASS_KG for ax in "xyz"]
+    ride = sum(mass[p["id"]] for p in std if p["layer"] in ("deck", "engine")) / MASS_KG
+    return mass, cg, ride
+
+
+def sim_params(std):
+    """賽道準靜態模擬用的參數：重心、履帶側視外形、會先碰地的車腹輪廓（單位 mm）。"""
+    _, cg, ride = mass_model(std)
+    lug = BELT_T + LUG_H
+    return dict(
+        mass_kg=MASS_KG, cg=[round(v, 1) for v in cg], cg_ride_frac=round(ride, 3),
+        mass_budget=[dict(layer=k[0], item=k[1] or "其餘", kg=v) for k, v in MASS_BUDGET.items()],
+        track=dict(rear=[TR_XR, TR_ZR, TR_RR + lug], front=[TR_XF, TR_ZF, TR_RF + lug],
+                   y=(BELT_Y0 + BELT_Y1) / 2, width=BELT_W),
+        # 車腹輪廓：側視折線 [x, z]，y = 取樣的橫向位置；rides = 隨割草高度升降
+        belly=[
+            dict(name="刀盤", pts=[[ENG_X - 290, DECK_Z0], [ENG_X + 290, DECK_Z0]], y=250, rides=True),
+            dict(name="電控箱", pts=[[X_REAR, 150], [-425, 110], [BOX_X1, 110]], y=250, rides=False),
+            dict(name="驅動馬達", pts=[[TR_XR - 45, TR_ZR - 45], [TR_XR + 45, TR_ZR - 45]], y=260, rides=False),
+            dict(name="前保險桿", pts=[[X_FRONT - 20, 225], [X_FRONT, 225]], y=250, rides=False),
+        ],
+        grade_spec_deg=45, v_max=5 / 3.6,
+    )
+
+
 def assembly(parts, nested):
     assy = cq.Assembly(name="TANK600")
     groups = {}
@@ -507,6 +557,7 @@ def main():
         spec=dict(L=L_TOTAL, W=W_TOTAL, H=H_TOTAL, cut_w=CUT_W, cut_h=[CUT_H_MIN, CUT_H_MAX], cut_h_model=CUT_H),
         layers=[dict(id=i, zh=zh, en=en) for i, zh, en in LAYERS],
         colors=COLORS,
+        sim=sim_params(std),
         parts=[{k: v for k, v in p.items() if k != "shape"} | dict(
             bbox=[round(v, 1) for v in (lambda b: (b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax))(p["shape"].BoundingBox())])
             for p in parts],
