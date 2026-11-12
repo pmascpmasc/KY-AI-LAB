@@ -122,6 +122,12 @@ def top_run_z(x):
     return z0 + (z1 - z0) * (x - x0) / (x1 - x0)
 
 
+def carrier_z(x, r=30.0):
+    """托帶輪中心高：輪面貼住傾斜的上側履帶內面，輪軸避開導齒（導齒高 20）。"""
+    slope = top_run_z(1) - top_run_z(0)
+    return top_run_z(x) - (r + 0.2) * math.sqrt(1 + slope * slope)
+
+
 # ------------------------------------------------------------------ 車架
 def build_frame(A):
     L = "frame"
@@ -129,6 +135,8 @@ def build_frame(A):
     rail = cut(rail, box(RAIL_X[0] - 1, RAIL_X[1] + 1, RAIL_Y[0] + 3, RAIL_Y[1] - 3, RAIL_Z[0] + 3, RAIL_Z[1] - 3))
     for xs in LIFT_XS:
         rail = rail.cut(cyl_y(xs, LIFT_Z, 8, 250, 310))
+    for x in (-352, -308, 308, 352):                       # 履帶架吊座螺栓孔
+        rail = rail.cut(cyl_y(x, (RAIL_Z[0] + RAIL_Z[1]) / 2, 5, 250, 310))
     A.comp("縱樑", L, [(rail, "red")], "rail", mirror=True, mass=4.2, spec="STKR 方管 40×40×t3，長 1180，烤漆紅", dims={"長": 1180, "斷面": "40×40×3"})
     cm = cut(box(0, 40, -RAIL_Y[0], RAIL_Y[0], RAIL_Z[0], RAIL_Z[1]), box(3, 37, -RAIL_Y[0] - 1, RAIL_Y[0] + 1, RAIL_Z[0] + 3, RAIL_Z[1] - 3))
     for i, x in enumerate(CROSS_X):
@@ -153,6 +161,8 @@ def track_plate(y0, y1, inner):
         p = fuse(p, rbox(-378, -282, y0, y1, 90, 272, 12, "|Y"), rbox(282, 378, y0, y1, 90, top_run_z(330) - 4, 12, "|Y"))
     holes = [cyl_y(x, ROAD_Z, 10, y0 - 1, y1 + 1) for x in ROAD_X] + [cyl_y(x, 92, 17, y0 - 1, y1 + 1) for x in (-277, -92, 92, 277)]
     holes.append(cyl_y(sx, sz, 22, y0 - 1, y1 + 1))
+    if inner:
+        holes += [cyl_y(x, (RAIL_Z[0] + RAIL_Z[1]) / 2, 5, y0 - 1, y1 + 1) for x in (-352, -308, 308, 352)] + [cyl_y(x, carrier_z(x), 6, y0 - 1, y1 + 1) for x in (-330, 330)]
     a = math.atan2(IDLER_Z - 100, idx - 380)   # 惰輪張緊長孔沿前臂方向
     holes.append(bar_xz((idx - 34 * math.cos(a), IDLER_Z - 34 * math.sin(a)), (idx + 10 * math.cos(a), IDLER_Z + 10 * math.sin(a)), 25, y0 - 1, y1 + 1))
     return cut(p, *holes)
@@ -186,13 +196,13 @@ def sprocket_phase():
 
 def build_tracks(A):
     L = "track"
-    A.comp("橡膠履帶", L, [(build_belt(), "rubber")], "belt", mirror=True, mass=11.5,
+    A.comp("橡膠履帶", L, [(build_belt(), "rubber")], "belt", mirror=True, mass=9.0,
            spec=f"寬 {BELT_W:.0f}，帶體厚 {BELT_T}，履齒高 {LUG_H}，節距 {PITCH:.2f}×{N_LUG} 節，內周長 {hull_length(CIRC):.0f}",
            dims={"寬": round(BELT_W), "節距": round(PITCH, 2), "節數": N_LUG, "履齒高": LUG_H})
 
     for side, (y0, y1), t in (("in", PLATE_IN, 8), ("out", PLATE_OUT, 5)):
         A.comp(f"履帶架{'內' if side == 'in' else '外'}側板", L, [(track_plate(y0, y1, side == "in"), "darkgrey")], f"tplate_{side}", mirror=True,
-               mass=7.5 if side == "in" else 3.6, spec=f"SS400 鋼板 t{t} 雷射切割，深灰烤漆", dims={"板厚": t, "承重輪孔距": 185, "承重輪孔": "Ø20×5"})
+               mass=2.6 if side == "in" else 1.3, spec=f"A6061-T6 鋁板 t{t} 雷射切割，深灰陽極", dims={"板厚": t, "承重輪孔距": 185, "承重輪孔": "Ø20×5"})
 
     # 承重輪：鋁輪轂 + 聚氨酯胎，中間留槽讓導齒通過
     wy = [(YC - 50, YC - 16), (YC + 16, YC + 50)]
@@ -215,7 +225,7 @@ def build_tracks(A):
         r = lambda sh: sh.rotate(V(0, y, 0), V(0, -1, 0), math.degrees(a))
         return fuse(cyl((-150 * ca, y, -150 * sa), (ca, 0, sa), 6, 132), r(cbox(0, y, 0, 34, t, 34)), r(cbox(0, y, 0, 26, t, 40)).translate(V(-150 * ca, 0, -150 * sa)))
     slider = cbox(0, PLATE_OUT[1] + 3, 0, 34, 6, 34).rotate(V(0, 0, 0), V(0, -1, 0), math.degrees(a))   # 外側板只放滑塊，不超出全寬
-    tens = compound(rod(PLATE_IN[0] - 5, 10), slider)
+    tens = compound(rod(PLATE_IN[0] - 7, 14), slider)
     iaxle = cyl_y(0, 0, 12.5, PLATE_IN[0] - 12, PLATE_OUT[1])
     A.comp("前惰輪", L, [(move(idl, IDLER_X, 0, IDLER_Z), "alu")], "idler", mirror=True, mass=2.2,
            spec=f"A6061 Ø{2 * IDLER_R}×100 雙輪片，6205 軸承 ×2；軸心高 {IDLER_Z}", dims={"外徑": 2 * IDLER_R, "寬": 100, "軸孔": 25})
@@ -232,15 +242,15 @@ def build_tracks(A):
     spr = cut(spr, cyl_y(0, 0, 15, YC - 60, YC + 60), *[cyl_y(52 * math.cos(k * 1.0472), 52 * math.sin(k * 1.0472), 13, YC - 60, YC + 60) for k in range(6)])
     A.comp("驅動鏈輪", L, [(move(spr, sx, 0, sz), "steel")], "sprocket", mirror=True, mass=4.8,
            spec=f"S45C 節圓 Ø{2 * sr}，{SPROCKET_T} 齒，齒寬 26，鍵槽軸孔 Ø30", dims={"節圓直徑": 2 * sr, "齒數": SPROCKET_T, "齒寬": 26, "軸孔": 30})
-    cap = compound(*[move(cyl_y(0, 0, 30, PLATE_OUT[1], Y_OUT), x, 0, z) for x, z in ((sx, sz), (IDLER_X, IDLER_Z))])
-    A.comp("軸承端蓋", L, [(cap, "zinc")], "bcap", mirror=True, mass=0.3, src="採購", spec="軸承端蓋 Ø60×6 ×2（鏈輪、惰輪）", dims={"外徑": 60, "厚": 6})
+    cap = move(cyl_y(0, 0, 30, PLATE_OUT[1], Y_OUT), sx, 0, sz)
+    A.comp("軸承端蓋", L, [(cap, "zinc")], "bcap", mirror=True, mass=0.15, src="採購", spec="鏈輪軸承端蓋 Ø60×6", dims={"外徑": 60, "厚": 6})
 
     # 托帶輪：裝在內側板吊耳上
     for i, x in enumerate((-330, 330)):
-        z = top_run_z(x) - 25
-        ro = fuse(cut(cyl_y(x, z, 25, YC - 45, YC + 45), cyl_y(x, z, 6, YC - 46, YC + 46)))
+        z = carrier_z(x)
+        ro = compound(*[cut(cyl_y(x, z, 30, a, b), cyl_y(x, z, 6, a - 1, b + 1)) for a, b in ((YC - 48, YC - 17), (YC + 17, YC + 48))])   # 雙輪片，中間讓導齒過
         ax = cyl_y(x, z, 6, PLATE_IN[0], YC + 50)
-        A.comp("托帶輪", L, [(ro, "pu"), (ax, "zinc")], f"carrier_{i}", mirror=True, mass=0.4, src="採購", spec="PU 輪 Ø50×90，M12 肩螺栓懸臂安裝", dims={"外徑": 50, "寬": 90})
+        A.comp("托帶輪", L, [(ro, "pu"), (ax, "zinc")], f"carrier_{i}", mirror=True, mass=0.4, src="採購", spec="PU 雙輪片 Ø60×31 ×2，M12 肩螺栓懸臂安裝", dims={"外徑": 60, "輪片寬": 31})
 
 
 # ------------------------------------------------------------------ 行走驅動
@@ -306,21 +316,21 @@ def build_lift(A):
     L = "lift"
     for i, xs in enumerate(LIFT_XS):
         end = arm_end(xs)
-        crank = cut(fuse(bar_xz((xs, LIFT_Z), end, 24, 246, 252), bar_xz((xs, LIFT_Z), (xs, LIFT_Z + 42), 24, 246, 252)), cyl_y(xs, LIFT_Z, 8, 240, 260))
+        crank = cut(fuse(bar_xz((xs, LIFT_Z), end, 24, 246, 252), bar_xz((xs, LIFT_Z), (xs, LIFT_Z + 42), 24, 246, 252)), cyl_y(xs, LIFT_Z, 8, 240, 260), cyl_y(end[0], end[1], 5, 240, 260))
         pin = fuse(cyl_y(xs, LIFT_Z, 8, 246, 334 if i == 0 else 306), cyl_y(xs, LIFT_Z, 12, 242, 246))
-        link = cut(bar_xz(end, (end[0], PIN_Z), 18, 255, 260), cyl_y(end[0], end[1], 5, 250, 262), cyl_y(end[0], PIN_Z, 5, 250, 262))
-        lp = compound(cyl_y(end[0], end[1], 5, 246, 262), cyl_y(end[0], PIN_Z, 5, 249, 262))
+        link = cut(bar_xz(end, (end[0], PIN_Z), 18, 255, 259), cyl_y(end[0], end[1], 5, 250, 262), cyl_y(end[0], PIN_Z, 5, 250, 262))
+        lp = compound(cyl_y(end[0], end[1], 5, 246, 259), cyl_y(end[0], PIN_Z, 5, 249, 259))
         A.comp("升降擺臂", L, [(crank, "blackox")], f"crank_{i}", mirror=True, mass=0.5, spec=f"SS400 t6，臂長 {ARM_R}，同步臂 42", dims={"臂長": ARM_R, "板厚": 6, "支點孔": 16})
         A.comp("擺臂支點銷", L, [(pin, "zinc")], f"lpin_{i}", mirror=True, mass=0.18, spec="S45C Ø16，穿過縱樑", dims={"直徑": 16})
         A.comp("吊桿", L, [(link, "zinc"), (lp, "stainless")], f"link_{i}", mirror=True, mass=0.12, rides=True, spec=f"SS400 t5，孔距 {LINK_L}，Ø10 銷 ×2", dims={"孔距": LINK_L, "板厚": 5})
     tie = fuse(cyl_x(240.5, LIFT_Z + 42, 5, LIFT_XS[1], LIFT_XS[0]), *[cbox(x, 240.5, LIFT_Z + 42, 22, 10, 16) for x in LIFT_XS])
     A.comp("同步拉桿", L, [(tie, "brass")], "tie", mirror=True, mass=0.35, spec="M10 牙桿 + 魚眼接頭 ×2，鍍黃鋅", dims={"長": LIFT_XS[0] - LIFT_XS[1], "螺紋": "M10"})
-    lever = cut(bar_xz((LIFT_XS[0], LIFT_Z), (255, 323), 24, 325, 331), cyl_y(LIFT_XS[0], LIFT_Z, 8, 320, 336))
+    lever = cut(bar_xz((LIFT_XS[0], LIFT_Z), (255, 324), 24, 325, 331), cyl_y(LIFT_XS[0], LIFT_Z, 8, 320, 336))
     A.comp("推桿搖臂", L, [(lever, "blackox")], "lever", mirror=True, mass=0.25, spec="SS400 t6，孔距 75", dims={"孔距": 75, "板厚": 6})
-    mount = cut(box(-18, 6, 300, 330, 252, 302), box(-19, 7, 309, 321, 272, 303))
+    mount = cut(box(-18, 6, 300, 330, 252, 303), box(-19, 7, 309, 321, 273, 304))
     A.comp("推桿座", L, [(mount, "red")], "amount", mirror=True, mass=0.2, spec="SS400 t9 U 形座，焊於縱樑外側", dims={"槽寬": 12})
     pieces, pitch = actuator_pieces()
-    A.comp("電動推桿", L, pieces, "act", at=dict(pos=(0, 315, 290), ry=-pitch), mirror=True, mass=1.4, src="採購",
+    A.comp("電動推桿", L, pieces, "act", at=dict(pos=(0, 315, 291), ry=-pitch), mirror=True, mass=1.4, src="採購",
            spec="24 V 電動推桿，行程 100，推力 1500 N，IP65", dims={"行程": 100, "收合長": 257, "推力": "1500 N"})
     for s, m in (("l", 1), ("r", -1)):
         A.port(f"act_{s}", (60, m * 315, 345))
