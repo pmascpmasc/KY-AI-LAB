@@ -2,9 +2,10 @@
 // 視圖由 parts.js 的同一份模型以正投影算出（第三角法），尺寸數字由模型外框與孔位資料計算，不是從圖上量的。
 import * as THREE from 'three';
 import { buildRover, DESIGNS, LAYERS } from './parts.js';
+import { partDims } from './dims.js';
 
 const design = new URLSearchParams(location.search).get('design') in DESIGNS ? new URLSearchParams(location.search).get('design') : 'concept';
-const D = DESIGNS[design], CODE = design === 'concept' ? 'C' : 'S', DATE = '2026-11-11';
+const D = DESIGNS[design], CODE = design === 'concept' ? 'C' : 'S', DATE = '2026-11-12';
 const rover = buildRover(design, { bake: true }); rover.root.updateMatrixWorld(true);
 const INV = rover.root.matrixWorld.clone().invert();
 const V = a => new THREE.Vector3(...a), f1 = v => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
@@ -91,7 +92,8 @@ const drawn = groups.filter(g => g.L <= 10);
 const indexRows = [];
 sheet({ title: '封面與圖紙目錄', no: '000', body: `<div class="cover"><h1>KY ROVER-01 自主越野車</h1><h2>設計圖冊・${D.label}（履帶臂 ${D.F} mm／主履帶軸距 ${2 * D.a} mm）</h2>
 <p>${rover.parts.length} 件、${groups.length} 種零件，估計質量 ${rover.mass.toFixed(0)} kg，估計重心：軸距中點${rover.cg.x >= 0 ? '前' : '後'} ${Math.abs(rover.cg.x).toFixed(0)} mm、軸線上方 ${rover.cg.y.toFixed(0)} mm。</p>
-<p>座標：x 向前、y 向上、z 向右，原點在前後軸線中點。零件圖的視圖方向與裝在車上的方向相同；左右對稱件只畫一件。</p></div><div class="idx" id="idx"></div>` });
+<p>座標：x 向前、y 向上、z 向右，原點在前後軸線中點。零件圖的視圖方向與裝在車上的方向相同；左右對稱件只畫一件。</p>
+<p>加工件的零件圖附尺寸與公差表：未注尺寸依 ISO 2768-mK（折彎件 -cL），配合依 ISO 286（軸承座孔 H7、軸承軸頸 k6、鎖緊套與帶輪座 h6／h7），未注倒角 C0.5。採購件只標外形包絡，細部依型錄。</p></div><div class="idx" id="idx"></div>` });
 
 // ---------------- 2 總組立 ----------------
 { const all = makeScene(rover.parts.filter(p => p.L !== 11)), tv = threeView(all, { maxW: 392 }), iso = renderView(all, VIEWS.iso, 0.07);
@@ -131,18 +133,34 @@ for (const g of drawn) {
   const p = g.items[0], sc = makeScene([p]), tv = threeView(sc), rel = INV.clone().multiply(p.obj.matrixWorld), box = sc.userData.box;
   const isoK = Math.min(118 / (tv.s.x + tv.s.z), 80 / (tv.s.y + (tv.s.x + tv.s.z) * 0.6)) * 0.95, iso = renderView(sc, VIEWS.iso, isoK);
   let svg = tv.svg + lab(286, 20, '等角視', 'cap'), rows = '';
+  const dm = g.src === '加工' ? partDims(g, D) : null, holTol = size => (dm?.hol || []).find(([pre]) => size.startsWith(pre)) || [, 'ISO 2768-m', ''];
   if (g.src === '加工' && g.feat.length) { // 孔位表：依大小分組，座標從該視圖外框左下角量起
     const fs = []; for (const f of g.feat) { const pt = f.p.clone().applyMatrix4(rel), n = f.n.clone().transformDirection(rel), ax = ['x', 'y', 'z'][[Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)].indexOf(Math.max(Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)))];
-      const view = { x: 'right', y: 'top', z: 'front' }[ax], vd = VIEWS[view], size = f.t === 'c' ? `Ø${f1(2 * f.r)}` : (() => { const u = f.u.clone().transformDirection(rel).multiplyScalar(f.u.length()), v = f.v.clone().transformDirection(rel).multiplyScalar(f.v.length()), R = V(vd.r); const w = Math.abs(u.dot(R)) > Math.abs(v.dot(R)) ? [f.u.length(), f.v.length()] : [f.v.length(), f.u.length()]; return `長孔 ${f1(w[0])}×${f1(w[1])}`; })();
+      const view = { x: 'right', y: 'top', z: 'front' }[ax], vd = VIEWS[view], size = f.t === 'c' ? `Ø${f1(2 * f.r)}` : (() => { const u = f.u.clone().transformDirection(rel).multiplyScalar(f.u.length()), v = f.v.clone().transformDirection(rel).multiplyScalar(f.v.length()), R = V(vd.r); const w = Math.abs(u.dot(R)) > Math.abs(v.dot(R)) ? [f.u.length(), f.v.length()] : [f.v.length(), f.u.length()]; return `長孔 ${f1(w[0])}×${f1(w[1])} R${f1(f.cr)}`; })();
       const [u, v] = tv.vs[view].uv(pt), key = view + size, id = `${f1(u)},${f1(v)}`; let grp = fs.find(x => x.key === key); if (!grp) fs.push(grp = { key, view, size, pts: [], ids: new Set() });
       if (!grp.ids.has(id)) { grp.ids.add(id); grp.pts.push([u, v, tv.at(view, pt)]); } }
     fs.sort((x, y) => x.view.localeCompare(y.view));
     fs.forEach((grp, i) => { const L = String.fromCharCode(65 + i % 26) + (i >= 26 ? "'" : ''); for (const [, , [x, y]] of grp.pts) svg += `<text class="hl" x="${x + 0.8}" y="${y - 0.8}">${L}</text><circle class="hd" cx="${x}" cy="${y}" r="0.35"/>`;
-      rows += `<tr><td class="mono">${L}</td><td class="mono">${grp.size}</td><td class="mono">×${grp.pts.length}</td><td>${{ top: '俯視', front: '前視', right: '右視' }[grp.view]}</td><td class="mono xy">${grp.pts.slice(0, 12).map(q => `(${f1(q[0])}, ${f1(q[1])})`).join(' ')}${grp.pts.length > 12 ? ' …' : ''}</td></tr>`; });
+      const [, tol, use] = holTol(grp.size);
+      rows += `<tr><td class="mono">${L}</td><td class="mono">${grp.size}</td><td class="mono">${tol}</td><td>${use}</td><td class="mono">×${grp.pts.length}</td><td>${{ top: '俯視', front: '前視', right: '右視' }[grp.view]}</td><td class="mono xy">${grp.pts.slice(0, 12).map(q => `(${f1(q[0])}, ${f1(q[1])})`).join(' ')}${grp.pts.length > 12 ? ' …' : ''}</td></tr>`; });
   }
   const c = box.getCenter(new THREE.Vector3());
+  if (dm?.plate) { // 板件：在垂直板厚的視圖標板厚與外轉角半徑
+    const view = tv.s.x <= tv.s.y && tv.s.x <= tv.s.z ? 'right' : tv.s.y <= tv.s.z ? 'top' : 'front', [x0, y0] = tv.P[view], x1 = x0 + tv.vs[view].w;
+    svg += lab(x0 + 16, y0 - 4.5, `板厚 t${dm.plate.t}`, 'vt');
+    if (dm.plate.rn) svg += `<path class="d" d="M${x1 - 0.4} ${y0 + 0.4}L${x1 + 5} ${y0 - 4}h3"/>` + `<text class="dt" x="${x1 + 8.6}" y="${y0 - 3.1}">${dm.plate.rn}×R${dm.plate.r}</text>`;
+  }
+  if (dm?.steps) { // 車削件：在右視圖標各段直徑與長度鏈（軸線沿 z）
+    const sg = Math.abs(c.z) < 1 ? 1 : Math.sign(c.z), [, ry] = tv.P.right, yb = ry + tv.vs.right.h, X = z => tv.at('right', V([c.x, c.y, z * sg]))[0];
+    dm.steps.forEach((st, i) => { const xm = (X(st.z0) + X(st.z1)) / 2, yt = tv.at('right', V([c.x, c.y + st.d / 2, 0]))[1], ty = ry - 10 - (i % 2) * 4.5;
+      svg += `<path class="d" d="M${xm} ${yt}V${ty + 1}"/>` + arrow(xm, yt, 0, -1) + `<text class="dt" x="${xm}" y="${ty}" text-anchor="middle">Ø${st.d} ${st.tol}</text>`;
+      svg += dimH(Math.min(X(st.z0), X(st.z1)), Math.max(X(st.z0), X(st.z1)), yb + 9, yb + 1, yb + 1, f1(Math.abs(st.z1 - st.z0))); });
+    if (dm.steps.length > 1) { const zs = dm.steps.flatMap(st => [X(st.z0), X(st.z1)]); svg += dimH(Math.min(...zs), Math.max(...zs), yb + 18, yb + 10, yb + 10, f1(Math.max(...dm.steps.map(st => st.z1)) - Math.min(...dm.steps.map(st => st.z0)))); }
+    if (dm.keyway) svg += dimH(X(dm.keyway[1]), X(dm.keyway[0]), yb + 18, yb + 1, yb + 1, `鍵槽 ${dm.keyway[1] - dm.keyway[0]}`);
+  }
+  const dimTable = dm ? `<table class="holes dims"><tr><th>項目</th><th>尺寸</th><th>公差／配合</th><th>備註</th></tr>${dm.rows.map(r => `<tr><td>${esc(r[0])}</td><td class="mono">${esc(r[1])}</td><td class="mono">${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('')}</table><p class="fn">${dm.gen.map(esc).join('<br>')}</p>` : '';
   const info = `<div class="info"><table><tr><th>分層</th><td>${g.L + 1} ${LAYERS[g.L]}</td></tr><tr><th>來源</th><td>${g.src}${g.src === '採購' ? '（外形為該規格常見樣式，尺寸依實際型錄）' : ''}</td></tr><tr><th>外形</th><td class="mono">${f1(tv.s.x)} × ${f1(tv.s.y)} × ${f1(tv.s.z)}</td></tr><tr><th>裝配位置</th><td class="mono">中心 x ${f1(c.x)}／y ${f1(c.y)}／z ${f1(c.z)}${g.qty > 1 ? `（共 ${g.qty} 件，此為第 1 件）` : ''}</td></tr><tr><th>規格</th><td>${esc(g.spec)}</td></tr></table>
-${rows ? `<table class="holes"><tr><th>代號</th><th>孔</th><th>數量</th><th>視圖</th><th>中心座標 (橫, 縱)，自該視圖外框左下角</th></tr>${rows}</table><p class="fn">孔皆貫穿板厚。未列的倒角與圓角 R 依外形。</p>` : ''}</div>`;
+${rows ? `<table class="holes hl6"><tr><th>代號</th><th>孔</th><th>公差</th><th>用途</th><th>數量</th><th>視圖</th><th>中心座標 (橫, 縱)，自該視圖外框左下角</th></tr>${rows}</table><p class="fn">孔皆貫穿；長孔的 R 為轉角半徑。孔位公差：配合孔 ±0.05，其餘 ±0.2。</p>` : ''}${dimTable}</div>`;
   sheet({ title: g.n, no: g.no, scale: tv.sname, qty: g.qty, mass: g.m >= 0.1 ? g.m.toFixed(2) + ' kg' : (g.m * 1000).toFixed(0) + ' g', mat: g.spec.length > 78 ? g.spec.slice(0, 76) + '…' : g.spec, body: tv.body + img(iso, 290, 26) + info, svg });
   indexRows.push([g.no, g.n + (g.qty > 1 ? ` ×${g.qty}` : '')]);
 }

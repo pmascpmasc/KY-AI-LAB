@@ -64,10 +64,10 @@ export function buildRover(designKey, opts = {}) {
   const CX = (y, z, x0, x1, r, m, seg) => { const o = mesh(cyl(r, x1 - x0, 'x', seg), m); o.position.set((x0 + x1) / 2, y, z); return o; };
   const circ = (x, y, r) => { const p = new THREE.Path(); p.absarc(x, y, r, 0, Math.PI * 2, true); p._f = { t: 'c', x, y, r }; return p; };
   const rrect = (x0, y0, x1, y1, r, T = THREE.Shape) => { const s = new T(); s.moveTo(x0 + r, y0); s.lineTo(x1 - r, y0); s.absarc(x1 - r, y0 + r, r, -Math.PI / 2, 0); s.lineTo(x1, y1 - r); s.absarc(x1 - r, y1 - r, r, 0, Math.PI / 2); s.lineTo(x0 + r, y1); s.absarc(x0 + r, y1 - r, r, Math.PI / 2, Math.PI); s.lineTo(x0, y0 + r); s.absarc(x0 + r, y0 + r, r, Math.PI, Math.PI * 1.5); return s; };
-  const hole = (x0, y0, x1, y1, r = 3) => { const p = rrect(x0, y0, x1, y1, r, THREE.Path); p._f = { t: 's', x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) }; return p; };
+  const hole = (x0, y0, x1, y1, r = 3) => { const p = rrect(x0, y0, x1, y1, r, THREE.Path); p._f = { t: 's', x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: Math.abs(x1 - x0), h: Math.abs(y1 - y0), cr: r }; return p; };
   // 記下板件上的孔與長孔（位置、軸向、大小），出圖時列成孔位表。map 把形狀平面座標轉成網格座標
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const feat = (o, shape, map) => { o.userData.feat = shape.holes.filter(h => h._f).map(({ _f: f }) => ({ t: f.t, p: map(f.x, f.y), n: map(0, 0, 1), r: f.r, u: f.w && map(f.w, 0).sub(map(0, 0)), v: f.h && map(0, f.h).sub(map(0, 0)) })); return o; };
+  const feat = (o, shape, map) => { o.userData.feat = shape.holes.filter(h => h._f).map(({ _f: f }) => ({ t: f.t, cr: f.cr, p: map(f.x, f.y), n: map(0, 0, 1), r: f.r, u: f.w && map(f.w, 0).sub(map(0, 0)), v: f.h && map(0, f.h).sub(map(0, 0)) })); return o; };
   const ext = (shape, d, seg = 12) => { const g = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: seg }); g.translate(0, 0, -d / 2); return g; };
   const PZ = (shape, z0, z1, m, seg) => { const o = mesh(ext(shape, Math.abs(z1 - z0), seg), m); o.position.z = (z0 + z1) / 2; return feat(o, shape, (x, y, w = 0) => V(x, y, w)); };            // 形狀在 x-y，厚度沿 z
   const PY = (shape, y0, y1, m, seg) => { const g = ext(shape, Math.abs(y1 - y0), seg); g.rotateX(Math.PI / 2); const o = mesh(g, m); o.position.y = (y0 + y1) / 2; return feat(o, shape, (x, y, w = 0) => V(x, -w, y)); }; // 形狀在 x-z
@@ -112,8 +112,8 @@ export function buildRover(designKey, opts = {}) {
   const AL = t => `6061-T6 鋁板 t${t}，雷射切割`;
   const roadX = [-(a - 100), -(a - 100) / 3, (a - 100) / 3, a - 100], retX = [-(a - 190), a - 190];
   const slotsXZ = [[-a + 330, 110], [-a + 330, -110], [-a + 200, 135], [-a + 200, -135], [-a + 150, -60], [a - 150, -70]]; // 甲板底板走線孔
-  { const s = rrect(XR, -179, XF, 179, 2); for (const xa of [-a, a]) s.holes.push(hole(xa - 70, -57, xa + 70, 57, 6)); for (const x of [-a + 300, -a + 396]) for (const z of [-110, 110]) s.holes.push(circ(x, z, 3));
-    add(PY(s, -35, -30, MAT.chassis), { n: '底板', L: 0, src: '加工', spec: `${AL(5)}；${XF - XR}×358，前後軸下方各開一個 140×114 減速機窗，電池螺柱孔 ×4`, rho: 'alu', fill: 0.9 }); }
+  { const s = rrect(XR, -179, XF, 179, 2); for (const xa of [-a, a]) s.holes.push(hole(xa - 70, -57, xa + 70, 57, 6)); for (const x of [-a + 300, -a + 396]) for (const z of [-110, 110]) s.holes.push(circ(x, z, 3)); for (const xa of [-a, a]) for (const dx of [-22, 22]) for (const z of [-111, 111]) s.holes.push(circ(xa + dx, z, 3.3));
+    add(PY(s, -35, -30, MAT.chassis), { n: '底板', L: 0, src: '加工', spec: `${AL(5)}；${XF - XR}×358，前後軸下方各開一個 140×114 減速機窗，電池牙條孔 ×4、橫軸軸承座螺孔 ×8`, rho: 'alu', fill: 0.9 }); }
   for (const s of [-1, 1]) {
     const sh = new THREE.Shape(); sh.moveTo(XR, 122); sh.lineTo(XF, 122); sh.lineTo(XF, -35);
     for (const x of [...roadX].reverse()) { sh.lineTo(x + 20, -35); sh.lineTo(x + 20, -50); sh.absarc(x, -50, 20, 0, -Math.PI, true); sh.lineTo(x - 20, -35); }
@@ -137,11 +137,11 @@ export function buildRover(designKey, opts = {}) {
   const bearing = (x, y, z0, z1, ro, ri) => [RZ(x, y, z0, z1, ro, ro - (ro - ri) * 0.28, MAT.steel), RZ(x, y, z0 + 0.6, z1 - 0.6, ro - (ro - ri) * 0.28, ri + (ro - ri) * 0.28, MAT.blueCap), RZ(x, y, z0, z1, ri + (ro - ri) * 0.28, ri, MAT.steel)].map(o => { o.userData.feat = []; return o; });
   const lathe = (pr, x, y, m) => { m = m.clone(); m.side = THREE.DoubleSide; const g = new THREE.LatheGeometry(pr.map(([r, z]) => new THREE.Vector2(r, z)), 28); g.rotateX(Math.PI / 2); return at(mesh(g, m), x, y, 0); }; // 輪廓 [半徑, z]
   for (const xa of [-a, a]) {
-    add(G(CZ(xa, 0, -399, 399, 12.5, MAT.steel), B(xa - 4, xa + 4, 9, 16, -25, 25, MAT.blackOx), ...[-1, 1].map(s => CZ(xa, 0, ...zs(s, 399, 401), 11, MAT.steel))), { n: '履帶臂橫軸', L: 1, src: '加工', spec: 'SCM440 調質，Ø25 h6 × 802，兩端倒角，中段 8×7×50 平鍵（接蝸輪減速機）', m: 3.1 });
+    add(G(lathe([[0, -401], [11.5, -401], [12.5, -400], [12.5, 400], [11.5, 401], [0, 401]], xa, 0, MAT.steel), B(xa - 4, xa + 4, 9, 16, -25, 25, MAT.blackOx)), { n: '履帶臂橫軸', L: 1, src: '加工', spec: 'SCM440 調質，Ø25 h6 × 802，兩端倒角，中段 8×7×50 平鍵（接蝸輪減速機）', m: 3.1 });
     for (const s of [-1, 1]) {
-      const bs = rrect(xa - 30, -30, xa + 30, 28, 4); bs.holes.push(circ(xa, 0, 23.5), circ(xa - 22, -22, 3.3), circ(xa + 22, -22, 3.3));
-      add(G(PZ(bs, ...zs(s, 100, 122), MAT.alu), bearing(xa, 0, ...zs(s, 105, 117), 23.5, 12.5)), { n: '橫軸軸承座', L: 1, src: '加工', spec: '6061 塊料銑削 60×58×22，內裝 6005-2RS（25×47×12），M6×2 鎖底板', m: 0.28 });
-      const z = v => s * v, pr = [[13.5, z(179)], [20, z(179)], [20, z(190)], [22.5, z(190)], [22.5, z(382)], [18.5, z(382)], [18.5, z(374)], [13.5, z(374)], [13.5, z(198)], [18.5, z(198)], [18.5, z(190.5)], [13.5, z(190.5)], [13.5, z(179)]];
+      const bs = rrect(xa - 30, -30, xa + 30, 28, 4); bs.holes.push(circ(xa, 0, 23.5));
+      add(G(PZ(bs, ...zs(s, 100, 122), MAT.alu), bearing(xa, 0, ...zs(s, 105, 117), 23.5, 12.5)), { n: '橫軸軸承座', L: 1, src: '加工', spec: '6061 塊料銑削 60×58×22，內裝 6005-2RS（25×47×12），底面 M6×2 攻牙，自底板下方鎖入', m: 0.28 });
+      const z = v => s * v, pr = [[13.5, z(179)], [19, z(179)], [20, z(180)], [20, z(190)], [22.5, z(190)], [22.5, z(381)], [21.5, z(382)], [18.5, z(382)], [18.5, z(374)], [13.5, z(374)], [13.5, z(198)], [18.5, z(198)], [18.5, z(190.5)], [13.5, z(190.5)], [13.5, z(179)]];
       add(G(lathe(s > 0 ? pr : pr.reverse(), xa, 0, MAT.gear), B(xa - 4, xa + 4, 21, 25, ...zs(s, 215, 270), MAT.blackOx), B(xa - 4, xa + 4, 21, 25, ...zs(s, 326, 374), MAT.blackOx)), { n: '空心輪軸', L: 1, src: '加工', spec: 'S45C 車削，外徑 45／側板軸頸 40，內孔 27、兩端軸承座孔 37，長 203，8×7 平鍵 ×2（主輪與臂根帶輪）', m: 1.1 });
       add(G(RZ(xa, 0, ...zs(s, 184, 190), 36, 26, MAT.steel, ring(4, 29, 3.3, Math.PI / 4)), bearing(xa, 0, ...zs(s, 183.5, 190.5), 26, 20)), { n: '側板軸承法蘭', L: 1, src: '加工', spec: 'S45C 車削法蘭 Ø72×6，內裝 61808-2RS（40×52×7），M6×4', m: 0.16 });
       for (const [z0, z1] of [[190.5, 197.5], [374.5, 381.5]]) add(G(bearing(xa, 0, ...zs(s, z0, z1), 18.5, 12.5)), { n: '橫軸支撐軸承', L: 1, src: '採購', spec: '61805-2RS 深溝滾珠軸承 25×37×7（裝在空心輪軸兩端）', m: 0.022 });
