@@ -16,9 +16,28 @@ const MM = 0.001;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 export function createSim(P, route, height, opts = {}) {
-  const [rx, rz, rr] = P.track.rear.map((v) => v * MM);
-  const [fx, fz, fr] = P.track.front.map((v) => v * MM);
+  // 履帶側視外形 = 各輪（含履帶厚度）圓的凸包。舊格式只給後輪與前輪；新格式給 wheels 清單。
+  const wheels = (P.track.wheels || [P.track.rear, P.track.front]).map((w) => w.map((v) => v * MM));
+  const [rx, fx] = (P.track.contact || [P.track.rear[0], P.track.front[0]]).map((v) => v * MM); // 接地段前後端
+  const stepMax = (P.track.step_max ?? wheels.at(-1)[1] / MM) * MM;                              // 前惰輪軸心高
   const yT = P.track.y * MM;
+  const hull = (() => {
+    const c = [];
+    for (const [cx, cz, r] of wheels) for (let a = 0; a < 360; a += 5) c.push([cx + r * Math.cos(a * DEG), cz + r * Math.sin(a * DEG)]);
+    c.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const half = (pts) => { const h = []; for (const p of pts) { while (h.length >= 2 && cross(h.at(-2), h.at(-1), p) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
+    const ring = [...half(c), ...half(c.slice().reverse())];
+    const out = [];                                                        // 沿凸包每 2 cm 取一點
+    ring.forEach((p, i) => {
+      const q = ring[(i + 1) % ring.length];
+      const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.02));
+      for (let j = 0; j < n; j++) out.push([p[0] + ((q[0] - p[0]) * j) / n, p[1] + ((q[1] - p[1]) * j) / n]);
+    });
+    return out;
+  })();
+  const xTip = Math.max(...hull.map((p) => p[0]));
+  const surface = opts.mu || {};                                           // 各關地面摩擦係數的覆寫 {關: [μ, 說明]}
   const cutModel = opts.cutModel ?? 80;
   const cfg = { vMax: P.v_max, vObstacle: 0.3, vMud: 0.5, pitchRate: 60 * DEG, ...opts.cfg };
 
@@ -31,10 +50,7 @@ export function createSim(P, route, height, opts = {}) {
     const lift = (cutH - cutModel) * MM;
     cg = { x: P.cg[0] * MM, z: P.cg[2] * MM + P.cg_ride_frac * lift };
     pts = [];
-    const circle = (cx, cz, r) => { for (let a = 0; a < 360; a += 5) pts.push([cx + r * Math.cos(a * DEG), cz + r * Math.sin(a * DEG), yT, -1]); };
-    circle(rx, rz, rr);
-    circle(fx, fz, fr);
-    for (let x = rx; x <= fx + 1e-9; x += 0.02) pts.push([x, 0, yT, -1]);
+    for (const [x, z] of hull) pts.push([x, z, yT, -1]);
     P.belly.forEach((b, bi) => {
       const dz = b.rides ? lift : 0;
       for (let k = 0; k < b.pts.length - 1; k++) {
@@ -45,7 +61,7 @@ export function createSim(P, route, height, opts = {}) {
       }
     });
     limits = {
-      stepMax: fz,                                          // 可攀越垂直高度 ≈ 前惰輪軸心高
+      stepMax,                                              // 可攀越垂直高度 ≈ 前惰輪軸心高
       tipBack: Math.atan((cg.x - rx) / cg.z),               // 上坡（車頭朝上）向後翻的極限
       tipFwd: Math.atan((fx - cg.x) / cg.z),                // 下坡向前翻的極限
       tipSide: Math.atan(yT / cg.z),
@@ -77,7 +93,7 @@ export function createSim(P, route, height, opts = {}) {
     Object.assign(st, {
       s: 0.5, v: 0, t: 0, pitch: 0, roll: 0, h: 0, mu: 0, run: false, done: false, mode: '待命', contact: '履帶',
       side: [{ th: 0, h: 0, belly: -1 }, { th: 0, h: 0, belly: -1 }], stepIdx: 0,
-      res: route.stations.map((x) => ({ ...x, status: '未到', tIn: 0, tOut: 0, maxPitch: 0, maxRoll: 0, maxMu: 0, maxStep: 0, fails: [], warns: [] })),
+      res: route.stations.map((x) => ({ ...x, ...(surface[x.n] ? { mu: surface[x.n][0], surface: surface[x.n][1] } : {}), status: '未到', tIn: 0, tOut: 0, maxPitch: 0, maxRoll: 0, maxMu: 0, maxStep: 0, fails: [], warns: [] })),
     });
     solve(1);
     return st;
@@ -149,7 +165,7 @@ export function createSim(P, route, height, opts = {}) {
     solve(dt);
 
     st.mode = flat ? '巡航' : cur?.n === 2 ? '泥地慢行' : st.pitch > 8 * DEG ? '攀爬' : st.pitch < -8 * DEG ? '下行' : '越野';
-    const tip = st.s + fx + fr;                             // 履帶前緣在路線上的位置
+    const tip = st.s + xTip;                                // 履帶前緣在路線上的位置
     while (st.stepIdx < steps.length && steps[st.stepIdx].s <= tip) {
       const k = steps[st.stepIdx++];
       const r = st.res.find((q) => k.s >= q.a && k.s <= q.b);

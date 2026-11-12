@@ -41,6 +41,8 @@ check('偵測到的垂直面 = 4 支橫桿 + 5 階樓梯', sim.steps.length === 
 const r6 = sim.st.res[5];
 check('交叉坡道：側傾不超過坡面 15°', r6.maxRoll <= 15.5 * DEG, `${(r6.maxRoll / DEG).toFixed(1)}°`);
 check('全程都有抵達終點且七關都有判定', sim.st.done && sim.st.res.every((r) => ['通過', '有風險', '不通過'].includes(r.status)));
+if (cutH === 150) check('原型機的判定結果固定：第 1、3 關不通過，其餘通過',
+  sim.st.res.map((r) => r.status).join(',') === '不通過,通過,不通過,通過,通過,通過,通過', sim.st.res.map((r) => r.status).join(','));
 // 判定要跟著機器的能力變：把可攀越高度調到 25 cm（假設裝了輔助臂），第 1 關就不該再因垂直障礙判不通過
 const tall = createSim({ ...P, track: { ...P.track, front: [P.track.front[0], 250, P.track.front[2]] } }, route, height, { cutH });
 tall.st.run = true;
