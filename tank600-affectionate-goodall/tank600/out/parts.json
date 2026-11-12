@@ -127,6 +127,174 @@
    0.85
   ]
  },
+ "sim": {
+  "mass_kg": 130,
+  "cg": [
+   -59.9,
+   0.4,
+   186.1
+  ],
+  "cg_ride_frac": 0.246,
+  "mass_budget": [
+   {
+    "layer": "frame",
+    "item": "其餘",
+    "kg": 17
+   },
+   {
+    "layer": "track",
+    "item": "橡膠履帶",
+    "kg": 13
+   },
+   {
+    "layer": "track",
+    "item": "驅動輪",
+    "kg": 6
+   },
+   {
+    "layer": "track",
+    "item": "履帶側板",
+    "kg": 9
+   },
+   {
+    "layer": "track",
+    "item": "其餘",
+    "kg": 8
+   },
+   {
+    "layer": "drive",
+    "item": "其餘",
+    "kg": 12
+   },
+   {
+    "layer": "deck",
+    "item": "刀盤外殼",
+    "kg": 11
+   },
+   {
+    "layer": "deck",
+    "item": "其餘",
+    "kg": 4
+   },
+   {
+    "layer": "lift",
+    "item": "其餘",
+    "kg": 8
+   },
+   {
+    "layer": "engine",
+    "item": "其餘",
+    "kg": 17
+   },
+   {
+    "layer": "power",
+    "item": "電控箱箱體",
+    "kg": 3.5
+   },
+   {
+    "layer": "power",
+    "item": "12V 電池（串聯 24V）",
+    "kg": 11
+   },
+   {
+    "layer": "power",
+    "item": "其餘",
+    "kg": 1.5
+   },
+   {
+    "layer": "cover",
+    "item": "其餘",
+    "kg": 5
+   },
+   {
+    "layer": "front",
+    "item": "其餘",
+    "kg": 4
+   }
+  ],
+  "track": {
+   "rear": [
+    -290,
+    150,
+    150
+   ],
+   "front": [
+    240,
+    85,
+    85
+   ],
+   "y": 412.5,
+   "width": 135
+  },
+  "belly": [
+   {
+    "name": "刀盤",
+    "pts": [
+     [
+      -235,
+      65
+     ],
+     [
+      345,
+      65
+     ]
+    ],
+    "y": 250,
+    "rides": true
+   },
+   {
+    "name": "電控箱",
+    "pts": [
+     [
+      -460.0,
+      150
+     ],
+     [
+      -425,
+      110
+     ],
+     [
+      -340,
+      110
+     ]
+    ],
+    "y": 250,
+    "rides": false
+   },
+   {
+    "name": "驅動馬達",
+    "pts": [
+     [
+      -335,
+      105
+     ],
+     [
+      -245,
+      105
+     ]
+    ],
+    "y": 260,
+    "rides": false
+   },
+   {
+    "name": "前保險桿",
+    "pts": [
+     [
+      440.0,
+      225
+     ],
+     [
+      460.0,
+      225
+     ]
+    ],
+    "y": 250,
+    "rides": false
+   }
+  ],
+  "grade_spec_deg": 45,
+  "v_max": 1.3888888888888888
+ },
  "parts": [
   {
    "id": "rail_l",
