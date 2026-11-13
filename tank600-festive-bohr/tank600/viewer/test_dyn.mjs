@@ -1,0 +1,59 @@
+// 動力學模擬的無頭測試：node viewer/test_dyn.mjs [std|RD|RE ...] [--trace] [--until=秒]
+// 先檢查模擬本身（靜止不漂移、平地等速、下坡角度），再讓指定的車跑完七關並印出結果。
+import { readFileSync } from 'node:fs';
+import { buildRoute, ST } from './src/course.js';
+import { createDyn, DT } from './src/dyn.js';
+import { DRIVE } from './src/cars.js';
+
+const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url)));
+const MODELS = json('../out/web_models.json');
+const std = json('../out/parts.json');
+export const CARS = {
+  std: { name: 'TANK600 原機', P: { ...std.sim, cut_h_model: std.spec.cut_h_model, size_h: std.spec.H } },
+  RD: { name: 'TANK600-RD 柴油款', P: { ...json('../../tank600r/out/sim_D.json'), size_h: MODELS.cars.RD.size.H } },
+  RE: { name: 'TANK600-RE 電動款', P: { ...json('../../tank600r/out/sim_E.json'), size_h: MODELS.cars.RE.size.H } },
+};
+const DEG = Math.PI / 180;
+const args = process.argv.slice(2);
+const ids = args.filter((a) => !a.startsWith('--'));
+const trace = args.includes('--trace');
+const until = +(args.find((a) => a.startsWith('--until='))?.slice(8) ?? 1e9);
+const route = buildRoute();
+let failed = 0;
+const check = (name, ok, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  [${detail}]` : ''}`); if (!ok) failed++; };
+
+for (const id of ids.length ? ids : ['std', 'RD', 'RE']) {
+  const c = CARS[id];
+  const t0 = Date.now();
+  const sim = createDyn(c.P, MODELS.cars[id].track, DRIVE[id], route, { cutH: 150, noProps: args.includes('--noprops') });
+  const st = sim.st;
+  const L = sim.limits;
+  console.log(`\n${c.name}  ${c.P.mass_kg} kg  重心 x=${(L.cg.x * 1000).toFixed(0)} z=${(L.cg.z * 1000).toFixed(0)} mm  可攀越 ${(L.stepMax * 100).toFixed(1)} cm  推力 額定 ${L.Frated}／短時 ${L.Fpeak} N`);
+  // 靜止：放著 2 秒不該動
+  const p0 = [...st.pos];
+  st.run = true;
+  const hold = sim.vehicle.tracks;
+  const y0 = st.pos[1];
+  check('起步前靜止在地面', Math.abs(y0) < 0.003 && Math.abs(st.pitch) < 0.5 * DEG && Math.abs(st.roll) < 0.2 * DEG, `高 ${(y0 * 1000).toFixed(2)} mm 俯仰 ${(st.pitch / DEG).toFixed(2)}°`);
+  let probes = {};
+  let next = 0;
+  let steps = 0;
+  const rampMid = (ST.pEnd + ST.rEnd) / 2 - 0.6;
+  while (!st.done && st.t < until && steps < 3e6) {
+    steps += sim.step(0.02);
+    if (!probes.flat && st.s > 8) probes.flat = { v: st.v, slip: st.slip, pitch: st.pitch, y: st.pos[1] };
+    if (!probes.ramp && st.s >= rampMid && st.res[3].status === '測試中') probes.ramp = st.pitch;
+    if (trace && st.t >= next) {
+      next += 0.5;
+      console.log(`  t=${st.t.toFixed(1).padStart(6)} s=${st.s.toFixed(2).padStart(7)} v=${st.v.toFixed(2)} y=${(st.pos[1] * 100).toFixed(1).padStart(6)}cm 俯仰=${(st.pitch / DEG).toFixed(1).padStart(6)} 側傾=${(st.roll / DEG).toFixed(1).padStart(5)} 滑=${(st.slip * 100).toFixed(0).padStart(3)}% 推力=${st.force.map((f) => f.toFixed(0).padStart(5)).join('/')} u=${hold.map((t) => t.u.toFixed(2)).join('/')} ${st.mode} ${st.contact}`);
+    }
+  }
+  const dt = (Date.now() - t0) / 1000;
+  if (probes.flat) check('平地巡航：車速接近上限、幾乎不打滑、不上下跳', Math.abs(probes.flat.v - DRIVE[id].vMax) < 0.08 && probes.flat.slip < 0.05 && Math.abs(probes.flat.y) < 0.004, `v=${probes.flat.v.toFixed(3)} 滑=${(probes.flat.slip * 100).toFixed(1)}% y=${(probes.flat.y * 1000).toFixed(2)} mm`);
+  if (probes.ramp !== undefined) check('20° 下坡中段：俯仰 ≈ -20°', Math.abs(probes.ramp / DEG + 20) < 2, `${(probes.ramp / DEG).toFixed(1)}°`);
+  for (const r of st.res) {
+    console.log(`  ${r.n} ${r.name.padEnd(8, '　')} ${r.status.padEnd(3, '　')} 俯仰 ${(r.maxPitch / DEG).toFixed(1).padStart(5)}° 側傾 ${(r.maxRoll / DEG).toFixed(1).padStart(5)}° 打滑 ${(r.maxSlip * 100).toFixed(0).padStart(3)}% 推力 ${r.maxF.toFixed(0).padStart(5)} N 衝擊 ${r.maxG.toFixed(1)} g 用時 ${(r.tOut - r.tIn).toFixed(0).padStart(3)} s  ${[...r.fails, ...r.warns].join('；')}`);
+  }
+  console.log(`  模擬 ${st.t.toFixed(0)} 秒（${steps} 步），計算 ${dt.toFixed(1)} 秒，${(st.t / dt).toFixed(1)}× 即時；耗能 ${(st.energy / 3600).toFixed(1)} Wh；${st.done ? st.mode : '未跑完'}`);
+}
+if (failed) { console.log(`\n${failed} 項檢查沒過`); process.exit(1); }

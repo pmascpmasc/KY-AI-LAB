@@ -1,15 +1,17 @@
-"""把兩款車轉成網頁展示用的輕量網格（給 ../tank600/viewer 的沙崙賽道模式用）。
+"""把三台車（TANK600 原機、TANK600-RD、TANK600-RE）轉成展示頁用的輕量模型包。
 
-python3 cad/web_mesh.py [線性公差 mm] [角度公差 rad]   ->  out/web_mesh.bin、out/web_mesh.json
-python3 cad/web_mesh.py --stats                          只列出幾組公差的三角形數與檔案大小
+python3 tank600r/cad/web_mesh.py [線性公差 mm] [角度公差 rad]
+  ->  tank600/out/web_models.bin、tank600/out/web_models.json
 
-做法：兩款共用的零件只存一份（common），各款專有的零件分開存（D、E）；
-同一組裡依「材質 × 是否隨刀盤升降」合併成少數幾塊，每塊不超過 65535 個頂點。
-座標已轉成 three.js 慣例（x 前、y 上、z 右），頂點 8 bytes：位置 int16×3（1/16 mm）、法線 int8×2（八面體編碼）。
-引擎內部零件不輸出（外面看不到）。
+- 一個組件一筆（RD／RE 以「組件實例」為單位，裡面依材質分塊；原機一個零件一筆），帶組裝層、分解位移、
+  是否隨刀盤升降、是否會轉（輪、刀）。RD 與 RE 相同的組件幾何只存一份。
+- 履帶只輸出帶體；履齒與導齒由展示頁依 track 資料（輪位、節數、斷面）自己排，才能沿履帶跑。
+- 座標已轉成 three.js 慣例（x 前、y 上、z 右）。頂點 8 bytes：位置 int16×3（1/16 mm）、法線 int8×2（八面體編碼）。
+- 引擎內部零件不輸出。
 """
 import json
 import sys
+from pathlib import Path
 
 import numpy as np
 from OCP.BRep import BRep_Tool
@@ -19,9 +21,15 @@ from OCP.BRepTools import BRepTools
 from OCP.TopAbs import TopAbs_REVERSED
 from OCP.TopLoc import TopLoc_Location
 
-import machine as M
-from geo import MATS
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tank600" / "cad"))
 
+import chassis as C          # noqa: E402
+import machine as M          # noqa: E402
+import tank600 as T0         # noqa: E402
+from geo import LAYERS, MATS, cut, mirror_y    # noqa: E402
+
+OUT = ROOT / "tank600" / "out"
 Q = 16                      # 位置量化：1/16 mm
 MAXV = 65535
 
@@ -43,7 +51,6 @@ def face_meshes(shape, tol, ang):
         rev = f.wrapped.Orientation() == TopAbs_REVERSED
         if rev:
             I = I[:, ::-1]
-        # 三角形面積加權的平均法線（備用，也用來檢查真實法線的方向）
         fn = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]])
         A = np.zeros_like(P)
         for k in range(3):
@@ -65,7 +72,6 @@ def face_meshes(shape, tol, ang):
 
 
 def oct_encode(n):
-    """單位法線 -> 八面體編碼的兩個 int8。"""
     n = n / np.maximum(np.abs(n).sum(axis=1, keepdims=True), 1e-12)
     x, y = n[:, 0].copy(), n[:, 1].copy()
     neg = n[:, 2] < 0
@@ -75,28 +81,18 @@ def oct_encode(n):
     return np.clip(np.round(np.stack([x, y], axis=1) * 127), -127, 127).astype(np.int8)
 
 
-def signature(q):
-    bb = q["shape"].BoundingBox()
-    return (q["id"], q["mat"], bool(q.get("rides")), tuple(round(v, 1) for v in (bb.xmin, bb.ymin, bb.zmin, bb.xmax, bb.ymax, bb.zmax)), round(q["shape"].Volume(), 0))
+class Pack:
+    def __init__(self, tol, ang):
+        self.tol, self.ang = tol, ang
+        self.blob = bytearray()
+        self.tris = 0
 
-
-def collect(asms):
-    """把零件分成 common／D／E 三組。"""
-    sig = {v: {signature(q): q for q in A.parts if not q.get("internal")} for v, A in asms.items()}
-    both = set(sig["D"]) & set(sig["E"])
-    return {"common": [sig["D"][s] for s in sig["D"] if s in both],
-            "D": [sig["D"][s] for s in sig["D"] if s not in both],
-            "E": [sig["E"][s] for s in sig["E"] if s not in both]}
-
-
-def pack(sets, tol, ang):
-    blob = bytearray()
-    meta = {"quant": Q, "sets": {}, "tris": {}}
-    for name, parts in sets.items():
-        groups = {}
-        for q in parts:
-            for P, N, I in face_meshes(q["shape"], tol, ang):
-                chunks = groups.setdefault((q["mat"], bool(q.get("rides"))), [[[], [], [], 0]])
+    def groups(self, pieces):
+        """pieces = [(shape, mat), ...] -> [{mat, nv, ni, off}, ...]，同材質合併。"""
+        by = {}
+        for shape, mat in pieces:
+            for P, N, I in face_meshes(shape, self.tol, self.ang):
+                chunks = by.setdefault(mat, [[[], [], [], 0]])
                 if chunks[-1][3] + len(P) > MAXV:
                     chunks.append([[], [], [], 0])
                 c = chunks[-1]
@@ -105,46 +101,115 @@ def pack(sets, tol, ang):
                 c[2].append(I + c[3])
                 c[3] += len(P)
         out = []
-        ntri = 0
-        for (mat, rides), chunks in sorted(groups.items()):
+        for mat, chunks in by.items():
             for Ps, Ns, Is, nv in chunks:
-                P = np.concatenate(Ps)
-                N = np.concatenate(Ns)
-                I = np.concatenate(Is)
-                three = np.stack([P[:, 0], P[:, 2], -P[:, 1]], axis=1)          # CAD (X前,Y左,Z上) -> three (x前,y上,z右)
-                n3 = np.stack([N[:, 0], N[:, 2], -N[:, 1]], axis=1)
+                P, N, I = np.concatenate(Ps), np.concatenate(Ns), np.concatenate(Is)
                 v = np.zeros(nv, dtype=[("p", "<i2", 3), ("n", "i1", 2)])
-                v["p"] = np.round(three * Q).astype(np.int16)
-                v["n"] = oct_encode(n3)
+                v["p"] = np.round(np.stack([P[:, 0], P[:, 2], -P[:, 1]], axis=1) * Q).astype(np.int16)   # CAD (X前,Y左,Z上) -> three (x前,y上,z右)
+                v["n"] = oct_encode(np.stack([N[:, 0], N[:, 2], -N[:, 1]], axis=1))
                 idx = I.astype("<u2").ravel()
-                out.append(dict(mat=mat, rides=rides, nv=int(nv), ni=int(idx.size), off=len(blob)))
-                blob += v.tobytes() + idx.tobytes()
-                if len(blob) % 4:
-                    blob += b"\0" * (4 - len(blob) % 4)
-                ntri += len(I)
-        meta["sets"][name] = out
-        meta["tris"][name] = ntri
-    used = sorted({g["mat"] for s in meta["sets"].values() for g in s})
-    meta["mats"] = {k: list(MATS[k]) for k in used}
-    return meta, bytes(blob)
+                out.append(dict(mat=mat, nv=int(nv), ni=int(idx.size), off=len(self.blob)))
+                self.blob += v.tobytes() + idx.tobytes()
+                if len(self.blob) % 4:
+                    self.blob += b"\0" * (4 - len(self.blob) % 4)
+                self.tris += len(I)
+        return out
+
+
+def sig(shape):
+    bb = shape.BoundingBox()
+    return (tuple(round(v, 1) for v in (bb.xmin, bb.ymin, bb.zmin, bb.xmax, bb.ymax, bb.zmax)), round(shape.Volume(), 0))
+
+
+# ------------------------------------------------------------------ TANK600-R
+R_WHEELS = {"road": C.ROAD_R, "idler": C.IDLER_R, "sprocket": C.SPROCKET[2], "carrier": 30.0}
+
+
+def r_band(side):
+    band = cut(C.hull_wp(C.CIRC, C.BELT_T).extrude(C.BELT_W).translate((0, C.BELT_Y[1], 0)).val(),
+               C.hull_wp(C.CIRC).extrude(C.BELT_W + 2).translate((0, C.BELT_Y[1] + 1, 0)).val())
+    return band if side == "l" else mirror_y(band)
+
+
+def r_car(v, A, pack, cache):
+    parts = []
+    for inst, ps in A.instances().items():
+        ps = [q for q in ps if not q.get("internal")]
+        if not ps:
+            continue
+        q0 = ps[0]
+        e = dict(id=inst, layer=q0["layer"], ex=list(q0["ex"] or (0, 0, 0)), rides=bool(q0.get("rides")))
+        if inst.startswith("belt_"):
+            e["kind"] = "belt"
+            e["side"] = inst[-1]
+            pieces = [(r_band(inst[-1]), "rubber")]
+        else:
+            pieces = [(q["shape"], q["mat"]) for q in ps]
+            for key, r in R_WHEELS.items():
+                if inst.startswith(key + "_"):
+                    e["kind"], e["r"] = "wheel", r
+            if inst == "blade":
+                e["kind"] = "blade"
+        key = (inst, e["layer"], e["rides"], tuple((sig(s), m) for s, m in pieces))
+        if key not in cache:
+            cache[key] = pack.groups(pieces)
+        e["groups"] = cache[key]
+        parts.append(e)
+    size = json.loads((M.OUT / f"parts_{v}.json").read_text())["size"]
+    track = dict(circles=[list(c) for c in C.CIRC], t=C.BELT_T, lug=C.LUG_H, n=C.N_LUG, y=C.YC, w=C.BELT_W, grouser_phase=0.5,
+                 grouser=dict(poly=[[-11, 0], [11, 0], [7, C.LUG_H], [-7, C.LUG_H]], half=C.BELT_W / 2),
+                 guide=dict(poly=[[-13, 0], [13, 0], [9, -20], [-9, -20]], half=14))
+    return dict(size=size, layers=[dict(id=i, zh=zh, en=en) for i, zh, en in LAYERS], parts=parts, track=track, blade_axis=[0, 0],
+                mats={k: list(MATS[k]) for k in sorted({g["mat"] for p in parts for g in p["groups"]})})
+
+
+# ------------------------------------------------------------------ TANK600 原機
+def std_car(pack):
+    T = T0
+    parts = []
+    wheels = {"drive_wheel": T.TR_RR, "idler": T.TR_RF, "roller": 30.0}
+    for q in T.build():
+        e = dict(id=q["id"], layer=q["layer"], ex=list(q["ex"]), variant=q["variant"],
+                 rides=q["layer"] in ("deck", "engine") or q["id"].startswith("link_"))
+        shape = q["shape"]
+        if q["id"] in ("belt_l", "belt_r"):
+            band = T.prof_xz(T.hull_wp(T.TR_RR + T.BELT_T, T.TR_RF + T.BELT_T), T.BELT_Y0, T.BELT_Y1).cut(
+                T.prof_xz(T.hull_wp(T.TR_RR, T.TR_RF), T.BELT_Y0 - 1, T.BELT_Y1 + 1))
+            shape = band if q["id"].endswith("_l") else T.mirror_y(band)
+            e["kind"], e["side"] = "belt", q["id"][-1]
+        for key, r in wheels.items():
+            if q["id"].startswith(key + "_"):
+                e["kind"], e["r"] = "wheel", r
+        if q["id"].startswith("blade_") or q["id"] == "crankshaft":
+            e["kind"] = "blade"
+        e["groups"] = pack.groups([(shape, q["mat"])])
+        parts.append(e)
+    total, _ = T.belt_path(T.TR_RR + T.BELT_T, T.TR_RF + T.BELT_T)
+    track = dict(circles=[[T.TR_XR, T.TR_ZR, T.TR_RR], [T.TR_XF, T.TR_ZF, T.TR_RF]], t=T.BELT_T, lug=T.LUG_H, n=round(total / 40),
+                 y=(T.BELT_Y0 + T.BELT_Y1) / 2, w=T.BELT_W, grouser_phase=0.0,
+                 grouser=dict(poly=[[-7, 0], [7, 0], [7, T.LUG_H], [-7, T.LUG_H]], half=(T.BELT_W - 10) / 2), guide=None)
+    spec = json.loads((OUT / "parts.json").read_text())["spec"]
+    return dict(size=dict(L=spec["L"], W=spec["W"], H=spec["H"]), layers=[dict(id=i, zh=zh, en=en) for i, zh, en in T.LAYERS], parts=parts, track=track,
+                blade_axis=[T.ENG_X, 0], mats={k: list(v) for k, v in T.COLORS.items()})
 
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    asms = {v: M.build(v) for v in ("D", "E")}
-    sets = collect(asms)
-    print("零件數：", {k: len(v) for k, v in sets.items()})
-    if "--stats" in sys.argv:
-        for tol, ang in ((1.2, 0.7), (0.8, 0.6), (0.5, 0.5), (0.3, 0.3)):
-            meta, blob = pack(sets, tol, ang)
-            print(f"公差 {tol}/{ang}：三角形 {meta['tris']}，{len(blob) / 1e6:.2f} MB，{sum(len(s) for s in meta['sets'].values())} 塊")
-        return
-    tol, ang = (float(args[0]), float(args[1])) if len(args) >= 2 else (0.8, 0.6)
-    meta, blob = pack(sets, tol, ang)
-    meta["tolerance"] = [tol, ang]
-    (M.OUT / "web_mesh.bin").write_bytes(blob)
-    (M.OUT / "web_mesh.json").write_text(json.dumps(meta, ensure_ascii=False))
-    print(f"web_mesh.bin {len(blob) / 1e6:.2f} MB；三角形 {meta['tris']}；{sum(len(s) for s in meta['sets'].values())} 塊；材質 {len(meta['mats'])} 種")
+    tol, ang = (float(args[0]), float(args[1])) if len(args) >= 2 else (0.5, 0.5)
+    pack = Pack(tol, ang)
+    cars = {}
+    cars["std"] = std_car(pack)
+    n0 = pack.tris
+    print(f"原機：{len(cars['std']['parts'])} 個零件，三角形 {n0}")
+    cache = {}
+    for v in ("D", "E"):
+        n1 = pack.tris
+        cars["R" + v] = r_car(v, M.build(v), pack, cache)
+        print(f"R{v}：{len(cars['R' + v]['parts'])} 個組件，新增三角形 {pack.tris - n1}")
+    meta = dict(quant=Q, tolerance=[tol, ang], cut_h=[C.CUT_H_MIN, C.CUT_H_MAX], cut_h_model=C.CUT_H, cars=cars)
+    (OUT / "web_models.bin").write_bytes(bytes(pack.blob))
+    (OUT / "web_models.json").write_text(json.dumps(meta, ensure_ascii=False))
+    print(f"web_models.bin {len(pack.blob) / 1e6:.2f} MB，共 {pack.tris} 個三角形")
 
 
 if __name__ == "__main__":
