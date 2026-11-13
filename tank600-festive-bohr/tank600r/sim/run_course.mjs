@@ -4,18 +4,17 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { buildRoute, height } from '../../tank600/viewer/src/course.js';
 import { createSim } from '../../tank600/viewer/src/sim.js';
+import { R_SIM_OPTS } from '../../tank600/viewer/src/r_opts.js';   // 樓梯摩擦係數與障礙車速，和展示頁共用
 
 const DEG = Math.PI / 180;
 const route = buildRoute();
-// 樓梯：橡膠履齒卡在階緣，牽引靠嚙合而不是平面摩擦，等效係數取 0.9（假設）
-const MU = { 3: [0.9, '階緣（履齒嚙合）'] };
 const files = process.argv.slice(2).length ? process.argv.slice(2)
   : ['D', 'E'].map((v) => new URL(`../out/sim_${v}.json`, import.meta.url).pathname).filter(existsSync);
 let bad = 0;
 const report = {};
 for (const f of files) {
   const P = JSON.parse(readFileSync(f));
-  const sim = createSim(P, route, height, { cutH: P.cut_h_travel ?? 150, cutModel: P.cut_h_model ?? 80, mu: MU, cfg: { vObstacle: 0.25 } });
+  const sim = createSim(P, route, height, { cutH: P.cut_h_travel ?? 150, cutModel: P.cut_h_model ?? 80, ...R_SIM_OPTS });
   sim.st.run = true;
   for (let i = 0; i < 3e6 && !sim.st.done; i++) sim.step(1 / 60);
   const L = sim.limits;

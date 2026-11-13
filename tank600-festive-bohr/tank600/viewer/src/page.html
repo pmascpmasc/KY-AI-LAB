@@ -71,6 +71,9 @@ td small.why { color: var(--ink); }
 .pill[data-s="warn"] { color: var(--warn); border-color: var(--warn); }
 .pill[data-s="fail"] { color: var(--paper); background: var(--fail); border-color: var(--fail); }
 .pill[data-s="run"] { color: var(--live); border-color: var(--live); }
+.hint { font-size: 11.5px; color: var(--muted); }
+.cmp th.cur, .cmp td.cur { background: var(--live-soft); }
+.cmp th.cur { color: var(--ink); font-weight: 700; }
 .limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 14px; }
 .limits div { display: flex; flex-direction: column; min-width: 0; border-top: 1px solid var(--line); padding-top: 6px; }
 .limits span { font-size: 11px; color: var(--muted); }
@@ -188,6 +191,11 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
     <button id="backBuild">← 回到組裝</button>
     <h2>沙崙越野賽道・模擬測試</h2>
   </div>
+  <div class="row" id="cars" role="group" aria-label="測試車輛">
+    <button data-car="std" aria-pressed="true">TANK600 原機</button>
+    <button data-car="RD" aria-pressed="false">RD 柴油款</button>
+    <button data-car="RE" aria-pressed="false">RE 電動款</button>
+  </div>
   <div class="row">
     <button class="primary" id="runPlay">開始測試</button>
     <button id="runReset">回起點</button>
@@ -213,13 +221,17 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
   <h3>七關紀錄</h3>
   <p class="verdict" id="verdict">尚未開始</p>
   <div class="tbl"><table><thead><tr><th>關</th><th>項目</th><th>判定</th><th>最大俯仰／側傾</th><th>需求 μ</th><th>用時</th></tr></thead><tbody id="stn"></tbody></table></div>
+  <h3>三台車總表</h3>
+  <p class="hint">刀盤升到 150 mm 的預先計算結果；要看過程，選車後按「開始測試」。</p>
+  <div class="tbl"><table class="cmp"><thead><tr id="cmpHead"></tr></thead><tbody id="cmp"></tbody></table></div>
   <h3>這台車的能力上限</h3>
   <div class="limits" id="limits"></div>
   <div class="rnote">
     <p>賽道尺寸與配置沿用 KY ROVER-01 頁面的沙崙越野賽道（依 NCAIR 簡報），正式規格以主辦單位賽前公告為準。</p>
     <p>這是準靜態模擬：姿態由履帶外形貼著地形、重心最低求得，不含動力、扭矩、打滑、陷入與衝擊。車子會照幾何包絡走完全程，過不過關看判定欄，各關獨立判定。</p>
     <p>不通過：垂直障礙高於可攀越高度，或俯仰、側傾超過規格坡度與靜態翻覆角。有風險：需求摩擦係數超過該關地面的假設值，或刀盤、電控箱等車腹先於履帶觸地。</p>
-    <p>重心由機重 130 kg 依假設分配到各組件估得；各關地面的摩擦係數是假設值，不是實測。車速平地取規格上限 5 km/h，障礙上 0.3 m/s。</p>
+    <p id="carNote">重心由機重 130 kg 依假設分配到各組件估得；各關地面的摩擦係數是假設值，不是實測。車速平地取規格上限 5 km/h，障礙上 0.3 m/s。</p>
+    <p>TANK600-RD、RE 是為這條賽道改的參考設計：梯形履帶、前惰輪抬高、自主巡航感測與運算，兩款只差割草動力與能源。</p>
   </div>
 </aside>
 </div>
