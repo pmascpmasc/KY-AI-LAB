@@ -33,6 +33,9 @@
 ## 沙崙越野賽道模擬測試
 
 展示頁的「開上沙崙賽道 →」會把 TANK600 放上沙崙越野賽道，依序跑七關，並逐關判定。
+賽道模式上方可以換車：TANK600 原機、TANK600-RD 柴油款、TANK600-RE 電動款（後兩款是 `../tank600r/` 的越障改款，
+模型是 `../tank600r/cad/web_mesh.py` 轉出的輕量網格）。面板的「三台車總表」是 `viewer/summary.mjs` 預先算好的七關判定。
+下表是原機的結果；RD、RE 的結果見 `../tank600r/README.md`。
 賽道的尺寸、地形與路線移植自 KY ROVER-01 頁面的沙崙越野賽道（依 NCAIR 簡報），正式規格以主辦單位公告為準。
 
 不開瀏覽器也能跑：`node viewer/test_sim.mjs [割草高度 mm]`。目前結果（刀盤升到 150 mm）：
@@ -60,6 +63,7 @@ python3 cad/tank600.py        # 模型 → STEP / GLB / parts.json
 python3 cad/check.py          # 驗證：外形、刀片迴轉、升降行程、零件干涉、STEP 讀回
 python3 cad/drawings.py       # 設計圖 SVG（隱藏線消除投影）
 node cad/render_drawings.cjs  # SVG → PDF / PNG（需要 playwright + Chromium）
+node viewer/summary.mjs       # 三台車的七關總表 → out/course_summary.json（需先有 ../tank600r/out/sim_D.json、sim_E.json）
 cd viewer && npm install && node build.mjs   # 展示頁 → out/tank600_snapfit.html
 node viewer/test_sim.mjs 150  # 沙崙賽道七關（無頭）
 ```

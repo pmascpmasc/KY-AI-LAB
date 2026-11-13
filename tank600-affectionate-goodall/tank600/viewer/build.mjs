@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const res = await build({
   entryPoints: [resolve(ROOT, 'src/main.js')], bundle: true, format: 'esm', minify: true, write: false,
-  target: 'es2022', legalComments: 'none', loader: { '.glb': 'base64' },
+  target: 'es2022', legalComments: 'none', loader: { '.glb': 'base64', '.bin': 'base64' },
 });
 const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const font = (f) => readFileSync(resolve(ROOT, 'fonts', f)).toString('base64');
