@@ -267,7 +267,7 @@ function setCar(id, byUser) {
 
 // ---------------------------------------------------------------- 鏡頭
 const view = { aspect: 1, top: 0, bottom: 0, right: 0, w: 1, h: 1 };
-function fitDist(w, h, pad = 1.12) { // 讓寬 w、高 h 的畫面落在 HUD 以外的可用區
+function fitDist(w, h, pad = 1.07) { // 讓寬 w、高 h 的畫面落在 HUD 以外的可用區
   const tv = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
   const fh = (view.h - view.top - view.bottom) / view.h;
   const fw = (view.w - view.right) / view.w;
@@ -275,7 +275,7 @@ function fitDist(w, h, pad = 1.12) { // 讓寬 w、高 h 的畫面落在 HUD 以
 }
 function shot(name) {
   const dir = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
-  const { L, H } = car.size;
+  const { L, W, H } = car.size;
   if (name === 'flat') {
     const d = fitDist(flatBox.w, flatBox.d * 0.97);
     return { pos: new THREE.Vector3(0, d, d * 0.2), tgt: new THREE.Vector3(0, 0, 0) };
@@ -284,7 +284,7 @@ function shot(name) {
     const c = car.exBox.getCenter(new THREE.Vector3());
     const s = car.exBox.getSize(new THREE.Vector3());
     const tgt = new THREE.Vector3(c.x, c.y, 0);
-    return { pos: tgt.clone().addScaledVector(dir(-0.62, 0.3, 0.72), fitDist(Math.hypot(s.x, s.z) * 0.9, s.y * 1.25)), tgt };
+    return { pos: tgt.clone().addScaledVector(dir(-0.62, 0.3, 0.72), fitDist(Math.hypot(s.x, s.z) * 0.9, s.y * 1.25, 1.2)), tgt };
   }
   if (name === 'cut') {
     const tgt = new THREE.Vector3(0.09 * L, 0.2, 0);
@@ -295,7 +295,8 @@ function shot(name) {
     return { pos: tgt.clone().addScaledVector(dir(-0.3, 0.8, 0.52), fitDist(Math.max(1.5 * L, flatBox.w), Math.max(1.3 * L, flatBox.d * 0.82))), tgt };
   }
   const tgt = new THREE.Vector3(0, 0.45 * H, 0);
-  return { pos: tgt.clone().addScaledVector(dir(-0.6, 0.4, 0.69), fitDist(1.52 * L, 1.71 * H)), tgt };
+  // 全機：寬度用這個視角下車身實際投影的寬（長、寬各佔多少），不再一律抓 1.52 倍車長，長車才不會被縮得太小
+  return { pos: tgt.clone().addScaledVector(dir(-0.6, 0.4, 0.69), fitDist((0.755 * L + 0.656 * W) * 1.06, 1.82 * H)), tgt };
 }
 function flyTo(name, dur) {
   const to = shot(name);
