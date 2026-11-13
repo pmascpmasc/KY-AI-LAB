@@ -104,7 +104,7 @@ function contact(vx, vy, vz, hit, kn, cn, kt, ct, mu, xi, pid, idx) {
 // ---------------------------------------------------------------- 模擬本體
 // P = 車輛參數（質量、重心、車腹輪廓…），def = 模型包裡這台車的定義（履帶的輪位、節數、履齒），D = 驅動（出力上限、最高速）
 export function createDyn(P, def, D, route, opts = {}) {
-  const terrain = buildTerrain();
+  const terrain = buildTerrain(route);
   const cutModel = P.cut_h_model ?? opts.cutModel ?? 80;
   const cfg = { vMax: D.vMax, vObstacle: D.vObstacle ?? 0.3, vMud: D.vMud ?? 0.5, ...opts.cfg };
   let cutH = opts.cutH ?? 150;

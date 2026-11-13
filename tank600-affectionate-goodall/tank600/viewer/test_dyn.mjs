@@ -93,5 +93,15 @@ if (!ids.length || args.includes('--props')) {
   check('建物是實體：牆裡面的點會被推出來', T.query((b.x0 + b.x1) / 2, 2, (b.z0 + b.z1) / 2, 0, cand, hit) && hit.d > 0, `${b.name}，往 z=${hit.nz} 推 ${(hit.d * 100).toFixed(0)} cm`);
   const far = Math.min(...W.buildings.map((q) => Math.min(...route.path.map((p) => Math.hypot(Math.max(q.x0 - p[0], 0, p[0] - q.x1), Math.max(q.z0 - p[1], 0, p[1] - q.z1))))));
   check('路線沒有穿過建物', far > 1, `最近 ${far.toFixed(1)} m`);
+  // 樹、路燈、紅綠燈、門架、車輛、其他建物
+  const { siteColliders } = await import('./src/site.js');
+  const site = T.site;
+  const cols = siteColliders(site);
+  const gap = Math.min(...cols.map((q) => Math.min(...route.path.map((p) => Math.hypot(Math.max(q[0] - p[0], 0, p[0] - q[1]), Math.max(q[4] - p[1], 0, p[1] - q[5]))))));
+  check('場地物件都在：樹、路燈、紅綠燈、門架、車、建物', site.trees.length > 200 && site.lamps.length > 25 && site.signals.length > 12 && site.gantries.length === 2 && site.cars.length === 3, `樹 ${site.trees.length}、路燈 ${site.lamps.length}、紅綠燈 ${site.signals.length}、碰撞體 ${cols.length}`);
+  check('路線離所有場地物件至少 1.2 m（車身半寬約 0.5 m）', gap > 1.2, `最近 ${gap.toFixed(2)} m`);
+  const tr = site.trees[0];
+  T.near(tr.x, tr.z, 1, cand);
+  check('樹幹是實體', T.query(tr.x, 0.5, tr.z, 0, cand, hit) && hit.d > 0, `(${tr.x.toFixed(1)}, ${tr.z.toFixed(1)})`);
 }
 if (failed) { console.log(`\n${failed} 項檢查沒過`); process.exit(1); }
