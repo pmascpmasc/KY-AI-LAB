@@ -1,25 +1,24 @@
 // TANK600 — snapfit 概念的單頁展示：零件散落在地 → SNAPFIT 逐層組裝 → 分解轉盤 → 復位。
-// 模型來自 CadQuery 輸出的 GLB (out/tank600.glb) 與零件清單 (out/parts.json)，打包後不需連網。
+// 三台車可以切換：TANK600 原機、TANK600-RD 柴油款、TANK600-RE 電動款（模型包見 models.js）。
 // 放著不動會自動導覽 24.5 秒；任何點按交給使用者，25 秒沒動作再交回導覽。
+// 「開上沙崙賽道」切到 run.js 的動力學模擬。
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import GLB from '../../out/tank600.glb';
-import MANIFEST from '../../out/parts.json';
+import { MODELS, buildCar } from './models.js';
+import { CARS } from './carinfo.js';
 import { createRun } from './run.js';
 
-const SPEC = MANIFEST.spec;
-const LAYERS = MANIFEST.layers;
+const SPEC = { cut_h: MODELS.cut_h, cut_h_model: MODELS.cut_h_model };
 const MM = 0.001;
 const TOUR = 24.5;
 const IDLE_BACK = 25;
 // 導覽腳本：[秒, 動作]
 const SCRIPT = [[1.6, 'drop'], [4.4, 'build'], [11.7, 'cut'], [15.0, 'teardown'], [19.9, 'assemble'], [21.7, 'hero']];
 
-const MATS = {
+// 原機的材質（顏色在模型包裡）；RD／RE 的材質整組來自 CAD 的材質表
+const STD_MATS = {
   red: { roughness: 0.38, metalness: 0.1, clearcoat: 0.7, clearcoatRoughness: 0.25 },
   rubber: { roughness: 0.92, metalness: 0 },
   blacksteel: { roughness: 0.5, metalness: 0.45 },
@@ -37,7 +36,6 @@ const MATS = {
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const easeInOut = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
-const easeOut = (k) => 1 - Math.pow(1 - k, 3);
 const fall = (k) => { // 落地：加速下墜 + 一次小彈跳
   if (k < 0.72) return (k / 0.72) ** 2;
   const b = (k - 0.72) / 0.28;
@@ -48,7 +46,7 @@ const cadVec = (v) => new THREE.Vector3(v[0] * MM, v[2] * MM, -v[1] * MM); // CA
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
 const stage = $('#stage');
-let run = null; // 沙崙賽道測試模式（run.js），模型載入後建立
+let run = null; // 沙崙賽道測試模式（run.js）
 const canvas = $('#gl');
 
 // ---------------------------------------------------------------- 攝影棚
@@ -86,58 +84,50 @@ controls.maxPolarAngle = Math.PI * 0.495;
 controls.minDistance = 0.8;
 controls.maxDistance = 14;
 
-// ---------------------------------------------------------------- 零件
-const parts = [];
+// ---------------------------------------------------------------- 車與零件
+const garage = {};
+let car = null;      // 目前這台車：模型（models.js）＋顯示資料（carinfo.js）
+let parts = [];
+let LAYERS = [];
+let AXIS = new THREE.Vector3(); // 刀軸
 const S = { mode: 'built', auto: true, still: false, variant: 'std', tourT0: 0, lastInput: -1e9, cutT0: -1e9, spin: null, cam: null, camName: 'hero', fired: 0 };
 const now = () => performance.now() / 1000;
 
-async function load() {
-  const bin = Uint8Array.from(atob(GLB), (c) => c.charCodeAt(0));
-  const gltf = await new GLTFLoader().parseAsync(bin.buffer, '');
-  gltf.scene.updateMatrixWorld(true);
-  const matCache = {};
-  MANIFEST.parts.forEach((meta, index) => {
-    const node = gltf.scene.getObjectByName(meta.id);
-    const geos = [];
-    node.traverse((o) => {
-      if (!o.isMesh) return;
-      const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
-      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
-      geos.push(g);
-    });
-    const geo = mergeGeometries(geos, false);
-    geo.computeBoundingBox();
-    const home = geo.boundingBox.getCenter(new THREE.Vector3());
-    const size = geo.boundingBox.getSize(new THREE.Vector3());
-    geo.translate(-home.x, -home.y, -home.z);
-    const base = (matCache[meta.mat] ??= new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color().setRGB(...MANIFEST.colors[meta.mat], THREE.SRGBColorSpace), ...MATS[meta.mat],
-    }));
-    const mat = base.clone();
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.position.copy(home);
-    root.add(mesh);
+const matCache = {};
+function materialFor(id) {
+  const table = MODELS.cars[id].mats;
+  if (id === 'std') return (k) => (matCache[`s:${k}`] ??= new THREE.MeshPhysicalMaterial({ color: new THREE.Color().setRGB(...table[k], THREE.SRGBColorSpace), ...STD_MATS[k] }));
+  return (k) => (matCache[`r:${k}`] ??= (() => {
+    const [r, g, b, metalness, roughness, a] = table[k];
+    return new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace), metalness, roughness, transparent: a < 1, opacity: a, depthWrite: a >= 0.5 });
+  })());
+}
 
+function getCar(id) {
+  if (garage[id]) return garage[id];
+  const model = buildCar(id, materialFor(id));
+  const info = CARS.find((c) => c.id === id);
+  const layers = model.def.layers;
+  const exBox = new THREE.Box3();
+  for (const p of model.parts) {
     // 平鋪姿態：最薄的方向朝上、最長的方向沿著排
-    const ext = [size.x, size.y, size.z];
+    const ext = [p.size.x, p.size.y, p.size.z];
     const [s, m, l] = [0, 1, 2].sort((a, b) => ext[a] - ext[b]);
     const e = [0, 0, 0, 0, 0, 0, 0, 0, 0]; // row-major 3×3：world ← local
     e[0 * 3 + l] = 1; e[1 * 3 + s] = 1; e[2 * 3 + m] = 1;
     const det = e[0] * (e[4] * e[8] - e[5] * e[7]) - e[1] * (e[3] * e[8] - e[5] * e[6]) + e[2] * (e[3] * e[7] - e[4] * e[6]);
     if (det < 0) e[2 * 3 + m] = -1;
     const flatQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().set(e[0], e[1], e[2], 0, e[3], e[4], e[5], 0, e[6], e[7], e[8], 0, 0, 0, 0, 1));
-    parts.push({
-      meta, index, mesh, mat, home, layer: LAYERS.findIndex((x) => x.id === meta.layer),
-      ex: home.clone().add(cadVec(meta.ex)), flatQ, foot: [ext[l], ext[m], ext[s]], flat: new THREE.Vector3(),
-      tw: null, dest: 'home', flash: -1e9,
-      rides: meta.layer === 'deck' || meta.layer === 'engine' || meta.id.startsWith('link_'),
-      spins: /^(blade_|crankshaft)/.test(meta.id),
+    Object.assign(p, {
+      layer: layers.findIndex((x) => x.id === p.meta.layer), ex: p.home.clone().add(cadVec(p.meta.ex)), flatQ, foot: [ext[l], ext[m], ext[s]], flat: new THREE.Vector3(),
+      tw: null, dest: 'home', flash: -1e9, lit: false, rides: !!p.meta.rides, spins: p.meta.kind === 'blade', variant: p.meta.variant ?? 'std',
     });
-  });
+    if (p.variant === 'std') exBox.expandByPoint(p.ex.clone().addScaledVector(p.size, 0.5)).expandByPoint(p.ex.clone().addScaledVector(p.size, -0.5));
+  }
+  return (garage[id] = { ...model, info, layers, exBox, axis: cadVec([...model.def.blade_axis, 0]) });
 }
 
-const active = () => parts.filter((p) => p.meta.variant === S.variant || p.meta.variant === 'std' && !(S.variant === 'plow' && p.meta.id.startsWith('bumper')));
+const active = () => parts.filter((p) => p.variant === S.variant || p.variant === 'std' && !(S.variant === 'plow' && p.meta.id.startsWith('bumper')));
 
 // 平鋪排版：一層一組、由大到小排成列，整體比例跟著可用畫面走
 let flatBox = { w: 2, d: 2 };
@@ -242,6 +232,24 @@ function setVariant(v) {
   else for (const p of active()) if (!p.tw) { p.mesh.position.copy(S.mode === 'exploded' ? p.ex : p.home); p.mesh.quaternion.identity(); p.dest = S.mode === 'exploded' ? 'ex' : 'home'; }
 }
 
+// 換車：組裝頁換模型與規格卡；在賽道上的話連模擬一起換
+function setCar(id, byUser) {
+  if (byUser) { S.lastInput = now(); if (S.auto && !run?.on) setAuto(false); }
+  if (car?.id === id) return;
+  if (car) root.remove(car.root);
+  car = getCar(id);
+  parts = car.parts;
+  LAYERS = car.layers;
+  AXIS = car.axis;
+  root.add(car.root);
+  Object.assign(S, { variant: 'std', mode: 'built', spin: null, cutT0: -1e9 });
+  for (const p of parts) { p.tw = null; p.dest = 'home'; p.mesh.position.copy(p.home); p.mesh.quaternion.identity(); p.mesh.visible = p.variant === 'std'; }
+  car.setTravel(0, 0);
+  fillHud();
+  if (run?.on) run.selectCar(car);
+  else { root.rotation.set(0, 0, 0); resize(); if (S.auto) { S.tourT0 = now(); S.fired = 0; } }
+}
+
 // ---------------------------------------------------------------- 鏡頭
 const view = { aspect: 1, top: 0, bottom: 0, side: 0, w: 1, h: 1 };
 function fitDist(w, h, pad = 1.12) { // 讓寬 w、高 h 的畫面落在 HUD 以外的可用區
@@ -252,24 +260,27 @@ function fitDist(w, h, pad = 1.12) { // 讓寬 w、高 h 的畫面落在 HUD 以
 }
 function shot(name) {
   const dir = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
+  const { L, H } = car.size;
   if (name === 'flat') {
     const d = fitDist(flatBox.w, flatBox.d * 0.97);
     return { pos: new THREE.Vector3(0, d, d * 0.2), tgt: new THREE.Vector3(0, 0, 0) };
   }
-  if (name === 'teardown') {
-    const tgt = new THREE.Vector3(-0.1, 0.72, 0);
-    return { pos: tgt.clone().addScaledVector(dir(-0.62, 0.3, 0.72), fitDist(2.45, 2.0)), tgt };
+  if (name === 'teardown') {                  // 分解後的整體範圍
+    const c = car.exBox.getCenter(new THREE.Vector3());
+    const s = car.exBox.getSize(new THREE.Vector3());
+    const tgt = new THREE.Vector3(c.x, c.y, 0);
+    return { pos: tgt.clone().addScaledVector(dir(-0.62, 0.3, 0.72), fitDist(Math.hypot(s.x, s.z) * 0.9, s.y * 1.25)), tgt };
   }
   if (name === 'cut') {
-    const tgt = new THREE.Vector3(0.08, 0.2, 0);
-    return { pos: tgt.clone().addScaledVector(dir(0.8, 0.2, 0.56), fitDist(1.35, 0.62)), tgt };
+    const tgt = new THREE.Vector3(0.09 * L, 0.2, 0);
+    return { pos: tgt.clone().addScaledVector(dir(0.8, 0.2, 0.56), fitDist(1.47 * L, 0.62)), tgt };
   }
   if (name === 'build') {
     const tgt = new THREE.Vector3(0, 0.1, 0); // 斜上方俯視：地上的零件與正在長出來的機體都在畫面裡
-    return { pos: tgt.clone().addScaledVector(dir(-0.3, 0.8, 0.52), fitDist(Math.max(1.4, flatBox.w), Math.max(1.2, flatBox.d * 0.82))), tgt };
+    return { pos: tgt.clone().addScaledVector(dir(-0.3, 0.8, 0.52), fitDist(Math.max(1.5 * L, flatBox.w), Math.max(1.3 * L, flatBox.d * 0.82))), tgt };
   }
-  const tgt = new THREE.Vector3(0, 0.19, 0);
-  return { pos: tgt.clone().addScaledVector(dir(-0.6, 0.4, 0.69), fitDist(1.4, 0.72)), tgt };
+  const tgt = new THREE.Vector3(0, 0.45 * H, 0);
+  return { pos: tgt.clone().addScaledVector(dir(-0.6, 0.4, 0.69), fitDist(1.52 * L, 1.71 * H)), tgt };
 }
 function flyTo(name, dur) {
   const to = shot(name);
@@ -305,14 +316,26 @@ function resize() {
 }
 
 // ---------------------------------------------------------------- HUD
-function buildHud() {
-  $('#bom ol').innerHTML = LAYERS.map((l, i) => `<li data-l="${i}"><i>${i + 1}</i><span>${l.zh}<small>${l.en}</small></span><b></b><u><s></s></u></li>`).join('');
+function initHud() {
   for (const b of document.querySelectorAll('[data-act]')) b.addEventListener('click', () => press(b.dataset.act, true));
+  for (const b of document.querySelectorAll('button[data-car]')) b.addEventListener('click', () => setCar(b.dataset.car, true));
   $('#auto').addEventListener('click', () => { S.lastInput = now(); setAuto(!S.auto); });
   $('#variant').addEventListener('click', () => { S.lastInput = now(); if (S.auto) setAuto(false); setVariant(S.variant === 'std' ? 'plow' : 'std'); });
   for (const ev of ['pointerdown', 'wheel', 'keydown']) canvas.addEventListener(ev, () => { S.lastInput = now(); if (S.auto) setAuto(false); }, { passive: true });
 }
 const hudCache = {};
+// 換車後重填：機名、組裝層清單、規格卡、註記
+function fillHud() {
+  for (const k of Object.keys(hudCache)) delete hudCache[k];
+  const info = car.info;
+  $('h1').textContent = info.title;
+  $('.kicker').textContent = info.kicker;
+  $('#carNote0').textContent = info.note;
+  $('#variant').hidden = car.id !== 'std';
+  for (const b of document.querySelectorAll('button[data-car]')) b.setAttribute('aria-pressed', b.dataset.car === car.id);
+  $('#bom ol').innerHTML = LAYERS.map((l, i) => `<li data-l="${i}"><i>${i + 1}</i><span>${l.zh}<small>${l.en}</small></span><b></b><u><s></s></u></li>`).join('');
+  $('#cards').innerHTML = info.cards.map((c) => `<div class="card" data-on="${c.on.join(',')}"><small>${c.k}</small><strong>${c.cuth ? '<span id="cuth">80</span>' : c.v}<em>${c.u}</em></strong><p>${c.p}</p></div>`).join('');
+}
 function setText(sel, v) { if (hudCache[sel] !== v) { hudCache[sel] = v; $(sel).textContent = v; } }
 function updateHud(cutH) {
   const list = active();
@@ -333,9 +356,8 @@ function updateHud(cutH) {
     li.querySelector('s').style.width = `${(100 * a) / n}%`;
     li.classList.toggle('done', a === n);
   });
-  const done = (id) => { const i = LAYERS.findIndex((l) => l.id === id); return per[i][0] === per[i][1]; };
-  const lit = { engine: done('engine'), deck: done('deck'), lift: done('lift') && done('deck'), track: done('track') && done('drive'), power: done('power') };
-  for (const c of document.querySelectorAll('.card')) c.classList.toggle('lit', lit[c.dataset.on]);
+  const done = (id) => { const i = LAYERS.findIndex((l) => l.id === id); return i < 0 || per[i][0] === per[i][1]; };
+  for (const c of document.querySelectorAll('.card')) c.classList.toggle('lit', c.dataset.on.split(',').every(done));
   setText('#cuth', String(Math.round(cutH)));
   const cur = per.findIndex(([a, n]) => a < n);
   setText('#now', cur < 0 ? '組裝完成 · ASSEMBLED' : `${cur + 1} · ${LAYERS[cur].zh}`);
@@ -343,7 +365,6 @@ function updateHud(cutH) {
 
 // ---------------------------------------------------------------- 每一格
 const _p = new THREE.Vector3();
-const AXIS = cadVec([55, 0, 0]); // 刀軸
 const UP = new THREE.Vector3(0, 1, 0);
 function frame() {
   const t = now();
@@ -382,9 +403,15 @@ function frame() {
       }
     }
     const f = clamp(1 - (t - p.flash) / 0.4); // 到位時的青色閃一下
-    p.mat.emissive.setRGB(0.15 * f, 0.81 * f, 0.88 * f);
-    if (p.meta.mat !== 'amber') p.mat.emissiveIntensity = f * 0.9;
-    if (p.meta.id === 'deck') { p.mat.transparent = cutOn; p.mat.opacity = cutOn ? 0.28 : 1; p.mesh.castShadow = !cutOn; }
+    if (f > 0 || p.lit) {
+      p.lit = f > 0;
+      for (const m of p.mats) { m.emissive.setRGB(0.15 * f, 0.81 * f, 0.88 * f); m.emissiveIntensity = f * 0.9; }
+    }
+    if (p.meta.id === 'deck' && p.clear !== cutOn) {
+      p.clear = cutOn;
+      for (const m of p.mats) { m.transparent = cutOn; m.opacity = cutOn ? 0.28 : 1; m.needsUpdate = true; }
+      for (const k of p.kids) k.castShadow = !cutOn;
+    }
   }
 
   if (S.spin) {
@@ -413,27 +440,27 @@ function setPage(toRun) {
   app.classList.toggle('run', toRun);
   $('#run').hidden = !toRun;
   for (const b of document.querySelectorAll('[data-act]')) b.classList.remove('on');
-  Object.assign(S, { auto: false, spin: null, cam: null, mode: 'built', camName: 'hero', lastInput: now() });
+  Object.assign(S, { auto: false, spin: null, cam: null, mode: 'built', camName: 'hero', lastInput: now(), cutT0: -1e9 });
   $('#auto').setAttribute('aria-pressed', false);
-  if (toRun) { S.variant = 'std'; run.enter(); } else { run.leave(); setVariant('std'); }
+  setVariant('std');
+  for (const p of parts) { p.tw = null; p.dest = 'home'; p.mesh.position.copy(p.home); p.mesh.quaternion.identity(); for (const m of p.mats) m.emissive.setRGB(0, 0, 0); }
+  if (toRun) run.enter(car); else { run.leave(); car.setTravel(0, 0); }
   resize();
 }
 
-load().then(() => {
-  buildHud();
-  run = createRun({ scene, camera, controls, root, key, floor, parts, manifest: MANIFEST, stage });
-  $('#goRun').addEventListener('click', () => setPage(true));
-  $('#backBuild').addEventListener('click', () => setPage(false));
-  setVariant('std');
-  resize();
-  new ResizeObserver(resize).observe(stage);
-  S.still = matchMedia('(prefers-reduced-motion: reduce)').matches; // 減少動態時不自動播放
-  S.auto = !S.still;
-  S.tourT0 = now();
-  $('#auto').setAttribute('aria-pressed', S.auto);
-  camera.position.copy(shot('hero').pos);
-  controls.target.copy(shot('hero').tgt);
-  stage.classList.add('ready');
-  window.SIM = { press: (a) => press(a, true), setAuto, setVariant, setPage, run, state: S, parts };
-  frame();
-});
+initHud();
+run = createRun({ scene, camera, controls, root, key, floor, stage });
+setCar('std');
+$('#goRun').addEventListener('click', () => setPage(true));
+$('#backBuild').addEventListener('click', () => setPage(false));
+resize();
+new ResizeObserver(resize).observe(stage);
+S.still = matchMedia('(prefers-reduced-motion: reduce)').matches; // 減少動態時不自動播放
+S.auto = !S.still;
+S.tourT0 = now();
+$('#auto').setAttribute('aria-pressed', S.auto);
+camera.position.copy(shot('hero').pos);
+controls.target.copy(shot('hero').tgt);
+stage.classList.add('ready');
+window.SIM = { press: (a) => press(a, true), setAuto, setVariant, setPage, setCar, run, state: S, get parts() { return parts; }, get car() { return car; } };
+frame();

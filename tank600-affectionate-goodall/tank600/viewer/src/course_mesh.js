@@ -1,8 +1,10 @@
 // 沙崙越野賽道的 3D 場景：依 course.js 的尺寸與高度函式建出地面、七關設施與標示。
 // 配置與配色沿用「KY ROVER-01 SnapFit」頁面的賽道。
+// 會被撞動的東西（三角錐、橫桿、石塊）另外由 buildProps 建立，位置每格從模擬讀回來。
 
 import * as THREE from 'three';
 import { W, ST, hMud, hCross, hGravel } from './course.js';
+import { propList, CONE, BAR } from './terrain.js';
 
 export function buildCourse(route, label = () => {}) {
   const g = new THREE.Group();
@@ -79,21 +81,6 @@ export function buildCourse(route, label = () => {}) {
   add(ramp, 'Ramp');
   label('5 階 × 20 cm・35°', W.stairs.x0 + 0.7, 2.4, ZO, true);
   label('20° 下坡', ST.pEnd + ST.rampLen / 2, 1.6, ZO + 1.2, true);
-  // 5 繞樁
-  const cone = (x, z) => {
-    const c = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.7, 16), M.cone);
-    c.position.set(x, 0.35, z); add(c, 'Cone');
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.125, 0.12, 16), M.white);
-    band.position.set(x, 0.42, z); add(band);
-    box(0.4, 0.03, 0.4, M.black, x, 0.015, z);
-  };
-  for (const b of route.barriers) {
-    cone(...b.a); cone(...b.b);
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 0.06), M.yellow);
-    bar.position.set((b.a[0] + b.b[0]) / 2, 0.6, (b.a[1] + b.b[1]) / 2);
-    bar.rotation.y = b.yaw;
-    add(bar, 'Barrier bar');
-  }
   // 6 交叉坡道、7 礫石堆
   const crossX = (W.pitch[0] + W.pitch[1]) / 2;
   const gravelX = (W.gravel[0] + W.gravel[1]) / 2;
@@ -101,24 +88,46 @@ export function buildCourse(route, label = () => {}) {
   for (const s of [-1, 1]) box(20.2, 0.1, 0.1, M.concrete, crossX, 0.05, ZR + s * 1.25);
   field(20, 100, 14, hGravel, M.gravel, gravelX, ZR, 'Gravel');
   for (const s of [-1, 1]) box(20.4, 0.6, 0.2, M.concrete, gravelX, 0.3, ZR + s * 1.3);
-  let seed = 11;
-  const rnd = () => { seed |= 0; seed = (seed + 1831565813) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const rocks = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), M.rock, 500);
-  const o = new THREE.Object3D();
-  for (let i = 0; i < 500; i++) {
-    const a = rnd() * 20;
-    const b = 0.1 + rnd() * 2.2;
-    const r = 0.03 + rnd() * 0.05;
-    o.position.set(W.gravel[0] + a, hGravel(a, b) + r * 0.1, ZR - 1.2 + b);
-    o.scale.set(r, r * 0.6, r * 1.1);
-    o.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
-    o.updateMatrix();
-    rocks.setMatrixAt(i, o.matrix);
-  }
-  rocks.receiveShadow = true;
-  g.add(rocks);
 
   const at = { 1: [18, ZO + 2.2], 2: [41.4, ZO + 2.2], 3: [77, ZO + 2.2], 4: [83, ZO + 2.2], 5: [110, -2], 6: [82.7, ZR - 2.2], 7: [41.4, ZR - 2.2] };
   for (const s of route.stations) label(`${s.n}｜${s.name}`, at[s.n][0], s.n === 5 ? 4 : 3, at[s.n][1]);
   return g;
+}
+
+// 場上可動的物體：繞行區的三角錐與橫桿、礫石堆上的石塊。update(props) 把模擬裡的位置與姿態套上去。
+export function buildProps(route) {
+  const defs = propList(route);
+  const group = new THREE.Group();
+  const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
+  const M = { cone: mat(15751706), white: mat(15921906), black: mat(2236962), yellow: mat(15910144), rock: mat(8223348) };
+  const coneGeo = new THREE.ConeGeometry(CONE.r, CONE.h, 16);
+  const bandGeo = new THREE.CylinderGeometry(0.105, 0.125, 0.12, 16);
+  const plateGeo = new THREE.BoxGeometry(2 * CONE.base, CONE.plate, 2 * CONE.base);
+  const cones = defs.cones.map(() => {                      // 原點放在重心，和模擬的剛體一致
+    const g = new THREE.Group();
+    const add = (geo, m, y) => { const o = new THREE.Mesh(geo, m); o.position.y = y - CONE.cg; o.castShadow = o.receiveShadow = true; g.add(o); };
+    add(coneGeo, M.cone, CONE.h / 2); add(bandGeo, M.white, 0.42); add(plateGeo, M.black, CONE.plate / 2);
+    group.add(g);
+    return g;
+  });
+  const barGeo = new THREE.BoxGeometry(BAR.len, BAR.sec, BAR.sec);
+  const bars = defs.bars.map(() => { const o = new THREE.Mesh(barGeo, M.yellow); o.castShadow = o.receiveShadow = true; o.name = 'Barrier bar'; group.add(o); return o; });
+  const rocks = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), M.rock, defs.rocks.length);
+  rocks.castShadow = rocks.receiveShadow = true;
+  rocks.frustumCulled = false;
+  group.add(rocks);
+  const base = defs.rocks.map((r) => ({ q: new THREE.Quaternion().setFromEuler(new THREE.Euler(...r.rot)), s: new THREE.Vector3(r.r, r.r * 0.6, r.r * 1.1) }));
+  const q = new THREE.Quaternion();
+  const p = new THREE.Vector3();
+  const m4 = new THREE.Matrix4();
+  function update(props) {
+    props.cones.forEach((b, i) => { cones[i].position.set(b.p[0], b.p[1], b.p[2]); cones[i].quaternion.set(b.q[0], b.q[1], b.q[2], b.q[3]); });
+    props.bars.forEach((b, i) => { bars[i].position.set(b.p[0], b.p[1], b.p[2]); bars[i].quaternion.set(b.q[0], b.q[1], b.q[2], b.q[3]); });
+    props.rocks.forEach((b, i) => {
+      q.set(b.q[0], b.q[1], b.q[2], b.q[3]).multiply(base[i].q);
+      rocks.setMatrixAt(i, m4.compose(p.set(b.p[0], b.p[1], b.p[2]), q, base[i].s));
+    });
+    rocks.instanceMatrix.needsUpdate = true;
+  }
+  return { group, update };
 }

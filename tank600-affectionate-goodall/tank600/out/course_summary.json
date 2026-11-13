@@ -4,144 +4,255 @@
   {
    "id": "std",
    "name": "TANK600 原機",
+   "time": 380,
+   "energyWh": 15.8,
    "stations": [
     {
      "n": 1,
      "name": "跨越障礙",
      "status": "不通過",
-     "why": "垂直障礙 10／15／20 cm 高於可攀越的 8.5 cm；俯仰超過上限 45°；需求摩擦係數超過硬地假設的 0.6；電控箱托底；刀盤托底"
+     "why": "卡住：履帶推不過去；刀盤托底；履帶打滑（最多 100%）",
+     "maxPitch": 40.7,
+     "maxRoll": 0,
+     "maxSlip": 1,
+     "maxTorque": 67,
+     "time": 33
     },
     {
      "n": 2,
      "name": "泥水坑",
      "status": "通過",
-     "why": ""
+     "why": "",
+     "maxPitch": 4.9,
+     "maxRoll": 1.3,
+     "maxSlip": 0.15,
+     "maxTorque": 36,
+     "time": 40
     },
     {
      "n": 3,
      "name": "樓梯上行與平台",
      "status": "不通過",
-     "why": "垂直障礙 20 cm 高於可攀越的 8.5 cm；俯仰超過上限 45°；刀盤托底；需求摩擦係數超過鋼板假設的 0.5"
+     "why": "卡住：履帶推不過去；刀盤托底；履帶打滑（最多 100%）",
+     "maxPitch": 0.1,
+     "maxRoll": 0,
+     "maxSlip": 1,
+     "maxTorque": 56,
+     "time": 18
     },
     {
      "n": 4,
      "name": "斜坡下行",
      "status": "通過",
-     "why": ""
+     "why": "",
+     "maxPitch": 22,
+     "maxRoll": 0.2,
+     "maxSlip": 0.96,
+     "maxTorque": 44,
+     "time": 12
     },
     {
      "n": 5,
      "name": "固定障礙繞行",
      "status": "通過",
-     "why": ""
+     "why": "",
+     "maxPitch": 0,
+     "maxRoll": 0,
+     "maxSlip": 0.06,
+     "maxTorque": 24,
+     "time": 49
     },
     {
      "n": 6,
      "name": "交叉俯仰側傾坡道",
      "status": "通過",
-     "why": ""
+     "why": "",
+     "maxPitch": 12.9,
+     "maxRoll": 7.3,
+     "maxSlip": 0.16,
+     "maxTorque": 37,
+     "time": 63
     },
     {
      "n": 7,
      "name": "礫石堆坡面",
-     "status": "通過",
-     "why": ""
+     "status": "有風險",
+     "why": "履帶打滑（最多 77%）",
+     "maxPitch": 20.6,
+     "maxRoll": 3.9,
+     "maxSlip": 0.77,
+     "maxTorque": 47,
+     "time": 69
     }
    ]
   },
   {
    "id": "RD",
    "name": "RD 柴油款",
+   "time": 437,
+   "energyWh": 27,
    "stations": [
     {
      "n": 1,
      "name": "跨越障礙",
      "status": "有風險",
-     "why": "傾角超過引擎允許的 30°（潤滑）"
+     "why": "傾角超過引擎允許的 30°（潤滑）",
+     "maxPitch": 30.3,
+     "maxRoll": 1.4,
+     "maxSlip": 0.25,
+     "maxTorque": 66,
+     "time": 35
     },
     {
      "n": 2,
      "name": "泥水坑",
      "status": "通過",
-     "why": ""
+     "why": "",
+     "maxPitch": 3.4,
+     "maxRoll": 1.3,
+     "maxSlip": 0.18,
+     "maxTorque": 51,
+     "time": 40
     },
     {
      "n": 3,
      "name": "樓梯上行與平台",
      "status": "有風險",
-     "why": "傾角超過引擎允許的 30°（潤滑）"
+     "why": "傾角超過引擎允許的 30°（潤滑）",
+     "maxPitch": 37.5,
+     "maxRoll": 0.6,
+     "maxSlip": 0.42,
+     "maxTorque": 84,
+     "time": 16
     },
     {
      "n": 4,
      "name": "斜坡下行",
      "status": "通過",
-     "why": ""
+     "why": "",
+     "maxPitch": 23.3,
+     "maxRoll": 0.4,
+     "maxSlip": 0.68,
+     "maxTorque": 65,
+     "time": 15
     },
     {
      "n": 5,
      "name": "固定障礙繞行",
      "status": "通過",
-     "why": ""
+     "why": "",
+     "maxPitch": 0,
+     "maxRoll": 0,
+     "maxSlip": 0.1,
+     "maxTorque": 32,
+     "time": 57
     },
     {
      "n": 6,
      "name": "交叉俯仰側傾坡道",
      "status": "通過",
-     "why": ""
+     "why": "",
+     "maxPitch": 12.7,
+     "maxRoll": 6.9,
+     "maxSlip": 0.26,
+     "maxTorque": 68,
+     "time": 77
     },
     {
      "n": 7,
      "name": "礫石堆坡面",
      "status": "通過",
-     "why": ""
+     "why": "",
+     "maxPitch": 16.2,
+     "maxRoll": 3.1,
+     "maxSlip": 0.57,
+     "maxTorque": 63,
+     "time": 82
     }
    ]
   },
   {
    "id": "RE",
    "name": "RE 電動款",
+   "time": 437,
+   "energyWh": 25.3,
    "stations": [
     {
      "n": 1,
      "name": "跨越障礙",
      "status": "通過",
-     "why": ""
+     "why": "",
+     "maxPitch": 27,
+     "maxRoll": 0.3,
+     "maxSlip": 0.28,
+     "maxTorque": 67,
+     "time": 36
     },
     {
      "n": 2,
      "name": "泥水坑",
      "status": "通過",
-     "why": ""
+     "why": "",
+     "maxPitch": 3.5,
+     "maxRoll": 1.3,
+     "maxSlip": 0.19,
+     "maxTorque": 52,
+     "time": 40
     },
     {
      "n": 3,
      "name": "樓梯上行與平台",
      "status": "通過",
-     "why": ""
+     "why": "",
+     "maxPitch": 36.7,
+     "maxRoll": 1.6,
+     "maxSlip": 0.29,
+     "maxTorque": 85,
+     "time": 16
     },
     {
      "n": 4,
      "name": "斜坡下行",
      "status": "通過",
-     "why": ""
+     "why": "",
+     "maxPitch": 24,
+     "maxRoll": 0.2,
+     "maxSlip": 0.61,
+     "maxTorque": 58,
+     "time": 15
     },
     {
      "n": 5,
      "name": "固定障礙繞行",
      "status": "通過",
-     "why": ""
+     "why": "",
+     "maxPitch": 0,
+     "maxRoll": 0,
+     "maxSlip": 0.11,
+     "maxTorque": 31,
+     "time": 57
     },
     {
      "n": 6,
      "name": "交叉俯仰側傾坡道",
      "status": "通過",
-     "why": ""
+     "why": "",
+     "maxPitch": 13.5,
+     "maxRoll": 7.1,
+     "maxSlip": 0.28,
+     "maxTorque": 68,
+     "time": 76
     },
     {
      "n": 7,
      "name": "礫石堆坡面",
      "status": "通過",
-     "why": ""
+     "why": "",
+     "maxPitch": 17.9,
+     "maxRoll": 3,
+     "maxSlip": 0.79,
+     "maxTorque": 66,
+     "time": 82
     }
    ]
   }

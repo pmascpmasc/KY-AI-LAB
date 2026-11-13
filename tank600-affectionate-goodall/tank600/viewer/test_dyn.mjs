@@ -20,6 +20,7 @@ const trace = args.includes('--trace');
 const until = +(args.find((a) => a.startsWith('--until='))?.slice(8) ?? 1e9);
 const route = buildRoute();
 let failed = 0;
+const RESULT = {};
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  [${detail}]` : ''}`); if (!ok) failed++; };
 
 for (const id of ids.length ? ids : ['std', 'RD', 'RE']) {
@@ -54,6 +55,32 @@ for (const id of ids.length ? ids : ['std', 'RD', 'RE']) {
   for (const r of st.res) {
     console.log(`  ${r.n} ${r.name.padEnd(8, '　')} ${r.status.padEnd(3, '　')} 俯仰 ${(r.maxPitch / DEG).toFixed(1).padStart(5)}° 側傾 ${(r.maxRoll / DEG).toFixed(1).padStart(5)}° 打滑 ${(r.maxSlip * 100).toFixed(0).padStart(3)}% 推力 ${r.maxF.toFixed(0).padStart(5)} N 衝擊 ${r.maxG.toFixed(1)} g 用時 ${(r.tOut - r.tIn).toFixed(0).padStart(3)} s  ${[...r.fails, ...r.warns].join('；')}`);
   }
+  RESULT[id] = st.res.map((r) => r.status).join(',');
+  const rk = sim.props.rocks;
+  if (st.done) check('石塊都還在場上（沒有穿地或飛走）', rk.every((r) => Number.isFinite(r.p[1]) && r.p[1] > -0.1 && r.p[1] < 1.5), `被壓動 ${rk.filter((r) => r.touched).length} 顆`);
   console.log(`  模擬 ${st.t.toFixed(0)} 秒（${steps} 步），計算 ${dt.toFixed(1)} 秒，${(st.t / dt).toFixed(1)}× 即時；耗能 ${(st.energy / 3600).toFixed(1)} Wh；${st.done ? st.mode : '未跑完'}`);
+}
+// 判定結果鎖定：改了模擬或參數，結果有變就會在這裡看到
+const EXPECT = { std: '不通過,通過,不通過,通過,通過,通過,有風險', RD: '有風險,通過,有風險,通過,通過,通過,通過', RE: '通過,通過,通過,通過,通過,通過,通過' };
+for (const [id, got] of Object.entries(RESULT)) if (until > 1e8) check(`${id} 七關判定`, got === EXPECT[id], got);
+
+// 場上物體的物理：把一支三角錐搬到直線車道中央，車開過去應該把它撞倒推開，架在上面的橫桿會掉下來
+if (!ids.length || args.includes('--props')) {
+  console.log('\n可動物體');
+  const sim = createDyn(CARS.RE.P, MODELS.cars.RE.track, DRIVE.RE, route, { cutH: 150 });
+  const cone = sim.props.cones[0];
+  const bar = sim.props.bars[cone.bar];
+  cone.p[0] = 5; cone.p[2] = 4.5 + 0.3;
+  const x0 = cone.p[0];
+  sim.st.run = true;
+  let n = 0;
+  while (sim.st.s < 9 && n++ < 1e4) sim.step(0.02);
+  for (let i = 0; i < 100; i++) sim.step(0.02);
+  const moved = Math.hypot(cone.p[0] - x0, cone.p[2] - 4.8);
+  const tilt = Math.acos(Math.min(1, Math.abs(1 - 2 * (cone.q[0] ** 2 + cone.q[2] ** 2)))) * 180 / Math.PI;
+  check('三角錐被車撞開', moved > 0.2 && Number.isFinite(moved), `移動 ${moved.toFixed(2)} m，傾斜 ${tilt.toFixed(0)}°，高 ${(cone.p[1] * 100).toFixed(1)} cm`);
+  check('三角錐留在地面上（沒有穿地或飛走）', cone.p[1] > -0.02 && cone.p[1] < 0.5, `重心高 ${(cone.p[1] * 100).toFixed(1)} cm`);
+  check('架在三角錐上的橫桿掉到地上', bar.p[1] < 0.12 && bar.p[1] > 0, `高 ${(bar.p[1] * 100).toFixed(1)} cm`);
+  check('車子沒被三角錐卡住', sim.st.s > 9, `s=${sim.st.s.toFixed(1)} m`);
 }
 if (failed) { console.log(`\n${failed} 項檢查沒過`); process.exit(1); }
