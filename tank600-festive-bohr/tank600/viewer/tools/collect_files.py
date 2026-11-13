@@ -1,0 +1,141 @@
+"""收集「設計圖」「3D 檔」兩個分頁要用的檔案 → out/files/，並寫出清單 viewer/src/files_manifest.json。
+
+python3 viewer/tools/collect_files.py [--skip-images]
+
+- 設計圖：四本圖冊（TANK600 原機、TANK600-RD／RE、KY ROVER-01 原始概念、掃描建議）的 PDF，
+  每一頁另外轉成一張 WebP（150 dpi）給頁面逐張看。圖名取自各圖冊封面的目錄。
+- 3D 檔：每台車的 STEP／GLB／Blender 檔打包成 zip，給離線版下載。發佈平台不收 zip，
+  發佈版改由頁面把內嵌的模型現場轉成 GLB，原始檔只列出在 repo 裡的路徑。
+
+KY ROVER-01 的圖冊與 Blender 檔在同一個 repo 的 claude/zealous-bohr-vtbhw4 分支，
+要先 git fetch origin claude/zealous-bohr-vtbhw4。需要 poppler（pdftoppm、pdftotext）與 Pillow。
+out/files/ 不進版控（約 100 MB，都能由這支程式重新產生）。
+"""
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]            # tank600/
+REPO = ROOT.parent
+R_OUT = REPO / "tank600r" / "out"
+KY_REF = "origin/claude/zealous-bohr-vtbhw4"
+OUT = ROOT / "out" / "files"
+DPI = 150
+
+
+def git_file(path):
+    return subprocess.run(["git", "-C", str(REPO), "show", f"{KY_REF}:{path}"], check=True, capture_output=True).stdout
+
+
+def cells(pdf):
+    """封面目錄：把每一行用兩個以上的空白切成格子。"""
+    text = subprocess.run(["pdftotext", "-f", "1", "-l", "1", "-layout", str(pdf), "-"], check=True, capture_output=True, text=True).stdout
+    return [[c for c in re.split(r"\s{2,}", line.strip()) if c] for line in text.splitlines()]
+
+
+def titles_r(pdf):       # 頁 圖號 圖名（三欄並排）
+    out = {1: ("R-000", "封面與圖紙目錄")}
+    for row in cells(pdf):
+        for i in range(len(row) - 2):
+            if row[i].isdigit() and re.fullmatch(r"R-[A-Z0-9-]+", row[i + 1]):
+                out[int(row[i])] = (row[i + 1], row[i + 2])
+    return out
+
+
+def titles_ky(pdf):      # 圖號 名稱 頁（四欄並排）
+    out = {1: ("000", "封面與圖紙目錄")}
+    for row in cells(pdf):
+        for i in range(len(row) - 2):
+            if re.fullmatch(r"\d{3,4}|[A-Z]\d{2}", row[i]) and row[i + 2].isdigit() and not row[i + 1].isdigit():
+                out[int(row[i + 2])] = (row[i], row[i + 1])
+    return out
+
+
+SETS = [
+    dict(id="std", name="TANK600 原機", note="概念參考圖：總組立三視圖與分解圖。", src=ROOT / "out" / "tank600_drawings.pdf", pdf="tank600_drawings.pdf",
+         titles=lambda p: {1: ("TANK600-GA-01", "總組立三視圖"), 2: ("TANK600-EX-02", "分解圖與零件表")}),
+    dict(id="R", name="TANK600-RD／RE", note="柴油款與電動款共用一本：總組立、分解、零件圖、線束表、電路圖、油路圖、引擎圖、比較與賽道結果。",
+         src=R_OUT / "TANK600R_drawings.pdf", pdf="TANK600R_drawings.pdf", titles=titles_r),
+    dict(id="KYC", name="KY ROVER-01 原始概念", note="履帶臂 340 mm／軸距 620 mm。總組立、配置圖、每種零件一頁、電路圖、線束表、零件總表。",
+         git="drawings/ky-rover-01-concept-drawings.pdf", pdf="ky-rover-01-concept-drawings.pdf", titles=titles_ky),
+    dict(id="KYS", name="KY ROVER-01 掃描建議", note="履帶臂 440 mm／軸距 500 mm。內容與原始概念版相同的編排。",
+         git="drawings/ky-rover-01-sweep-drawings.pdf", pdf="ky-rover-01-sweep-drawings.pdf", titles=titles_ky),
+]
+# 3D 檔：每包一個 zip。src 是 (來源, 包內檔名, 說明)
+PACKS = [
+    dict(id="std", name="TANK600 原機", zip="TANK600_3D.zip", items=[
+        (ROOT / "out" / "tank600.step", "tank600.step", "CAD 組立檔（STEP AP214，含零件名稱與顏色）"),
+        (ROOT / "out" / "tank600.glb", "tank600.glb", "網格檔（glTF 2.0，公尺、Y 向上）"),
+        (ROOT / "out" / "tank600_option_plow.step", "tank600_option_plow.step", "選配推土鏟（STEP）")]),
+    dict(id="RD", name="TANK600-RD 柴油款", zip="TANK600-RD_3D.zip", items=[
+        (R_OUT / "TANK600RD.step", "TANK600RD.step", "CAD 組立檔（STEP AP214，含柴油引擎內部零件）"),
+        (R_OUT / "TANK600RD.glb", "TANK600RD.glb", "網格檔（glTF 2.0）")]),
+    dict(id="RE", name="TANK600-RE 電動款", zip="TANK600-RE_3D.zip", items=[
+        (R_OUT / "TANK600RE.step", "TANK600RE.step", "CAD 組立檔（STEP AP214）"),
+        (R_OUT / "TANK600RE.glb", "TANK600RE.glb", "網格檔（glTF 2.0）")]),
+    dict(id="RB", name="TANK600-RD＋RE 與沙崙賽道", zip="TANK600R_shalun_blend.zip", items=[
+        (R_OUT / "TANK600R_shalun.blend", "TANK600R_shalun.blend", "Blender 場景（5.3 存檔）：兩款車＋賽道，依組裝層分集合，含材質、燈光與攝影機")]),
+    dict(id="KYC", name="KY ROVER-01 原始概念", zip="KY-ROVER-01_concept_blend.zip", items=[
+        ("blender/out/ky-rover-01-concept-shalun.blend", "ky-rover-01-concept-shalun.blend", "Blender 場景：車體（每個零件一個物件）＋沙崙賽道")]),
+    dict(id="KYS", name="KY ROVER-01 掃描建議", zip="KY-ROVER-01_sweep_blend.zip", items=[
+        ("blender/out/ky-rover-01-sweep-shalun.blend", "ky-rover-01-sweep-shalun.blend", "Blender 場景：車體（每個零件一個物件）＋沙崙賽道")]),
+]
+
+
+def to_webp(job):
+    png, dst = job
+    Image.open(png).convert("RGB").save(dst, "WEBP", quality=84, method=4)
+    return dst.stat().st_size
+
+
+def main():
+    images = "--skip-images" not in sys.argv
+    manifest = dict(sets=[], packs=[])
+    for s in SETS:
+        pdf = OUT / "pdf" / s["pdf"]
+        pdf.parent.mkdir(parents=True, exist_ok=True)
+        pdf.write_bytes(s["src"].read_bytes() if "src" in s else git_file(s["git"]))
+        pages = int(re.search(r"Pages:\s+(\d+)", subprocess.run(["pdfinfo", str(pdf)], check=True, capture_output=True, text=True).stdout).group(1))
+        titles = s["titles"](pdf)
+        missing = [p for p in range(1, pages + 1) if p not in titles]
+        if missing:
+            print(f"  {s['id']}：目錄裡找不到第 {missing} 頁的圖名，改用頁次")
+        d = OUT / "draw" / s["id"]
+        d.mkdir(parents=True, exist_ok=True)
+        total = 0
+        if images:
+            with tempfile.TemporaryDirectory() as tmp:
+                subprocess.run(["pdftoppm", "-r", str(DPI), "-png", str(pdf), f"{tmp}/p"], check=True)
+                pngs = sorted(Path(tmp).glob("p-*.png"), key=lambda f: int(f.stem.split("-")[1]))
+                assert len(pngs) == pages, (len(pngs), pages)
+                with ThreadPoolExecutor(8) as ex:
+                    total = sum(ex.map(to_webp, [(png, d / f"{i + 1:03d}.webp") for i, png in enumerate(pngs)]))
+        else:
+            total = sum(f.stat().st_size for f in d.glob("*.webp"))
+        manifest["sets"].append(dict(id=s["id"], name=s["name"], note=s["note"], pdf=s["pdf"], size=pdf.stat().st_size,
+                                     sheets=[list(titles.get(p, ("", f"第 {p} 頁"))) for p in range(1, pages + 1)]))
+        print(f"{s['id']:4s} {pages:3d} 頁，PDF {pdf.stat().st_size / 1e6:.1f} MB，圖檔 {total / 1e6:.1f} MB")
+    for p in PACKS:
+        z = OUT / "3d" / p["zip"]
+        z.parent.mkdir(parents=True, exist_ok=True)
+        items = []
+        with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+            for src, name, desc in p["items"]:
+                data = src.read_bytes() if isinstance(src, Path) else git_file(src)
+                zf.writestr(name, data)
+                where = str(src.relative_to(REPO)) if isinstance(src, Path) else f"{src}（{KY_REF.split('/', 1)[1]} 分支）"
+                items.append(dict(name=name, size=len(data), desc=desc, path=where))
+        manifest["packs"].append(dict(id=p["id"], name=p["name"], zip=p["zip"], size=z.stat().st_size, items=items))
+        print(f"{p['zip']:34s} {z.stat().st_size / 1e6:5.1f} MB")
+    (ROOT / "viewer" / "src" / "files_manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
+
+
+if __name__ == "__main__":
+    main()

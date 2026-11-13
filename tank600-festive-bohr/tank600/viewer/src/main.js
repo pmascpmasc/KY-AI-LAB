@@ -1,4 +1,4 @@
-// TANK600 — snapfit 概念的單頁展示：零件散落在地 → SNAPFIT 逐層組裝 → 分解轉盤 → 復位。
+// 沙崙賽道 x KY ROVER — 五台履帶車的單頁展示（snapfit 式的呈現手法）：零件散落在地 → SNAPFIT 逐層組裝 → 分解轉盤 → 復位。
 // 五台車可以切換：TANK600 原機、TANK600-RD 柴油款、TANK600-RE 電動款、KY ROVER-01 的兩個設計版本（模型包見 models.js）。
 // 右側（手機上是可收合的面板）是「組件說明」：依組裝層列出零件的名稱、數量、規格與來源，點一列會在模型上標出來。
 // 放著不動會自動導覽 24.5 秒；任何點按交給使用者，25 秒沒動作再交回導覽。
@@ -10,6 +10,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { MODELS, DEFS, buildCar } from './models.js';
 import { CARS } from './carinfo.js';
 import { createRun } from './run.js';
+import { initDocs } from './docs.js';
+import { carGlb } from './export_glb.js';
 
 const SPEC = { cut_h: MODELS.cut_h, cut_h_model: MODELS.cut_h_model };
 const MM = 0.001;
@@ -91,7 +93,7 @@ let car = null;      // 目前這台車：模型（models.js）＋顯示資料�
 let parts = [];
 let LAYERS = [];
 let AXIS = new THREE.Vector3(); // 刀軸
-const S = { mode: 'built', auto: true, still: false, variant: 'std', tourT0: 0, lastInput: -1e9, cutT0: -1e9, spin: null, cam: null, camName: 'hero', fired: 0 };
+const S = { page: 'build', mode: 'built', auto: true, still: false, variant: 'std', tourT0: 0, lastInput: -1e9, cutT0: -1e9, spin: null, cam: null, camName: 'hero', fired: 0 };
 const now = () => performance.now() / 1000;
 
 const matCache = {};
@@ -339,8 +341,8 @@ const hudCache = {};
 function fillHud() {
   for (const k of Object.keys(hudCache)) delete hudCache[k];
   const info = car.info;
-  $('h1').textContent = info.title;
-  $('.kicker').textContent = info.kicker;
+  $('#carTitle').textContent = info.title;
+  $('#carKicker').textContent = info.kicker;
   $('#carNote0').textContent = info.note;
   $('#variant').hidden = car.id !== 'std';
   for (const b of document.querySelectorAll('button[data-car]')) b.setAttribute('aria-pressed', b.dataset.car === car.id);
@@ -425,6 +427,7 @@ const _p = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 function frame() {
   const t = now();
+  if (S.page === 'draw' || S.page === 'files') { requestAnimationFrame(frame); return; }      // 文件分頁：3D 畫面收起來，不必畫
   if (run.on) { run.frame(t); renderer.render(scene, camera); requestAnimationFrame(frame); return; }
   if (!S.auto && !S.still && t - S.lastInput > IDLE_BACK) setAuto(true);
   if (S.auto) {
@@ -499,10 +502,20 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
-// 組裝 ↔ 沙崙賽道測試
-function setPage(toRun) {
+// 分頁：組裝（build）／沙崙賽道（run）／設計圖（draw）／3D 檔（files）
+const PAGES = ['build', 'run', 'draw', 'files'];
+function setPage(name) {
+  if (name === true) name = 'run'; else if (name === false) name = 'build';
+  if (!PAGES.includes(name) || name === S.page) return;
+  const toRun = name === 'run';
+  S.page = name;
   app.classList.toggle('run', toRun);
+  app.classList.toggle('doc', name === 'draw' || name === 'files');
   $('#run').hidden = !toRun;
+  $('#draw').hidden = name !== 'draw';
+  $('#files').hidden = name !== 'files';
+  for (const b of document.querySelectorAll('#tabs button')) b.setAttribute('aria-selected', b.dataset.page === name);
+  try { if (location.hash.slice(1) !== name && (name !== 'build' || location.hash)) location.hash = name; } catch { /* 沒有網址列可寫也無妨 */ }
   for (const b of document.querySelectorAll('[data-act]')) b.classList.remove('on');
   Object.assign(S, { auto: false, spin: null, cam: null, mode: 'built', camName: 'hero', lastInput: now(), cutT0: -1e9 });
   $('#auto').setAttribute('aria-pressed', false);
@@ -510,15 +523,22 @@ function setPage(toRun) {
   for (const p of parts) { p.tw = null; p.dest = 'home'; p.mark = p.flash = -1e9; p.lit = true; p.mesh.position.copy(p.home); p.mesh.quaternion.identity(); }
   app.classList.remove('info');
   $('#infoBtn').setAttribute('aria-pressed', false);
-  if (toRun) run.enter(car); else { run.leave(); car.setTravel(0, 0); car.setArms(car.def.armRest, car.def.armRest); }
+  if (toRun) run.enter(car); else if (run.on) { run.leave(); car.setTravel(0, 0); car.setArms(car.def.armRest, car.def.armRest); }
+  docs.open(name);
   resize();
 }
 
 initHud();
 run = createRun({ scene, camera, controls, root, key, floor, stage });
 setCar('std');
-$('#goRun').addEventListener('click', () => setPage(true));
-$('#backBuild').addEventListener('click', () => setPage(false));
+// 3D 檔分頁的 GLB：另外做一台組裝完成的新模型來轉，不動畫面上那一台
+const exportCar = (id) => carGlb(buildCar(id, materialFor(id)), CARS.find((c) => c.id === id).title);
+const docs = initDocs({ showCar: (id) => { setCar(id, true); setPage('build'); }, exportCar });
+$('#goRun').addEventListener('click', () => setPage('run'));
+$('#backBuild').addEventListener('click', () => setPage('build'));
+for (const b of document.querySelectorAll('#tabs button')) b.addEventListener('click', () => setPage(b.dataset.page));
+const fromHash = () => setPage(location.hash.slice(1) || 'build');     // 網址的 #run、#draw、#files 直接開到那一頁
+addEventListener('hashchange', fromHash);
 resize();
 new ResizeObserver(resize).observe(stage);
 S.still = matchMedia('(prefers-reduced-motion: reduce)').matches; // 減少動態時不自動播放
@@ -528,6 +548,7 @@ $('#auto').setAttribute('aria-pressed', S.auto);
 camera.position.copy(shot('hero').pos);
 controls.target.copy(shot('hero').tgt);
 stage.classList.add('ready');
-window.SIM = { press: (a) => press(a, true), setAuto, setVariant, setPage, setCar, run, state: S, get parts() { return parts; }, get car() { return car; },
+fromHash();
+window.SIM = { exportCar, press: (a) => press(a, true), setAuto, setVariant, setPage, setCar, run, state: S, get parts() { return parts; }, get car() { return car; },
   view(p, t) { camera.position.set(...p); controls.target.set(...t); controls.update(); } };   // 測試與截圖用：直接擺鏡頭
 frame();
