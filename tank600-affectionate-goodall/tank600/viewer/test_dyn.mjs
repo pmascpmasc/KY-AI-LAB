@@ -76,4 +76,22 @@ if (!ids.length || args.includes('--props')) {
   check('架在三角錐上的橫桿掉到地上', bar.p[1] < 0.12 && bar.p[1] > 0, `高 ${(bar.p[1] * 100).toFixed(1)} cm`);
   check('車子沒被三角錐卡住', sim.st.s > 9, `s=${sim.st.s.toFixed(1)} m`);
 }
+// 場地：路面種類與建物
+{
+  console.log('\n場地');
+  const sim = createDyn(CARS.RE.P, CARS.RE.def, CARS.RE.drive, route, { cutH: 150 });
+  const T = sim.terrain;
+  const cand = T.newCand();
+  const hit = {};
+  const names = (await import('./src/terrain.js')).MAT.map((m) => m.name);
+  const kinds = new Set();
+  for (let x = 0; x <= 96; x += 0.25) kinds.add(names[T.surfaceAt(x, 4.5)]);
+  check('去程車道上同時有柏油與標線（斑馬線、車道線）', kinds.has('柏油') && kinds.has('標線'), [...kinds].join('、'));
+  const W = (await import('./src/course.js')).W;
+  const b = W.buildings[0];
+  T.near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 2, cand);
+  check('建物是實體：牆裡面的點會被推出來', T.query((b.x0 + b.x1) / 2, 2, (b.z0 + b.z1) / 2, 0, cand, hit) && hit.d > 0, `${b.name}，往 z=${hit.nz} 推 ${(hit.d * 100).toFixed(0)} cm`);
+  const far = Math.min(...W.buildings.map((q) => Math.min(...route.path.map((p) => Math.hypot(Math.max(q.x0 - p[0], 0, p[0] - q.x1), Math.max(q.z0 - p[1], 0, p[1] - q.z1))))));
+  check('路線沒有穿過建物', far > 1, `最近 ${far.toFixed(1)} m`);
+}
 if (failed) { console.log(`\n${failed} 項檢查沒過`); process.exit(1); }
