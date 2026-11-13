@@ -2,3 +2,4 @@ node_modules/
 tank600/viewer/dist/
 __pycache__/
 *.blend1
+tank600r/out/sheets/

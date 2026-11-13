@@ -115,7 +115,7 @@ def build_power(A, v):
     kw = dict(at=ENG_AT, rides=True)
     A.comp("柴油引擎本體 DV360", L, G.long_block() + G.oil_parts(), "eng", mass=30.0, src="採購", **kw,
            spec=f"垂直軸單缸氣冷直噴柴油，{G.SPEC['缸徑 × 行程']}，{G.DISP_CC:.0f} cm³，{G.P_KW} kW／{G.RPM} rpm（概念設計，詳見引擎設計圖）",
-           dims={"缸徑×行程": f"{G.BORE:.0f}×{G.STROKE:.0f}", "安裝孔": "236×200 M10×4", "出力軸": "Ø25"})
+           dims={"缸徑×行程": f"{G.BORE:.0f}×{G.STROKE:.0f}", "安裝孔": "236×236 M10×4", "出力軸": "Ø25"})
     tank, vol = G.fuel_tank()
     A.comp("柴油油箱 3.5 L", L, tank, "tank", mass=4.2, **kw, spec=f"SPCC 沖壓焊接油箱，容積約 {vol:.1f} L，含油箱蓋（通氣）與油箱開關", dims={"外形": "204×192×94", "加油口": "Ø44"})
     A.comp("空氣濾清器", L, G.air_cleaner(), "aircl", mass=0.6, src="採購", **kw, spec="乾式紙質濾芯 Ø104×116，橡膠進氣彎管 Ø32", dims={"筒身": "Ø104×100", "管徑": 32})
@@ -137,7 +137,7 @@ COMP_ZH = {"jet": "Jetson", "drvL": "左驅動器", "drvR": "右驅動器", "con
 ENDS = {"pw_bat_pos": "電池正極 → 主保險絲座", "pw_bat_neg": "電池負極 → 負極端子台", "sg_estop": "急停開關 → 安全繼電器", "sg_rc": "遙控接收機 → Jetson",
         "mt_pwr_L": "左驅動器 U/V/W → 左行走馬達", "mt_pwr_R": "右驅動器 U/V/W → 右行走馬達", "mt_sig_L": "左驅動器 → 左馬達編碼器／煞車", "mt_sig_R": "右驅動器 → 右馬達編碼器／煞車",
         "act_l": "推桿繼電器模組 → 左推桿", "act_r": "推桿繼電器模組 → 右推桿", "sn_lidar": "光達介面盒 → VLP-16", "sn_zed": "Jetson USB 3.0 → ZED 2",
-        "sn_ant1": "無線模組 → 天線 1", "sn_ant2": "無線模組 → 天線 2", "sn_beacon": "保險絲盒 F1 → 警示燈", "sn_led": "保險絲盒 F1 → LED 燈條",
+        "sn_ant1": "無線模組 → 天線 1", "sn_ant2": "無線模組 → 天線 2", "sn_beacon": "DC-DC 12 V → 警示燈", "sn_led": "DC-DC 12 V → LED 燈條",
         "bl_bat": "電池正極 → 刀盤控制器", "bl_motor": "刀盤控制器 U/V/W → 刀盤馬達", "bl_charge": "充電座 → 電池", "en_start": "啟動電池 + → 啟動馬達 B",
         "en_gnd": "啟動電池 − → 引擎本體", "en_stop": "端子台 → 熄火電磁閥", "en_dyn": "整流調壓器 → 升壓充電器", "en_chg": "升壓充電器 → 緩衝電池"}
 
@@ -178,8 +178,8 @@ def build_harness(A, v):
         box_link(f"pw_neg_{s}", "驅動器電源線 12 AWG", "wblack", 5, "din.t1", f"drv{s}.dc_n", "", 46)
     box_link("pw_pre", "預充電線 18 AWG", "wyellow", 3, "anl.b", "pre.a", "18 AWG 黃色", 22)
     box_link("pw_fb", "配電線 14 AWG", "wred", 4, "cont.b", "fb.in", "14 AWG 紅色，接觸器後 → 保險絲盒", 16)
-    box_link("pw_d24", "配電線 14 AWG", "wred", 4, "fb.f5", "d24.in_p", "", 10)
-    box_link("pw_d12", "配電線 14 AWG", "wred", 4, "fb.f6", "d12.in_p", "", 4)
+    box_link("pw_d24", "配電線 14 AWG", "wred", 4, "fb.f1", "d24.in_p", "", 10)
+    box_link("pw_d12", "配電線 14 AWG", "wred", 4, "fb.f4", "d12.in_p", "", 4)
     box_link("pw_jet", "Jetson 電源線", "wblack", 4, "d12.out_p", "jet.dc", "12 V 雙芯線 + 5.5×2.5 DC 插頭", -6)
     box_link("pw_rly", "配電線 14 AWG", "wred", 4, "d24.out_p", "rly.in", "", -2)
     # --- 訊號
@@ -224,7 +224,7 @@ def build_harness(A, v):
                                                     (b[0], b[1], TZ + 20), b], "RG-316 同軸線，SMA", 0.03)
     for key, bom, tgt, yy in (("sn_beacon", "警示燈電源線", "beacon.dc", TR + 36), ("sn_led", "燈條電源線", "led.dc", TR + 44)):
         b = p[tgt]
-        run(key, bom, "wred", 4, [p["fb.f1"], up(p["fb.f1"], ZB - 60), (f[1][0] - 38, f[1][1] + 14, ZB - 60), (f[1][0] - 38, f[1][1] + 14, f[1][2] - 8), (f[1][0], f[1][1] + 14, f[1][2] - 8), (f[1][0] + 30, yy, TZ + 2),
+        run(key, bom, "wred", 4, [p["d12.out_p"], up(p["d12.out_p"], ZB - 60), (f[1][0] - 38, f[1][1] + 14, ZB - 60), (f[1][0] - 38, f[1][1] + 14, f[1][2] - 8), (f[1][0], f[1][1] + 14, f[1][2] - 8), (f[1][0] + 30, yy, TZ + 2),
                                   (b[0], yy, TZ + 2), (b[0], yy, b[2]), b], "20 AWG 紅黑雙線，12 V", 0.03)
     if v == "E":
         bp, mp = p["bc.bp"], p["bm.pwr"]
