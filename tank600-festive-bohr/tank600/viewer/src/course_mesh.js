@@ -8,6 +8,22 @@ import { propList, CONE, BAR } from './terrain.js';
 import { SURFACE } from './surface_data.js';
 import GROUND from '../../out/ground_site.jpg';
 import { siteObjects } from './site.js';
+import { buildSite, rockGeometry } from './site_mesh.js';
+
+// 黃黑警示斜紋（橫桿用），n = 沿長邊重複幾次
+function hazardTex(n) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  x.fillStyle = '#f2c200'; x.fillRect(0, 0, 64, 64);
+  x.fillStyle = '#1a1a1a';
+  for (const o of [-64, 0, 64]) { x.beginPath(); x.moveTo(o, 64); x.lineTo(o + 32, 64); x.lineTo(o + 96, 0); x.lineTo(o + 64, 0); x.fill(); }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(n, 1);
+  return t;
+}
 
 export function buildCourse(route, label = () => {}) {
   const g = new THREE.Group();
@@ -66,7 +82,8 @@ export function buildCourse(route, label = () => {}) {
       t.needsUpdate = true;
       face = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 });
     }
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, b.h, d), b.kind === 'wall' ? [wallMat, wallMat, wallMat, wallMat, face, wallMat] : [M.white, M.white, M.white, M.white, mat(2982779), M.white]);
+    if (b.kind !== 'wall') continue;                // 崗亭在下面和其他場地物件一起建
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, b.h, d), [wallMat, wallMat, wallMat, wallMat, face, wallMat]);
     m.position.set((b.x0 + b.x1) / 2, b.h / 2, (b.z0 + b.z1) / 2);
     add(m, b.name);
     if (b.kind === 'wall') {
@@ -76,117 +93,13 @@ export function buildCourse(route, label = () => {}) {
         box(0.3, 0.25, 0.5, M.concrete, x, 0.125, b.z0 - 2.7);
       }
       label(b.name, (b.x0 + b.x1) / 2, b.h + 0.8, b.z0, true);
-    } else {
-      box(w + 0.4, 0.12, d + 0.4, M.white, (b.x0 + b.x1) / 2, b.h + 0.06, (b.z0 + b.z1) / 2);   // 屋簷
     }
   }
-  // 場地上的其他東西：樹、路燈、紅綠燈、門架、建物、車、告示牌（位置見 site.js；碰撞體在 terrain.js）
-  const site = siteObjects(route);
-  const m4 = new THREE.Matrix4();
-  const q4 = new THREE.Quaternion();
-  const UPY = new THREE.Vector3(0, 1, 0);
-  const inst = (geo, material, list) => {             // list = [[x, y, z, sx, sy, sz, 繞 y 軸的角度], ...]
-    const im = new THREE.InstancedMesh(geo, material, list.length);
-    list.forEach((e, i) => im.setMatrixAt(i, m4.compose(new THREE.Vector3(e[0], e[1], e[2]), q4.setFromAxisAngle(UPY, e[6] || 0), new THREE.Vector3(e[3], e[4], e[5]))));
-    im.castShadow = im.receiveShadow = true;
-    g.add(im);
-    return im;
-  };
-  const cyl = new THREE.CylinderGeometry(1, 1, 1, 8);
-  cyl.translate(0, 0.5, 0);                           // 底面在原點，往上長
-  const cube = new THREE.BoxGeometry(1, 1, 1);
-  // 樹：樹幹＋樹冠
-  inst(cyl, mat(7031609), site.trees.map((t) => [t.x, 0, t.z, 0.09 + t.r * 0.05, t.h - t.r * 0.7, 0.09 + t.r * 0.05]));
-  const crowns = inst(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }),
-    site.trees.map((t) => [t.x, t.h - t.r * 0.55, t.z, t.r, t.r * 0.85, t.r, t.hue * 6]));
-  site.trees.forEach((t, i) => crowns.setColorAt(i, new THREE.Color().setHSL(0.26 + 0.06 * (t.hue - 0.5), 0.42, 0.27 + 0.1 * t.hue)));
-  // 路燈：燈桿、燈臂、燈具
-  const grey = mat(11184810, { metalness: 0.6, roughness: 0.45 });
-  const arms = [];
-  const heads = [];
-  for (const l of site.lamps) for (const k of l.twin ? [0, Math.PI] : [0]) {
-    const a = l.dir + k;
-    arms.push([l.x + Math.cos(a) * 0.9, l.h - 0.1, l.z + Math.sin(a) * 0.9, 1.8, 0.07, 0.07, -a]);
-    heads.push([l.x + Math.cos(a) * 1.8, l.h - 0.16, l.z + Math.sin(a) * 1.8, 0.6, 0.1, 0.24, -a]);
-  }
-  inst(cyl, grey, site.lamps.map((l) => [l.x, 0, l.z, 0.07, l.h, 0.07]));
-  inst(cube, grey, arms);
-  inst(cube, mat(15658734, { emissive: 16777164, emissiveIntensity: 0.25 }), heads);
-  // 紅綠燈：燈桿、橫臂、橫式三色燈頭。兩組方向輪流放行。
-  const masts = new Map();
-  const sarms = [];
-  const boxes3 = [];
-  const bulbs = [[[], [], []], [[], [], []]];         // [方向組][紅、黃、綠]
-  for (const s of site.signals) {
-    masts.set(`${s.x.toFixed(1)},${s.z.toFixed(1)}`, [s.x, 0, s.z, 0.1, s.h, 0.1]);
-    const cx = Math.cos(s.dir);
-    const cz = Math.sin(s.dir);
-    sarms.push([s.x + cx * s.len / 2, s.h - 0.4, s.z + cz * s.len / 2, s.len, 0.12, 0.12, -s.dir]);
-    for (const f of s.len > 5 ? [0.45, 0.9] : [0.85]) {
-      const hx = s.x + cx * s.len * f;
-      const hz = s.z + cz * s.len * f;
-      boxes3.push([hx, s.h - 0.75, hz, 1.05, 0.38, 0.3, -s.dir]);
-      [-0.33, 0, 0.33].forEach((o, c) => { for (const side of [-1, 1]) bulbs[s.group][c].push([hx + cx * o - cz * side * 0.16, s.h - 0.75, hz + cz * o + cx * side * 0.16, 0.11, 0.11, 0.04, -s.dir + Math.PI / 2]); });
-    }
-  }
-  inst(cyl, grey, [...masts.values()]);
-  inst(cube, grey, sarms);
-  inst(cube, mat(1710618), boxes3);
-  const bulbGeo = new THREE.SphereGeometry(1, 10, 8);
-  const lampMats = bulbs.map((grp) => grp.map((list, c) => {
-    const m = new THREE.MeshStandardMaterial({ color: [0x501010, 0x504010, 0x0e4020][c], emissive: [0xff2a1a, 0xffc400, 0x22e070][c], emissiveIntensity: 0, roughness: 0.4 });
-    inst(bulbGeo, m, list).castShadow = false;
-    return m;
-  }));
-  // t = 秒。一輪 24 秒：綠 10、黃 2、紅 12；兩組方向錯開半輪。
-  g.userData.tick = (t) => {
-    lampMats.forEach((ms, grp) => {
-      const ph = (t + grp * 12) % 24;
-      const on = ph < 10 ? 2 : ph < 12 ? 1 : 0;
-      ms.forEach((m, c) => { m.emissiveIntensity = c === on ? 2.2 : 0; });
-    });
-  };
-  g.userData.tick(0);
-  // 門架：兩支立柱加橫跨道路的桁架
-  for (const p of site.gantries) {
-    const len = Math.hypot(p.x2 - p.x1, p.z2 - p.z1);
-    const yaw = -Math.atan2(p.z2 - p.z1, p.x2 - p.x1);
-    for (const [x, z] of [[p.x1, p.z1], [p.x2, p.z2]]) box(0.7, p.h, 0.7, grey, x, p.h / 2, z, 'Gantry leg');
-    for (const dy of [0, 0.9]) { const b = box(len, 0.14, 0.7, grey, (p.x1 + p.x2) / 2, p.h + dy, (p.z1 + p.z2) / 2, 'Gantry beam'); b.rotation.y = yaw; }
-    const n = Math.round(len / 1.6);
-    for (let i = 0; i <= n; i++) { const b = box(0.1, 0.9, 0.7, grey, p.x1 + ((p.x2 - p.x1) * i) / n, p.h + 0.45, p.z1 + ((p.z2 - p.z1) * i) / n); b.rotation.y = yaw; }
-  }
-  // 導向告示牌
-  for (const s of site.signs) {
-    box(1.5, 0.5, 0.05, M.yellow, s.x, 1.35, s.z, 'Chevron sign');
-    for (const dx of [-0.7, 0.7]) box(0.06, 1.6, 0.06, grey, s.x + dx, 0.8, s.z);
-  }
-  // 停著的車
-  for (const c of site.cars) {
-    const car = new THREE.Group();
-    const part = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(cube, m); o.scale.set(w, h, d); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; car.add(o); };
-    part(4.4, 0.7, 1.8, M.white, 0, 0.62, 0); part(2.3, 0.55, 1.6, mat(2503224, { roughness: 0.2 }), -0.2, 1.22, 0);
-    for (const x of [-1.4, 1.4]) for (const z of [-0.85, 0.85]) part(0.66, 0.66, 0.24, M.black, x, 0.33, z);
-    car.position.set(c.x, 0, c.z);
-    car.rotation.y = -c.dir;
-    car.name = 'Parked car';
-    g.add(car);
-  }
-  // 其他建物與設備
-  for (const b of site.blocks) {
-    if (b.kind === 'tank') { const o = new THREE.Mesh(cyl, M.black); o.scale.set(b.r, b.h, b.r); o.position.set(b.x, 0, b.z); add(o, b.name); continue; }
-    const w = b.x1 - b.x0;
-    const d = b.z1 - b.z0;
-    const cx = (b.x0 + b.x1) / 2;
-    const cz = (b.z0 + b.z1) / 2;
-    if (b.kind === 'canopy') {
-      box(w, 0.25, d, mat(b.roof, { roughness: 0.3, metalness: 0.4 }), cx, b.h, cz, b.name);
-      for (const x of [b.x0 + 0.3, cx, b.x1 - 0.3]) for (const z of [b.z0 + 0.3, b.z1 - 0.3]) box(0.2, b.h, 0.2, grey, x, b.h / 2, z);
-    } else {
-      box(w, b.h, d, mat(b.color), cx, b.h / 2, cz, b.name);
-      box(w - 0.6, 0.3, d - 0.6, mat(b.roof, { roughness: 0.5 }), cx, b.h + 0.15, cz);
-    }
-  }
+  // 場地上的其他東西：樹、路燈、紅綠燈、門架、建物、告示牌、天空。長相在 site_mesh.js，位置在 site.js，碰撞體在 terrain.js。
+  const siteGroup = buildSite(siteObjects(route), mat);
+  g.add(siteGroup);
+  for (const b of W.buildings) if (b.kind !== 'wall') siteGroup.userData.kiosk(b);
+  g.userData.tick = siteGroup.userData.tick;
   plane(76, 1.4, M.bypass, 50, ZO + 3, 0.02);
   plane(66, 1.4, M.bypass, 62, ZR - 3, 0.02);
 
@@ -199,7 +112,8 @@ export function buildCourse(route, label = () => {}) {
 
   // 1 跨越障礙
   for (const [x, h] of W.hurdles) {
-    box(0.1, h, 2.4, M.yellow, x, h / 2, ZO, `Hurdle ${h * 100}cm`);
+    const hz = new THREE.MeshStandardMaterial({ map: hazardTex(8), roughness: 0.7 });
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.1, h, 2.4), [hz, hz, M.yellow, M.yellow, M.yellow, M.yellow]), `Hurdle ${h * 100}cm`).position.set(x, h / 2, ZO);
     label(`${h * 100} cm`, x, h + 0.5, ZO + 1.6, true);
   }
   // 2 泥水坑
@@ -258,8 +172,11 @@ export function buildProps(route) {
     return g;
   });
   const barGeo = new THREE.BoxGeometry(BAR.len, BAR.sec, BAR.sec);
-  const bars = defs.bars.map(() => { const o = new THREE.Mesh(barGeo, M.yellow); o.castShadow = o.receiveShadow = true; o.name = 'Barrier bar'; group.add(o); return o; });
-  const rocks = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), M.rock, defs.rocks.length);
+  const stripe = hazardTex(BAR.len / 0.3);
+  const barMat = new THREE.MeshStandardMaterial({ map: stripe, roughness: 0.7 });
+  const bars = defs.bars.map(() => { const o = new THREE.Mesh(barGeo, barMat); o.castShadow = o.receiveShadow = true; o.name = 'Barrier bar'; group.add(o); return o; });
+  const rocks = new THREE.InstancedMesh(rockGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), defs.rocks.length);
+  defs.rocks.forEach((r, i) => rocks.setColorAt(i, new THREE.Color().setHSL(0.07 + 0.04 * ((r.r * 977) % 1), 0.05 + 0.1 * ((r.r * 331) % 1), 0.22 + 0.2 * ((r.r * 613) % 1))));
   rocks.castShadow = rocks.receiveShadow = true;
   rocks.frustumCulled = false;
   group.add(rocks);

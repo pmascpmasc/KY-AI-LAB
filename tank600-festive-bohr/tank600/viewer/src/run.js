@@ -33,6 +33,8 @@ export function createRun({ scene, camera, controls, root, key, floor, stage }) 
   let st = null;
   const R = { on: false, chase: true, mult: 4, last: 0, pos: new THREE.Vector3(), showLabels: true, rate: 0 };
   const keyHome = key.position.clone();
+  const keyRun = keyHome.clone().setLength(40);      // 賽道上把主光拉遠、影子範圍放大到車子周圍 ±14 m，樹和路燈的影子才落得到路面
+  const shadowBox = (s, near, far, nb) => { Object.assign(key.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near, far }); key.shadow.camera.updateProjectionMatrix(); key.shadow.normalBias = nb; };
   const subHome = $('.sub').textContent;
   scene.add(key.target);
 
@@ -45,7 +47,7 @@ export function createRun({ scene, camera, controls, root, key, floor, stage }) 
     car.setTravel(st.travel[0], st.travel[1]);
     if (st.arms) car.setArms(st.arms[0], st.arms[1]);
     propsView.update(sim.props);
-    key.position.copy(R.pos).add(keyHome);
+    key.position.copy(R.pos).add(keyRun);
     key.target.position.copy(R.pos);
     if (follow && R.chase) {               // 跟車：鏡頭與注視點一起平移，使用者仍可拖曳旋轉
       const d = R.pos.clone().sub(prev);
@@ -178,6 +180,7 @@ export function createRun({ scene, camera, controls, root, key, floor, stage }) 
     get on() { return R.on; },
     enter(c) {
       R.on = true;
+      shadowBox(14, 1, 80, 0.03);
       scene.add(course);
       floor.visible = false;
       root.rotation.set(0, 0, 0);
@@ -196,6 +199,7 @@ export function createRun({ scene, camera, controls, root, key, floor, stage }) 
       root.position.set(0, 0, 0);
       root.rotation.set(0, 0, 0);
       key.position.copy(keyHome);
+      shadowBox(2.6, 0.5, 12, 0.006);
       key.target.position.set(0, 0, 0);
       camera.near = 0.05; camera.far = 60; camera.updateProjectionMatrix();
       controls.maxDistance = 14;

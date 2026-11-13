@@ -51,6 +51,16 @@ const BLOCKS = [
   { name: '水塔', kind: 'tank', x: 92.4, z: 32.3, r: 1.2, h: 2.6 },
 ];
 
+// 樹幹半徑（離地約半公尺處）＝ 樹冠半徑 × TRUNK_K；畫面（site_mesh.js）與碰撞體用同一個數
+export const TRUNK_K = 0.07;
+// 車棚的立柱位置：沿長邊約每 5 m 一支，前後兩排
+export function canopyPosts(b) {
+  const n = Math.max(2, Math.round((b.x1 - b.x0) / 5));
+  const out = [];
+  for (let i = 0; i <= n; i++) for (const z of [b.z0 + 0.3, b.z1 - 0.3]) out.push([b.x0 + 0.3 + ((b.x1 - b.x0 - 0.6) * i) / n, z]);
+  return out;
+}
+
 // 小型亂數（位置固定，每次載入都一樣）
 function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
 
@@ -93,19 +103,20 @@ export function siteObjects(route) {
 }
 
 // 這些東西的碰撞體：樹幹、桿子、門架立柱、建物、車。都是撞不動的方塊 [x0, x1, y0, y1, z0, z1]。
+// 尺寸對齊 site_mesh.js 畫出來的東西：樹幹取根部外擴後的寬度，門架一側兩支立柱合成一塊。
 export function siteColliders(site) {
   const out = [];
   const post = (x, z, r, h) => out.push([x - r, x + r, 0, h, z - r, z + r]);
-  for (const t of site.trees) post(t.x, t.z, 0.14, t.h - t.r * 0.6);
+  for (const t of site.trees) post(t.x, t.z, Math.max(0.08, t.r * TRUNK_K * 1.3), t.h * 0.3);
   for (const l of site.lamps) post(l.x, l.z, 0.1, l.h);
   const seen = new Set();
-  for (const s of site.signals) { const k = `${s.x.toFixed(1)},${s.z.toFixed(1)}`; if (!seen.has(k)) { seen.add(k); post(s.x, s.z, 0.12, s.h); } }
-  for (const g of site.gantries) { post(g.x1, g.z1, 0.4, g.h); post(g.x2, g.z2, 0.4, g.h); }
+  for (const s of site.signals) { const k = `${s.x.toFixed(1)},${s.z.toFixed(1)}`; if (!seen.has(k)) { seen.add(k); post(s.x, s.z, 0.14, s.h); } }
+  for (const g of site.gantries) { post(g.x1, g.z1, 0.58, g.h); post(g.x2, g.z2, 0.58, g.h); }
   for (const s of site.signs) { post(s.x - 0.7, s.z, 0.05, 1.6); post(s.x + 0.7, s.z, 0.05, 1.6); }
   for (const c of site.cars) { const ax = Math.abs(Math.cos(c.dir)) * 2.2 + Math.abs(Math.sin(c.dir)) * 0.9; const az = Math.abs(Math.sin(c.dir)) * 2.2 + Math.abs(Math.cos(c.dir)) * 0.9; out.push([c.x - ax, c.x + ax, 0, 1.45, c.z - az, c.z + az]); }
   for (const b of site.blocks) {
-    if (b.kind === 'tank') post(b.x, b.z, b.r * 0.9, b.h);
-    else if (b.kind === 'canopy') for (const x of [b.x0 + 0.3, (b.x0 + b.x1) / 2, b.x1 - 0.3]) for (const z of [b.z0 + 0.3, b.z1 - 0.3]) post(x, z, 0.1, b.h);
+    if (b.kind === 'tank') post(b.x, b.z, b.r, b.h);
+    else if (b.kind === 'canopy') for (const [x, z] of canopyPosts(b)) post(x, z, 0.08, b.h);
     else out.push([b.x0, b.x1, 0, b.h, b.z0, b.z1]);
   }
   return out;

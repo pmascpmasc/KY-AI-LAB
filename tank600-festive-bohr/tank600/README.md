@@ -1,5 +1,7 @@
 # TANK600 履帶式遙控割草機 — 3D 參考模型
 
+> 展示頁現在叫「沙崙賽道 x KY ROVER」（`out/shalun_ky_rover.html`），放了五台車：TANK600 原機、TANK600-RD／RE、KY ROVER-01 兩個版本。
+
 依產品照片與 MAX-POWER TANK600 規格書反推的參數化 3D 模型，並以
 [Kaivenofficial/snapfit](https://github.com/Kaivenofficial/snapfit) 的概念呈現：
 零件散落在地 → SNAPFIT 逐層組裝 → 分解轉盤 → 復位，全部在一個可離線開啟的 HTML 裡。
@@ -14,7 +16,7 @@
 | `tank600.step` | CAD 組立檔（AP214，125 個零件、依 9 個組裝層分組、含名稱與顏色），可用 SolidWorks / Fusion / FreeCAD 開啟 |
 | `tank600_option_plow.step` | 選配推雪鏟（與主檔同一座標系，可直接插入；安裝時取代前保險桿） |
 | `tank600.glb` | 網格檔（glTF 2.0，公尺、Y 向上，含推雪鏟），可用 Blender / Windows 3D 檢視器 / 網頁開啟 |
-| `tank600_snapfit.html` | snapfit 概念的展示頁（單一檔案、離線可開） |
+| `shalun_ky_rover.html` | 展示頁「沙崙賽道 x KY ROVER」（單一檔案、離線可開；設計圖與 3D 檔兩個分頁要用旁邊的 `files/` 資料夾，見下） |
 | `tank600_drawings.pdf` | 設計圖 A3 ×2：總組立三視圖＋等角圖（1:8）、分解圖＋零件表 |
 | `tank600_drawing_1/2.svg`、`.png` | 同上，向量檔與預覽圖 |
 | `parts.json` | 零件清單（名稱、組裝層、材質、分解位移、邊界框） |
@@ -53,6 +55,23 @@ KY ROVER-01 的模型在原頁面是用程式在瀏覽器裡組出來的。`view
 估計質量、重心、外形尺寸，以及依組裝層展開的零件表（名稱、數量、規格、採購／加工）。點一列，模型上對應的組件會閃綠光。
 TANK600 原機的規格書沒有零件層級的資料，所以它的零件表只有名稱、數量與模型裡的描述，沒有來源與質量。
 
+## 展示頁的四個分頁
+
+展示頁叫「沙崙賽道 x KY ROVER」，上方有四個分頁（網址加 `#run`、`#draw`、`#files` 可以直接開到那一頁）：
+
+- **組裝**：五台車的逐層組裝、分解、組件說明。
+- **沙崙賽道**：動力學模擬（下一節）。
+- **設計圖**：四本圖冊共 240 張，逐張看、拖曳與縮放，可下載整本 PDF。TANK600 原機 2 張、TANK600-RD／RE 84 張（`../tank600r/out/`）、
+  KY ROVER-01 原始概念與掃描建議各 77 張（在同一個 repo 的 `claude/zealous-bohr-vtbhw4` 分支）。圖名取自各圖冊封面的目錄。
+- **3D 檔**：每台車可下載 GLB——由頁面內嵌的模型（組裝頁那一台，逐零件、含零件名稱與材質顏色）在瀏覽器裡現場轉出、包成 zip。
+  原始的 STEP、GLB、Blender 場景列出檔名、大小與在 repo 裡的路徑。
+
+圖檔、PDF 與原始 3D 檔不在 HTML 裡。`viewer/tools/collect_files.py` 把它們收到 `out/files/`（約 70 MB，不進版控）：
+圖冊 PDF 逐頁轉成 150 dpi 的 WebP、3D 原始檔打包成 zip，並寫出清單 `viewer/src/files_manifest.json`。
+離線版要和 `files/` 放在同一個資料夾；發佈到 claude.ai 時 `files/draw/`、`files/pdf/` 當附檔一起上傳。
+發佈平台不能代管 zip、STEP、GLB、.blend（只收圖片、PDF 這類檔案），頁面的下載功能也只能存 zip 這類副檔名，
+所以線上版的 3D 檔只有現場轉出的 GLB，原始檔要到 repo 拿；離線版另有「原始檔 zip」可以直接下載。
+
 ## 沙崙場地動力學模擬
 
 展示頁的「開上沙崙賽道 →」會把選定的車放上賽道，自己開完七關並逐關判定。
@@ -71,6 +90,13 @@ TANK600 原機的規格書沒有零件層級的資料，所以它的零件表只
   高度、樹冠大小、桿子朝向是估計值。樹幹、桿子、立柱與建物在模擬裡都是撞不動的實體；樹冠與橫臂不算碰撞。
   紅綠燈會輪流換燈號（24 秒一輪），車子不會看燈號。擋在賽道車道或迴轉路線上的 5 個物件已拿掉，路線離其餘物件最近 1.9 m。
   安全島的緣石高度沒有做；照片上原本的樹冠與桿子影像仍留在地面上。
+- 場地物件的長相（`src/site_mesh.js`）：樹是程序化生成的——有樹皮貼圖的主幹（根部外擴）、三層分枝、貼圖葉片，
+  分圓冠、層狀、卵形三種樹形各兩個樣本，全場共用，每棵各自縮放、轉向、調色，樹幹以上會隨風擺動。
+  路燈是錐形燈桿加上彎的燈臂與 LED 燈具；紅綠燈是錐形號誌桿、懸臂與有遮光罩的橫式三色燈頭；門架是四弦桿的桁架；
+  主建築有帶狀窗立面與屋頂設備，倉庫是浪板牆、斜屋頂與鐵捲門，車棚是太陽能板屋頂，水塔有補強環與圓頂，崗亭四面玻璃窗。
+  礫石是不規則的石塊，橫桿漆黃黑警示斜紋。另有天空，賽道模式的影子範圍放大到車子周圍 ±14 m，賽道附近的樹與桿子會在路面投影。
+  樹種、建物立面與燈具型式在空拍圖上看不出來，用的是台灣常見的樣式，不是現場實物的複製；
+  樹幹碰撞體的寬度跟畫面上的幹徑一致（樹冠半徑 × 0.07，根部外擴 1.3 倍），樹冠、枝條、燈臂不算碰撞，樹被撞不會動。
 
 **模擬**是 `viewer/src/dyn.js` 的剛體動力學（固定步長 1 ms，網頁與 node 共用同一份程式）：
 
@@ -129,7 +155,8 @@ python3 viewer/tools/ground_retouch.py   # 修掉空拍圖上原有的車 → ou
 python3 viewer/tools/ground_surface.py   # 修過的空拍圖 → 路面種類格網 viewer/src/surface_data.js
 node viewer/test_dyn.mjs      # 動力學模擬的檢查與五台車七關結果
 node viewer/summary.mjs       # 五台車的七關總表 → out/course_summary.json
-cd viewer && npm install && node build.mjs   # 展示頁 → out/tank600_snapfit.html
+git fetch origin claude/zealous-bohr-vtbhw4 && python3 viewer/tools/collect_files.py   # 設計圖與 3D 檔 → out/files/、viewer/src/files_manifest.json（需 poppler）
+cd viewer && npm install && node build.mjs   # 展示頁 → out/shalun_ky_rover.html
 node viewer/test_sim.mjs 150  # 先前的準靜態幾何分析（無頭）
 ```
 
