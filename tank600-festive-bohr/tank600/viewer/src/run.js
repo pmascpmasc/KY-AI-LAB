@@ -217,6 +217,7 @@ export function createRun({ scene, camera, controls, root, key, floor, stage }) 
         R.rate += 0.1 * (done / Math.max(dt, 1e-3) - R.rate);
       }
       place(true);
+      course.userData.tick?.(t);                  // 紅綠燈換燈號
       controls.update();
       hud();
       drawLabels();

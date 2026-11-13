@@ -528,5 +528,6 @@ $('#auto').setAttribute('aria-pressed', S.auto);
 camera.position.copy(shot('hero').pos);
 controls.target.copy(shot('hero').tgt);
 stage.classList.add('ready');
-window.SIM = { press: (a) => press(a, true), setAuto, setVariant, setPage, setCar, run, state: S, get parts() { return parts; }, get car() { return car; } };
+window.SIM = { press: (a) => press(a, true), setAuto, setVariant, setPage, setCar, run, state: S, get parts() { return parts; }, get car() { return car; },
+  view(p, t) { camera.position.set(...p); controls.target.set(...t); controls.update(); } };   // 測試與截圖用：直接擺鏡頭
 frame();

@@ -6,6 +6,7 @@
 
 import { W, ST, hMud, hCross, hGravel } from './course.js';
 import { SURFACE } from './surface_data.js';
+import { siteObjects, siteColliders } from './site.js';
 
 // 地面材質：mu = 橡膠履帶對它的摩擦係數（假設值），rr = 鬆軟造成的額外滾動阻力係數
 export const MAT = [
@@ -42,11 +43,11 @@ export const mudBase = (i, t) => (hMud(i, t) - MUD_DEPTH) * smooth(Math.min(i, 2
 
 const NEVER = Infinity;
 
-export function buildTerrain() {
+export function buildTerrain(route) {
   const { ZO, ZR } = W;
   const boxes = [];
   // nxLo／pxLo：-x 面、+x 面在多高以上才露出（NEVER = 被鄰塊擋住）；bottom = 懸空的方塊才有底面
-  const box = (x0, x1, y0, y1, z0, z1, mat, o = {}) => boxes.push({ x0, x1, y0, y1, z0, z1, mat, nxLo: o.nxLo ?? -1, pxLo: o.pxLo ?? -1, bottom: !!o.bottom, id: boxes.length + 1 });
+  const box = (x0, x1, y0, y1, z0, z1, mat, o = {}) => boxes.push({ x0, x1, y0, y1, z0, z1, mat, nxLo: o.nxLo ?? -1, pxLo: o.pxLo ?? -1, bottom: !!o.bottom, noEdge: !!o.noEdge, id: boxes.length + 1 });
 
   for (const [x, h] of W.hurdles) box(x - 0.05, x + 0.05, 0, h, ZO - 1.2, ZO + 1.2, M.hard);
   const s = W.stairs;
@@ -64,11 +65,14 @@ export function buildTerrain() {
     for (const z of [ZO, ZR]) box(0.925, 1.075, 0, 3, z + sd * 2 - 0.075, z + sd * 2 + 0.075, M.steel);
   }
   // 賽道旁的建物：立面牆、看板牆、崗亭，都是撞不動的實體
-  for (const b of W.buildings) box(b.x0, b.x1, 0, b.h, b.z0, b.z1, M.concrete, { nxLo: NEVER, pxLo: NEVER });
+  for (const b of W.buildings) box(b.x0, b.x1, 0, b.h, b.z0, b.z1, M.concrete, { noEdge: true });
+  // 場地上其他的東西：樹幹、路燈與紅綠燈的桿子、門架立柱、建物、停著的車
+  const site = route ? siteObjects(route) : null;
+  if (site) for (const [x0, x1, y0, y1, z0, z1] of siteColliders(site)) box(x0, x1, y0, y1, z0, z1, M.concrete, { noEdge: true });
   // 方塊頂面朝前、朝後的稜邊（沿橫向 z）。履帶斜著搭上障礙時，是這條稜邊壓進帶面，dyn.js 會另外處理這種接觸。
   const edges = [];
   for (const b of boxes) {
-    if (b.bottom) continue;
+    if (b.bottom || b.noEdge) continue;
     if (b.nxLo < b.y1) edges.push({ x: b.x0, y: b.y1, z0: b.z0, z1: b.z1, mat: b.mat, box: b });
     if (b.pxLo < b.y1) edges.push({ x: b.x1, y: b.y1, z0: b.z0, z1: b.z1, mat: b.mat, box: b });
   }
@@ -163,7 +167,7 @@ export function buildTerrain() {
   // 泥水面以下的深度（> 0 表示泡在泥水裡）
   const mudDepth = (x, y, z) => (x > W.mud[0] && x < W.mud[1] && Math.abs(z - ZO) < 1.2 ? WATER_Y - y : 0);
 
-  return { boxes, ramp, fields, near, query, mudDepth, surfaceAt, newCand: () => ({ boxes: [], edges: [], yTop: 0, ramp: false, fields: false }) };
+  return { boxes, ramp, fields, site, near, query, mudDepth, surfaceAt, newCand: () => ({ boxes: [], edges: [], yTop: 0, ramp: false, fields: false }) };
 }
 
 // ---------------------------------------------------------------- 可動物體
