@@ -35,16 +35,33 @@ export const ST = (() => {
 })();
 
 const T15 = Math.tan(rad(15));
-const saw = (i, t) => T15 * Math.abs((((i + t) % 2.4) + 2.4) % 2.4 - 1.2);
 // 各關的局部高度函式：i = 沿車道距離 (0..20)，t = 橫向 (0..2.4)
+
+// 第 6 關 交叉俯仰側傾坡道（ASTM E2827）：1.2 m 見方、坡面 15° 的坡板排兩排、共 16 列（19.2 m，頭尾各留 0.4 m 平板）。
+// 車子是從 i = 20 那一端開進來的：第一列（r = 15）兩塊都是上坡的進場坡；之後每一列一塊前後傾、一塊左右傾，
+// 逐列交換方向，四塊坡板的低角湊成一個凹點（風車狀）。相鄰坡板的高邊與低邊之間是直立的台階，最高 32 cm。
+// 簡報只給「20 m × 2.4 m、坡面 15°、邊框 10 cm」與一張示意照片；坡板的大小與排法是依 ASTM E2827 與照片推定的。
+export const CROSS = { size: 1.2, rows: 16, i0: 0.4, deck: 0.02, rise: 1.2 * T15 };
+// 坡板往哪邊升高：0 = +i、1 = +t、2 = −i、3 = −t
+export const crossDir = (r, c) => (r === CROSS.rows - 1 ? 2 : r % 2 === 0 ? (c ? 1 : 2) : (c ? 0 : 3));
 export const hCross = (i, t) => {
-  const e = t / 2.4;
-  const n = Math.max(0, Math.min(1, i / 1.2, (20 - i) / 1.2));
-  return 0.002 + (0.02 + saw(i, 0) * (1 - e) + saw(i, 1.2) * e) * n;
+  const s = i - CROSS.i0;
+  if (s < 0 || s >= CROSS.rows * CROSS.size || t < 0 || t > 2.4) return CROSS.deck;
+  const r = Math.floor(s / CROSS.size);
+  const c = t < 1.2 ? 0 : 1;
+  const u = s - r * CROSS.size;
+  const v = t - c * 1.2;
+  const d = crossDir(r, c);
+  return CROSS.deck + T15 * (d === 0 ? u : d === 1 ? v : d === 2 ? CROSS.size - u : CROSS.size - v);
 };
+// 第 7 關 礫石堆坡面（ASTM E2991）：整條車道鋪一層礫石，中段是一堆約 1 m 高的碎石堆（底長約 8 m，最陡約 19°），
+// 兩端是比較平的進入區與離開區。簡報的規格是「20 m × 2.4 m、最高礫石堆 1 m」，堆的長度與坡度是照示意圖估的。
 export const hGravel = (i, t) => {
-  const n = Math.pow(Math.max(0, Math.sin((Math.PI * i) / 20)), 0.75) * (0.88 + 0.12 * Math.sin((Math.PI * t) / 2.4));
-  return Math.max(0.02, n * 0.94 + 0.04 * (Math.sin(i * 7.1 + t * 3.3) + Math.sin(i * 13.7 - t * 9.1)) * 0.5);
+  const edge = Math.min(1, i / 0.5, (20 - i) / 0.5);                    // 兩端斜接回地面
+  const k = Math.max(0, 1 - Math.abs(i - 10) / 4);
+  const pile = 0.9 * k * k * (3 - 2 * k) * (0.9 + 0.1 * Math.sin((Math.PI * t) / 2.4));
+  const rough = 0.03 * (Math.sin(i * 7.1 + t * 3.3) + Math.sin(i * 13.7 - t * 9.1)) * 0.5 * (0.4 + k);
+  return Math.max(0.02, (0.07 + pile + rough) * edge);
 };
 export const hMud = (i, t) => 0.03 + 0.03 * Math.sin(i * 1.7) * Math.cos(t * 2.3);
 
@@ -157,8 +174,8 @@ export function buildRoute() {
     { n: 3, name: '樓梯上行與平台', std: 'ASTM E2804', a: out(W.stairs.x0 - 0.8), b: out(ST.pEnd - 0.6), info: '5 階 × 20 cm，35°，寬 1.2 m', mu: 0.5, surface: '鋼板' },
     { n: 4, name: '斜坡下行', std: 'ASTM E2803', a: out(ST.pEnd - 0.6), b: out(ST.rEnd + 0.8), info: '20° 往下', mu: 0.5, surface: '鋼板' },
     { n: 5, name: '固定障礙繞行', std: 'ASTM F3244', a: loopA, b: loopB, info: '圓環約 50 m，三角錐加橫桿', mu: 0.6, surface: '硬地' },
-    { n: 6, name: '交叉俯仰側傾坡道', std: 'ASTM E2827', a: back(W.pitch[1]), b: back(W.pitch[0]), info: '20 m × 2.4 m，坡面 15°', mu: 0.5, surface: '木板' },
-    { n: 7, name: '礫石堆坡面', std: 'ASTM E2991', a: back(W.gravel[1]), b: back(W.gravel[0]), info: '20 m × 2.4 m，最高 1 m', mu: 0.5, surface: '礫石' },
+    { n: 6, name: '交叉俯仰側傾坡道', std: 'ASTM E2827', a: back(W.pitch[1]), b: back(W.pitch[0]), info: '20 m × 2.4 m，15° 坡板交錯，台階最高 32 cm', mu: 0.5, surface: '木板' },
+    { n: 7, name: '礫石堆坡面', std: 'ASTM E2991', a: back(W.gravel[1]), b: back(W.gravel[0]), info: '20 m × 2.4 m，中段碎石堆高 1 m', mu: 0.5, surface: '礫石' },
   ];
   return { path, S, total, loop, barriers, stations };
 }

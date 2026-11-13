@@ -42,7 +42,14 @@ body { background: var(--paper); color: var(--ink); font-family: var(--text); ov
 .lbl { position: absolute; left: 0; top: 0; font: 600 12px var(--text); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 1px 7px; white-space: nowrap; }
 .lbl.minor { font-weight: 400; font-size: 11px; }
 #app.run #stage { background: var(--sky); }
-#app.run #bom, #app.run #cards, #app.run #dock, #app.run #count { display: none; }
+#app.run #bom, #app.run #cards, #app.run #dock, #app.run #count, #app.run #pick { display: none; }
+/* 手上拿著什麼的小卡：浮在 3D 畫面上方中間 */
+#stage > #pick { position: absolute; left: 50%; top: 112px; transform: translateX(-50%); z-index: 3; display: flex; gap: 10px; align-items: center; width: max-content; max-width: min(92%, 560px);
+  padding: 6px 8px 6px 12px; background: var(--panel); border: 1px solid var(--live); border-radius: 4px; }
+#pick p { min-width: 0; display: grid; gap: 1px; }
+#pick b { font-size: 13.5px; }
+#pick span { font-size: 11.5px; line-height: 1.4; color: var(--muted); }
+#pick button { flex: none; min-height: 34px; padding-inline: 12px; font-size: 12.5px; font-weight: 600; border-color: var(--live); background: var(--live-soft); }
 
 /* 設計圖、3D 檔：整頁文件，3D 畫面收起來 */
 #app.doc { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
@@ -256,6 +263,7 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
     </div>
     <div id="count"><small>零件 Parts</small><b>000</b><span>/ 000</span><em id="now"></em></div>
   </header>
+  <div id="pick" hidden aria-live="polite"><p><b id="pickName"></b><span id="pickSpec"></span></p><button id="pickBack">放回去</button></div>
   <nav id="bom" aria-label="組裝層進度"><ol></ol></nav>
   <section id="cards" aria-label="規格">
     <div class="card" data-on="engine"><small>引擎 Engine</small><strong>7.5<em>HP</em></strong><p>LONCIN 隆鑫 · 手拉＋電動啟動</p></div>
@@ -285,6 +293,7 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
       <button id="variant" aria-pressed="false">前端：<b>保險桿</b></button>
       <button id="infoBtn" aria-pressed="false">組件說明</button>
       <button id="goRun">開上沙崙賽道 →</button>
+      <p class="note">拖曳車身可以把整台車拿起來翻看；點一下零件拿到眼前細看；零件散開時可以拖著移動。</p>
       <p class="note" id="carNote0">參考模型：外形 920×980×420 mm 與割草寬度 540 mm 取自規格書，其餘尺寸由照片推定。</p>
     </div>
   </footer>
@@ -351,7 +360,8 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
   <h3>這台車的能力上限</h3>
   <div class="limits" id="limits"></div>
   <div class="rnote">
-    <p>賽道尺寸與配置沿用 KY ROVER-01 頁面的沙崙越野賽道（依 NCAIR 簡報），正式規格以主辦單位賽前公告為準。</p>
+    <p>七關的規格依 NCAIR 的競賽簡報（設計階段尺寸，正式規格以主辦單位賽前公告為準）：橫桿 5／10／15／20 cm、泥水坑與交叉坡道 20 m × 2.4 m 邊框 10 cm、樓梯 5 階 × 20 cm 寬 1.2 m 坡度 35°、下坡 20°、圓環上的三角錐加橫桿、礫石堆最高 1 m。</p>
+    <p>簡報沒有寫到的部分是推定的：第 6 關用 1.2 m 見方、15° 的坡板兩排交錯排成風車狀（依 ASTM E2827 與簡報照片），坡板之間有最高 32 cm 的台階；第 7 關是整條鋪礫石、中段一堆底長約 8 m 的碎石堆（依簡報示意圖），最陡約 19°。</p>
     <p>這是剛體動力學模擬：車體有質量與慣性，履齒是一顆顆跟著履帶走的接觸點，對地面有正向力與會黏會滑的摩擦；馬達追目標帶速，出力有扭矩與功率上限。車子靠前視點追路線自己開，推不動會打滑或停下，重心過了支撐點會翻。</p>
     <p>場上的三角錐、橫桿、礫石堆上的石塊都會被撞動；泥坑有硬底，濕滑且有額外阻力。橫桿、樓梯、坡道、路緣是固定的。</p>
     <p>地面是沙崙場地的空拍圖（取自 KY ROVER-01 頁面）。模擬依圖上的顏色把地面分成柏油、標線（斑馬線、車道線）、草地，摩擦係數各不相同：柏油 0.8、標線油漆 0.55、草地 0.45 且有額外阻力。照片是斜拍的，所以這是「圖上看到什麼就當成什麼」，不是測量過的地圖。</p>

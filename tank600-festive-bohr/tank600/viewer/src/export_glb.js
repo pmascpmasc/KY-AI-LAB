@@ -29,7 +29,7 @@ export async function carGlb(model, name) {
   model.root.traverse((o) => {
     if (!o.isMesh) return;
     const m = o.material;
-    const key = [m.type, m.color.getHexString(), m.roughness, m.metalness, m.opacity, m.transparent, m.emissive?.getHexString(), m.emissiveIntensity, m.clearcoat].join('|');
+    const key = [m.type, m.color.getHexString(), m.roughness, m.metalness, m.opacity, m.transparent, m.emissive?.getHexString(), m.emissiveIntensity, m.clearcoat, m.map?.uuid].join('|');
     if (!mats.has(key)) { m.name ||= `材質 ${mats.size + 1}`; mats.set(key, m); }
     o.material = mats.get(key);
   });

@@ -310,7 +310,7 @@ export function createDyn(P, def, D, route, opts = {}) {
       pos: [0, 0, 0], quat: [0, 0, 0, 1], travel: [0, 0], force: [0, 0], torque: [0, 0], power: 0, energy: 0, arms: null, surface: '',
       res: route.stations.map((x) => ({ ...x, status: '未到', tIn: 0, tOut: 0, maxPitch: 0, maxRoll: 0, maxSlip: 0, maxF: 0, maxG: 0, slipT: 0, satT: 0, retried: false, fails: [], warns: [] })),
     });
-    placeAt(0.5);
+    placeAt(opts.startS ?? 0.5);                           // startS：測試用，從路線上指定的距離起跑
     for (let i = 0; i < 500; i++) substep(false);          // 落到地面、靜止下來
     readout();
     st.t = 0; st.energy = 0;

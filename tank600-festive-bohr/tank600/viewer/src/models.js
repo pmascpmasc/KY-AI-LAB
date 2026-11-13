@@ -31,11 +31,16 @@ for (const [id, c] of Object.entries(KMETA.cars)) {
 export const MODELS = { cut_h: META.cut_h, cut_h_model: META.cut_h_model };
 
 const geos = new Map();
+// 模型包：第一次用到才把 base64 解開
+function packOf(pack) {
+  const P = PACKS[pack];
+  if (!P.bytes) { P.bytes = Uint8Array.from(atob(P.b64), (c) => c.charCodeAt(0)); P.dv = new DataView(P.bytes.buffer); }
+  return P;
+}
 function geometry(pack, g) {
   const key = `${pack}:${g.off}`;
   if (geos.has(key)) return geos.get(key);
-  const P = PACKS[pack];
-  if (!P.bytes) { P.bytes = Uint8Array.from(atob(P.b64), (c) => c.charCodeAt(0)); P.dv = new DataView(P.bytes.buffer); }
+  const P = packOf(pack);
   const k = MM / P.quant;                                // 位置：int16，單位 1/quant mm → 公尺
   const pos = new Float32Array(g.nv * 3);
   const nor = new Float32Array(g.nv * 3);
@@ -55,6 +60,36 @@ function geometry(pack, g) {
   geo.computeBoundingBox();
   geos.set(key, geo);
   return geo;
+}
+
+// KY ROVER-01 上蓋兩側的「KY ROVER-01」字樣。原頁面是一片貼了文字貼圖的平面；擷取模型時沒有帶到貼圖與貼圖座標，
+// 模型包裡這一組只剩平面的四個角（第 2～5 個頂點）。這裡照原頁面的畫法重畫同樣的字（1024×160、斜體粗字、深灰）貼回去。
+let letterTex = null;
+function lettering(pack, g) {
+  const P = packOf(pack);
+  const k = MM / P.quant;
+  const pts = [1, 2, 3, 4].map((i) => new THREE.Vector3(P.dv.getInt16(g.off + 8 * i, true) * k, P.dv.getInt16(g.off + 8 * i + 2, true) * k, P.dv.getInt16(g.off + 8 * i + 4, true) * k));
+  const box = new THREE.Box3().setFromPoints(pts);
+  const geo = new THREE.PlaneGeometry(box.max.x - box.min.x, box.max.y - box.min.y);
+  if (pts[0].z < 0) geo.rotateY(Math.PI);                       // 另一側的字朝外
+  geo.translate((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, pts[0].z);
+  geo.computeBoundingBox();
+  if (!letterTex) {
+    const c = document.createElement('canvas');
+    c.width = 1024; c.height = 160;
+    const x = c.getContext('2d');
+    x.fillStyle = '#26272a';
+    x.font = 'italic 800 132px "Arial Narrow", Arial, sans-serif';
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillText('KY ROVER-01', 512, 86);
+    letterTex = new THREE.CanvasTexture(c);
+    letterTex.colorSpace = THREE.SRGBColorSpace;
+    letterTex.anisotropy = 8;
+  }
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: letterTex, transparent: true, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  m.name = '字樣';
+  return m;
 }
 
 // 履齒：斷面多邊形（x 沿履帶、y 朝外）往橫向拉出 ±half
@@ -92,7 +127,7 @@ export function buildCar(id, materialFor) {
   const parts = def.parts.map((meta, index) => {
     const mesh = new THREE.Group();
     const kids = meta.groups.map((g) => {
-      const m = new THREE.Mesh(geometry(def.pack, g), materialFor(g.mat).clone());
+      const m = def.pack === 1 && g.nv === 5 ? lettering(def.pack, g) : new THREE.Mesh(geometry(def.pack, g), materialFor(g.mat).clone());
       m.castShadow = !m.material.transparent;
       m.receiveShadow = true;
       mesh.add(m);

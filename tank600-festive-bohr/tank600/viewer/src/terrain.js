@@ -4,7 +4,7 @@
 // 可動：繞行區的三角錐與橫桿、礫石堆上的石塊（由 dyn.js 當成剛體模擬）。
 // 座標同 course.js：x 沿車道、y 向上、z 橫向，單位 m。
 
-import { W, ST, hMud, hCross, hGravel } from './course.js';
+import { W, ST, hMud, hCross, hGravel, CROSS, crossDir } from './course.js';
 import { SURFACE } from './surface_data.js';
 import { siteObjects, siteColliders } from './site.js';
 
@@ -42,6 +42,8 @@ const smooth = (e) => (e >= 1 ? 1 : e <= 0 ? 0 : e * e * (3 - 2 * e));
 export const mudBase = (i, t) => (hMud(i, t) - MUD_DEPTH) * smooth(Math.min(i, 20 - i) / 0.5);
 
 const NEVER = Infinity;
+const C15 = Math.cos((15 * Math.PI) / 180);
+const S15 = Math.sin((15 * Math.PI) / 180);
 
 export function buildTerrain(route) {
   const { ZO, ZR } = W;
@@ -49,7 +51,10 @@ export function buildTerrain(route) {
   // nxLo／pxLo：-x 面、+x 面在多高以上才露出（NEVER = 被鄰塊擋住）；bottom = 懸空的方塊才有底面
   const box = (x0, x1, y0, y1, z0, z1, mat, o = {}) => boxes.push({ x0, x1, y0, y1, z0, z1, mat, nxLo: o.nxLo ?? -1, pxLo: o.pxLo ?? -1, bottom: !!o.bottom, noEdge: !!o.noEdge, id: boxes.length + 1 });
 
-  for (const [x, h] of W.hurdles) box(x - 0.05, x + 0.05, 0, h, ZO - 1.2, ZO + 1.2, M.hard);
+  for (const [x, h] of W.hurdles) {
+    box(x - 0.05, x + 0.05, 0, h, ZO - 1.2, ZO + 1.2, M.hard);
+    for (const sd of [-1, 1]) box(x - 0.07, x + 0.07, 0, h + 0.06, ZO + sd * 1.28 - 0.07, ZO + sd * 1.28 + 0.07, M.steel, { noEdge: true });   // 兩端的立柱（在有效寬度 2.4 m 之外）
+  }
   const s = W.stairs;
   const hw = s.width / 2;
   for (let i = 0; i < s.n; i++) box(s.x0 + i * ST.tread, s.x0 + (i + 1) * ST.tread, 0, s.rise * (i + 1), ZO - hw, ZO + hw, M.steel, { nxLo: s.rise * i, pxLo: NEVER });
@@ -76,12 +81,22 @@ export function buildTerrain(route) {
     if (b.nxLo < b.y1) edges.push({ x: b.x0, y: b.y1, z0: b.z0, z1: b.z1, mat: b.mat, box: b });
     if (b.pxLo < b.y1) edges.push({ x: b.x1, y: b.y1, z0: b.z0, z1: b.z1, mat: b.mat, box: b });
   }
+  // 第 6 關坡板之間的台階：橫向的稜邊。高度沿橫向會變，切成 0.3 m 一段、每段取中點的高度。
+  for (let r = 0; r <= CROSS.rows; r++) {
+    const ib = CROSS.i0 + r * CROSS.size;
+    for (let k = 0; k < 8; k++) {
+      const tm = 0.15 + 0.3 * k;
+      const ha = hCross(ib - 1e-3, tm);
+      const hb = hCross(ib + 1e-3, tm);
+      if (Math.abs(ha - hb) > 0.015) edges.push({ x: W.pitch[0] + ib, y: Math.max(ha, hb), z0: ZR - 1.2 + 0.3 * k, z1: ZR - 1.2 + 0.3 * (k + 1), mat: M.wood, box: null });
+    }
+  }
   // 20° 下坡：從平台高度降到地面
   const ramp = { x0: ST.pEnd, x1: ST.rEnd, H: ST.top, zc: ZO, hw, cos: Math.cos((s.ramp * Math.PI) / 180), sin: Math.sin((s.ramp * Math.PI) / 180), mat: M.steel, id: 1001 };
   const fields = [
     { x0: W.mud[0], x1: W.mud[1], zc: ZO, h: mudBase, top: 0.02, mat: M.mud, id: 2001, mud: true },
-    { x0: W.pitch[0], x1: W.pitch[1], zc: ZR, h: hCross, top: 0.36, mat: M.wood, id: 2002 },
-    { x0: W.gravel[0], x1: W.gravel[1], zc: ZR, h: hGravel, top: 1.02, mat: M.gravel, id: 2003 },
+    { x0: W.pitch[0], x1: W.pitch[1], zc: ZR, h: hCross, top: 0.36, mat: M.wood, id: 2002, cross: true },
+    { x0: W.gravel[0], x1: W.gravel[1], zc: ZR, h: hGravel, top: 1.1, mat: M.gravel, id: 2003 },
   ];
   const inField = (x, z) => {
     for (const f of fields) if (x >= f.x0 && x <= f.x1 && Math.abs(z - f.zc) <= 1.2) return f;
@@ -98,7 +113,7 @@ export function buildTerrain(route) {
       out.boxes.push(b);
       if (b.y1 > out.yTop) out.yTop = b.y1;
     }
-    for (const e of edges) if (out.boxes.includes(e.box)) out.edges.push(e);
+    for (const e of edges) if (e.box ? out.boxes.includes(e.box) : Math.abs(e.x - cx) < rad && cz + rad > e.z0 && cz - rad < e.z1) out.edges.push(e);
     out.ramp = cx + rad > ramp.x0 && cx - rad < ramp.x1 && Math.abs(cz - ramp.zc) < rad + hw;
     if (out.ramp) out.yTop = Math.max(out.yTop, ramp.H);
     out.fields = false;
@@ -117,7 +132,34 @@ export function buildTerrain(route) {
     let mat = 0;
     let id = 0;
     const f = cand.fields ? inField(x, z) : null;
-    if (f) {
+    if (f && f.cross) {
+      // 坡板群：頂面是 15° 斜面；坡板之間的高低差是直立的台階面（隔壁在交界處比這個點低，那一面才露出來）
+      const i = x - f.x0;
+      const t = z - f.zc + 1.2;
+      const ys = hCross(i, t);
+      if (y - r < ys) {
+        const s = i - CROSS.i0;
+        const row = Math.floor(s / CROSS.size);
+        if (s < 0 || row >= CROSS.rows) { d = ys - y + r; mat = f.mat; id = f.id; }
+        else {
+          const c = t < 1.2 ? 0 : 1;
+          const u = s - row * CROSS.size;
+          const v = t - c * 1.2;
+          const dir = crossDir(row, c);
+          let m = (ys - y) * C15 + r;
+          let ax = dir === 0 ? -S15 : dir === 2 ? S15 : 0;
+          let ay = C15;
+          let az = dir === 1 ? -S15 : dir === 3 ? S15 : 0;
+          let q;
+          if ((q = u + r) < m && y > hCross(i - u - 1e-4, t)) { m = q; ax = -1; ay = 0; az = 0; }
+          if ((q = CROSS.size - u + r) < m && y > hCross(i - u + CROSS.size + 1e-4, t)) { m = q; ax = 1; ay = 0; az = 0; }
+          if ((q = v + r) < m && y > hCross(i, t - v - 1e-4)) { m = q; ax = 0; ay = 0; az = -1; }
+          if ((q = CROSS.size - v + r) < m && y > hCross(i, t - v + CROSS.size + 1e-4)) { m = q; ax = 0; ay = 0; az = 1; }
+          // 帶面上的點不吃台階面（和方塊一樣，台階對帶面的接觸交給稜邊那一套）
+          if (!(noBox && ay === 0)) { d = m; nx = ax; ny = ay; nz = az; mat = f.mat; id = f.id; }
+        }
+      }
+    } else if (f) {
       const i = x - f.x0;
       const t = z - f.zc + 1.2;
       const ys = f.h(i, t);
@@ -189,9 +231,11 @@ export function propList(route) {
   const rnd = rng(11);
   const rocks = [];
   for (let i = 0; i < 500; i++) {
-    const a = rnd() * 20;
-    const b = 0.1 + rnd() * 2.2;
-    const r = 0.03 + rnd() * 0.05;
+    // 六成在中段的碎石堆上（塊頭大，像倒塌的瓦礫），四成散在前後的礫石鋪面上（小顆）
+    const onPile = i < 240;
+    const a = onPile ? 10 + (rnd() + rnd() - 1) * 3.8 : (rnd() < 0.5 ? 0.6 + rnd() * 5.2 : 14.2 + rnd() * 5.2);
+    const b = 0.12 + rnd() * 2.16;
+    const r = onPile ? 0.035 + rnd() * rnd() * 0.07 : 0.025 + rnd() * 0.035;
     const rot = [rnd() * 3, rnd() * 3, rnd() * 3];
     const rs = r * 0.55;                                           // 物理上當成球的等效半徑（石塊是扁的）
     rocks.push({ x: W.gravel[0] + a, y: hGravel(a, b) + rs, z: W.ZR - 1.2 + b, r, rs, rot, mass: 2600 * (4 / 3) * Math.PI * r * (r * 0.6) * (r * 1.1) });
