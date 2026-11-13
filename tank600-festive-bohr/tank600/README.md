@@ -20,7 +20,8 @@
 | `parts.json` | 零件清單（名稱、組裝層、材質、分解位移、邊界框） |
 | `web_models.bin`、`web_models.json` | 展示頁用的 TANK 三台車模型包（逐零件、含零件表、履帶可動，約 22 萬個三角形） |
 | `web_kyrover.bin`、`web_kyrover.json` | KY ROVER-01 兩個版本的模型包（擷取自 KY ROVER-01 SnapFit 頁面，約 16 萬個三角形） |
-| `ground.jpg` | 沙崙場地空拍圖（取自 KY ROVER-01 SnapFit 頁面），賽道的地面 |
+| `ground.jpg` | 沙崙場地空拍圖原圖（取自 KY ROVER-01 SnapFit 頁面） |
+| `ground_site.jpg` | 修掉照片上原有 3 輛車之後的空拍圖，賽道的地面（`viewer/tools/ground_retouch.py`） |
 | `course_summary.json` | 五台車跑沙崙賽道的七關判定（動力學模擬） |
 
 座標：X = 前進方向、Y = 左、Z = 上，原點在地面的機體中心，單位 mm（GLB 為公尺）。
@@ -65,8 +66,9 @@ TANK600 原機的規格書沒有零件層級的資料，所以它的零件表只
 - 建物：賽道旁的兩面街景立面牆、兩面大型看板牆、兩座崗亭，由空拍圖量出位置後立成 3D，模擬裡是撞不動的實體
   （`src/course.js` 的 `W.buildings`）。牆的南面貼的是照片裡那一塊立面。高度與厚度是估計值。
 - 場地物件（`src/site.js`）：樹 236 棵、路燈 32 支、紅綠燈 17 組、門架 2 座、主建築、倉庫、機房、車棚、水塔、
-  停著的車 3 輛、導向告示牌 3 面。位置是我在空拍圖上逐區放大、人工標出來的（外圍連成一片的樹帶用等距排列代替），
-  高度、樹冠大小、桿子朝向是估計值。樹幹、桿子、立柱、建物與車在模擬裡都是撞不動的實體；樹冠與橫臂不算碰撞。
+  導向告示牌 3 面。照片上原本停在場地裡的 3 輛白車已拿掉：沒有 3D 模型與碰撞體，地面圖上的車影也用周圍路面的顏色補掉
+  （`tools/ground_retouch.py`，車底下壓到的一小段標線會跟著不見；車棚底下與崗亭旁被屋頂、鋪面蓋住的車沒有另外處理）。位置是我在空拍圖上逐區放大、人工標出來的（外圍連成一片的樹帶用等距排列代替），
+  高度、樹冠大小、桿子朝向是估計值。樹幹、桿子、立柱與建物在模擬裡都是撞不動的實體；樹冠與橫臂不算碰撞。
   紅綠燈會輪流換燈號（24 秒一輪），車子不會看燈號。擋在賽道車道或迴轉路線上的 5 個物件已拿掉，路線離其餘物件最近 1.9 m。
   安全島的緣石高度沒有做；照片上原本的樹冠與桿子影像仍留在地面上。
 
@@ -123,7 +125,8 @@ python3 cad/drawings.py       # 設計圖 SVG（隱藏線消除投影）
 node cad/render_drawings.cjs  # SVG → PDF / PNG（需要 playwright + Chromium）
 python3 ../tank600r/cad/web_mesh.py   # TANK 三台車的網頁模型包 → out/web_models.bin / .json（需先跑過 ../tank600r/cad/machine.py）
 node viewer/tools/extract_kyrover.cjs <KY ROVER 頁面存檔.html>   # KY ROVER-01 模型包與空拍圖 → out/web_kyrover.*、out/ground.jpg
-python3 viewer/tools/ground_surface.py   # 空拍圖 → 路面種類格網 viewer/src/surface_data.js
+python3 viewer/tools/ground_retouch.py   # 修掉空拍圖上原有的車 → out/ground_site.jpg
+python3 viewer/tools/ground_surface.py   # 修過的空拍圖 → 路面種類格網 viewer/src/surface_data.js
 node viewer/test_dyn.mjs      # 動力學模擬的檢查與五台車七關結果
 node viewer/summary.mjs       # 五台車的七關總表 → out/course_summary.json
 cd viewer && npm install && node build.mjs   # 展示頁 → out/tank600_snapfit.html
