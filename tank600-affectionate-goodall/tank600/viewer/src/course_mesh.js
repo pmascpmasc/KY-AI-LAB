@@ -3,7 +3,7 @@
 // 會被撞動的東西（三角錐、橫桿、石塊）另外由 buildProps 建立，位置每格從模擬讀回來。
 
 import * as THREE from 'three';
-import { W, ST, hMud, hCross, hGravel } from './course.js';
+import { W, ST, hMud, hGravel, CROSS, crossDir } from './course.js';
 import { propList, CONE, BAR } from './terrain.js';
 import { SURFACE } from './surface_data.js';
 import GROUND from '../../out/ground_site.jpg';
@@ -110,44 +110,134 @@ export function buildCourse(route, label = () => {}) {
     label(name, 1, 3.8, z);
   }
 
-  // 1 跨越障礙
+  // 各關的貼圖：鍍鋅格柵（樓梯、平台、下坡）、OSB 定向纖維板（交叉坡道）、礫石
+  let seed = 7;
+  const R = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const tex = (n, draw) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = n;
+    draw(c.getContext('2d'), n);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    return t;
+  };
+  const grating = tex(64, (c, n) => { c.fillStyle = '#9aa1a6'; c.fillRect(0, 0, n, n); c.fillStyle = '#2c3135'; for (let a = 0; a < n; a += 16) for (let b = 0; b < n; b += 8) c.fillRect(a + 3, b + 2, 11, 4); });
+  const grate = (rx, ry) => { const t = grating.clone(); t.repeat.set(rx, ry); t.needsUpdate = true; return new THREE.MeshStandardMaterial({ map: t, metalness: 0.5, roughness: 0.55 }); };
+  const osb = tex(256, (c, n) => {
+    c.fillStyle = '#c9a66d'; c.fillRect(0, 0, n, n);
+    for (let k = 0; k < 1100; k++) { c.save(); c.translate(R() * n, R() * n); c.rotate(R() * Math.PI); c.fillStyle = `hsl(${30 + R() * 14}, ${36 + R() * 26}%, ${46 + R() * 28}%)`; c.fillRect(-12, -3, 10 + R() * 24, 3 + R() * 5); c.restore(); }
+  });
+  const gravelTex = tex(128, (c, n) => {
+    c.fillStyle = '#8b8a84'; c.fillRect(0, 0, n, n);
+    for (let k = 0; k < 900; k++) { const l = 34 + R() * 40; c.fillStyle = `hsl(${30 + R() * 20}, ${4 + R() * 10}%, ${l}%)`; c.beginPath(); c.ellipse(R() * n, R() * n, 1.5 + R() * 3.5, 1.2 + R() * 2.6, R() * 3, 0, 6.3); c.fill(); }
+  });
+  gravelTex.repeat.set(16, 2);
+  const UPV = new THREE.Vector3(0, 1, 0);
+  const rod = (a, b, r, m = M.steel) => {                       // 兩點之間的一支圓管
+    const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), m);
+    o.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+    o.quaternion.setFromUnitVectors(UPV, d.normalize());
+    return add(o);
+  };
+
+  // 1 跨越障礙：黃黑斜紋的橫樑（高 5／10／15／20 cm、厚 10 cm、有效寬度 2.4 m），兩端是立柱與底座
   for (const [x, h] of W.hurdles) {
     const hz = new THREE.MeshStandardMaterial({ map: hazardTex(8), roughness: 0.7 });
     add(new THREE.Mesh(new THREE.BoxGeometry(0.1, h, 2.4), [hz, hz, M.yellow, M.yellow, M.yellow, M.yellow]), `Hurdle ${h * 100}cm`).position.set(x, h / 2, ZO);
+    for (const sd of [-1, 1]) {
+      box(0.14, h + 0.06, 0.14, M.steel, x, (h + 0.06) / 2, ZO + sd * 1.28, 'Hurdle post');
+      box(0.36, 0.02, 0.3, M.steel, x, 0.01, ZO + sd * 1.3, 'Hurdle base');
+    }
     label(`${h * 100} cm`, x, h + 0.5, ZO + 1.6, true);
   }
-  // 2 泥水坑
+  // 2 泥水坑：20 m × 2.4 m、邊框 10 cm；前後是水泥的進入區與離開區
   const mudX = (W.mud[0] + W.mud[1]) / 2;
   for (const s of [-1, 1]) box(20.2, 0.1, 0.1, M.concrete, mudX, 0.05, ZO + s * 1.25);
+  for (const x of [W.mud[0] - 0.9, W.mud[1] + 0.9]) plane(1.8, 2.6, M.concrete, x, ZO, 0.004);
   field(20, 80, 10, hMud, M.mud, mudX, ZO, 'Mud');
   plane(19.8, 2.3, M.water, mudX, ZO, 0.062);
-  // 3 樓梯與平台、4 下坡
+  // 3 樓梯與平台、4 下坡：鍍鋅鋼構。踏板、平台、坡面是格柵板，兩側有側樑與扶手，底下是立柱與斜撐。
+  // 模擬裡樓梯與平台是實心的台階（履齒碰得到踢面），所以這裡踢面也封起來。
   const sw = W.stairs.width;
+  const zs = [ZO - sw / 2, ZO + sw / 2];
+  const sx0 = W.stairs.x0;
   for (let i = 0; i < W.stairs.n; i++) {
     const h = W.stairs.rise * (i + 1);
-    box(ST.tread, h, sw, M.steel, W.stairs.x0 + i * ST.tread + ST.tread / 2, h / 2, ZO, `Step ${i + 1}`);
+    box(ST.tread, 0.03, sw, [M.steel, M.steel, grate(3, 10), M.steel, M.steel, M.steel], sx0 + i * ST.tread + ST.tread / 2, h - 0.015, ZO, `Step ${i + 1}`);
+    box(0.012, W.stairs.rise, sw, M.steel, sx0 + i * ST.tread + 0.006, h - W.stairs.rise / 2, ZO, 'Riser');
   }
-  box(W.stairs.platform, ST.top, sw, M.steel, ST.px0 + W.stairs.platform / 2, ST.top / 2, ZO, 'Platform');
-  for (const s of [-1, 1]) {
-    const len = W.stairs.platform + W.stairs.n * ST.tread;
-    box(len, 0.05, 0.05, M.white, W.stairs.x0 + len / 2, 1.95, ZO + (s * sw) / 2);
-    for (let i = 0; i <= 4; i++) box(0.05, 1, 0.05, M.white, ST.px0 + i, 1.5, ZO + (s * sw) / 2);
+  box(W.stairs.platform, 0.04, sw, [M.steel, M.steel, grate(34, 10), M.steel, M.steel, M.steel], ST.px0 + W.stairs.platform / 2, ST.top - 0.02, ZO, 'Platform');
+  const rampLen = Math.hypot(ST.rampLen, ST.top);
+  const ramp = box(rampLen, 0.04, sw, [M.steel, M.steel, grate(26, 10), M.steel, M.steel, M.steel], ST.pEnd + ST.rampLen / 2, ST.top / 2 - 0.02, ZO, 'Ramp');
+  ramp.rotation.z = -Math.atan2(ST.top, ST.rampLen);
+  for (const z of zs) {
+    rod([sx0, 0.02, z], [ST.px0, ST.top - 0.06, z], 0.045);                    // 樓梯側樑
+    rod([ST.px0, ST.top - 0.07, z], [ST.pEnd, ST.top - 0.07, z], 0.045);       // 平台邊樑
+    rod([ST.pEnd, ST.top - 0.07, z], [ST.rEnd, 0.0, z], 0.045);                // 下坡邊樑
+    for (let i = 0; i <= 4; i++) {                                             // 平台：立柱從地面到扶手，每 1 m 一支
+      rod([ST.px0 + i, 0, z], [ST.px0 + i, ST.top + 1, z], 0.025);
+      if (i < 4) rod([ST.px0 + i, 0.1, z], [ST.px0 + i + 1, ST.top - 0.12, z], 0.014);
+    }
+    for (const dy of [0.5, 1]) {                                               // 扶手：上下兩道，沿樓梯、平台、下坡
+      rod([sx0, dy + 0.1, z], [ST.px0, ST.top + dy, z], 0.02, M.white);
+      rod([ST.px0, ST.top + dy, z], [ST.pEnd, ST.top + dy, z], 0.02, M.white);
+      rod([ST.pEnd, ST.top + dy, z], [ST.rEnd, dy + 0.05, z], 0.02, M.white);
+    }
+    rod([sx0, 0, z], [sx0, 1.1, z], 0.025);
+    rod([ST.rEnd, 0, z], [ST.rEnd, 1.05, z], 0.025);
+    for (const f of [0.35, 0.7]) rod([ST.pEnd + ST.rampLen * f, 0, z], [ST.pEnd + ST.rampLen * f, ST.top * (1 - f) + 1, z], 0.025);
   }
-  const tri = new THREE.Shape();
-  tri.moveTo(0, 0); tri.lineTo(0, ST.top); tri.lineTo(ST.rampLen, 0); tri.lineTo(0, 0);
-  const rampGeo = new THREE.ExtrudeGeometry(tri, { depth: sw, bevelEnabled: false });
-  rampGeo.translate(0, 0, -sw / 2);
-  const ramp = new THREE.Mesh(rampGeo, M.steel);
-  ramp.position.set(ST.pEnd, 0, ZO);
-  add(ramp, 'Ramp');
-  label('5 階 × 20 cm・35°', W.stairs.x0 + 0.7, 2.4, ZO, true);
-  label('20° 下坡', ST.pEnd + ST.rampLen / 2, 1.6, ZO + 1.2, true);
-  // 6 交叉坡道、7 礫石堆
+  for (let i = 0; i <= 4; i += 2) rod([ST.px0 + i, 0.25, zs[0]], [ST.px0 + i, 0.25, zs[1]], 0.014);
+  label('5 階 × 20 cm・35°', W.stairs.x0 + 0.7, 2.6, ZO, true);
+  label('20° 下坡', ST.pEnd + ST.rampLen / 2, 2.2, ZO + 1.2, true);
+  // 6 交叉俯仰側傾坡道：1.2 m 見方、15° 的 OSB 坡板，一塊一塊照 course.js 的排法擺（看到的和模擬用的是同一組坡板）
   const crossX = (W.pitch[0] + W.pitch[1]) / 2;
   const gravelX = (W.gravel[0] + W.gravel[1]) / 2;
-  field(20, 160, 16, hCross, M.wood, crossX, ZR, 'Crossing ramps');
+  {
+    const top = { p: [], u: [], i: [] };
+    const side = { p: [], i: [] };
+    const sz = CROSS.size;
+    for (let r = 0; r < CROSS.rows; r++) for (let c = 0; c < 2; c++) {
+      const x = W.pitch[0] + CROSS.i0 + r * sz;
+      const z = ZR - 1.2 + c * sz;
+      const d = crossDir(r, c);
+      const hgt = (u, v) => (CROSS.rise / sz) * (d === 0 ? u : d === 1 ? v : d === 2 ? sz - u : sz - v);
+      const cs = [[0, 0], [sz, 0], [sz, sz], [0, sz]];
+      const b = top.p.length / 3;
+      const ou = R(), ov = R();
+      for (const [u, v] of cs) { top.p.push(x + u, CROSS.deck + hgt(u, v), z + v); top.u.push(ou + u / 2.4, ov + v / 2.4); }
+      top.i.push(b, b + 3, b + 2, b, b + 2, b + 1);
+      for (let k = 0; k < 4; k++) {                               // 四個側面：有高度的才畫
+        const [u0, v0] = cs[k];
+        const [u1, v1] = cs[(k + 1) % 4];
+        const h0 = hgt(u0, v0), h1 = hgt(u1, v1);
+        if (h0 + h1 < 1e-6) continue;
+        const q = side.p.length / 3;
+        side.p.push(x + u0, CROSS.deck, z + v0, x + u1, CROSS.deck, z + v1, x + u1, CROSS.deck + h1, z + v1, x + u0, CROSS.deck + h0, z + v0);
+        side.i.push(q, q + 1, q + 2, q, q + 2, q + 3);
+      }
+    }
+    const mk = (o, material, name) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3));
+      if (o.u) geo.setAttribute('uv', new THREE.Float32BufferAttribute(o.u, 2));
+      geo.setIndex(o.i);
+      geo.computeVertexNormals();
+      add(new THREE.Mesh(geo, material), name);
+    };
+    mk(top, new THREE.MeshStandardMaterial({ map: osb, roughness: 0.9, side: THREE.DoubleSide }), 'Crossing ramp panels');
+    mk(side, new THREE.MeshStandardMaterial({ color: 0x6b5637, roughness: 1, side: THREE.DoubleSide }), 'Crossing ramp sides');
+    const deckTex = osb.clone();
+    deckTex.repeat.set(8, 1);
+    deckTex.needsUpdate = true;
+    plane(20, 2.4, new THREE.MeshStandardMaterial({ map: deckTex, roughness: 0.9 }), crossX, ZR, CROSS.deck - 0.002);
+  }
   for (const s of [-1, 1]) box(20.2, 0.1, 0.1, M.concrete, crossX, 0.05, ZR + s * 1.25);
-  field(20, 100, 14, hGravel, M.gravel, gravelX, ZR, 'Gravel');
+  // 7 礫石堆坡面：整條鋪礫石，中段是約 1 m 高的碎石堆，兩側是水泥矮牆
+  field(20, 100, 14, hGravel, new THREE.MeshStandardMaterial({ map: gravelTex, roughness: 1 }), gravelX, ZR, 'Gravel');
   for (const s of [-1, 1]) box(20.4, 0.6, 0.2, M.concrete, gravelX, 0.3, ZR + s * 1.3);
 
   const at = { 1: [18, ZO + 2.2], 2: [41.4, ZO + 2.2], 3: [77, ZO + 2.2], 4: [83, ZO + 2.2], 5: [110, -2], 6: [82.7, ZR - 2.2], 7: [41.4, ZR - 2.2] };

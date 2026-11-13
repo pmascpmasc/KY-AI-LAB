@@ -5,8 +5,8 @@
    "id": "std",
    "name": "原機",
    "full": "TANK600 原機",
-   "time": 364,
-   "energyWh": 15.6,
+   "time": 320,
+   "energyWh": 16.6,
    "stations": [
     {
      "n": 1,
@@ -66,24 +66,24 @@
     {
      "n": 6,
      "name": "交叉俯仰側傾坡道",
-     "status": "通過",
-     "why": "",
-     "maxPitch": 13,
-     "maxRoll": 7.3,
-     "maxSlip": 0.17,
-     "maxTorque": 38,
-     "time": 63
+     "status": "不通過",
+     "why": "仰角過大，放棄攀爬；電控箱托底；履帶打滑（最多 100%）",
+     "maxPitch": 46.2,
+     "maxRoll": 9.5,
+     "maxSlip": 1,
+     "maxTorque": 74,
+     "time": 19
     },
     {
      "n": 7,
      "name": "礫石堆坡面",
      "status": "有風險",
-     "why": "履帶打滑（最多 84%）",
-     "maxPitch": 20.7,
-     "maxRoll": 4.4,
-     "maxSlip": 0.84,
-     "maxTorque": 46,
-     "time": 69
+     "why": "履帶打滑（最多 100%）；第一次沒過，倒車再衝才過",
+     "maxPitch": 29.2,
+     "maxRoll": 7.8,
+     "maxSlip": 1,
+     "maxTorque": 64,
+     "time": 73
     }
    ]
   },
@@ -91,8 +91,8 @@
    "id": "RD",
    "name": "RD 柴油",
    "full": "TANK600-RD 柴油款",
-   "time": 438,
-   "energyWh": 31,
+   "time": 458,
+   "energyWh": 32.7,
    "stations": [
     {
      "n": 1,
@@ -152,24 +152,24 @@
     {
      "n": 6,
      "name": "交叉俯仰側傾坡道",
-     "status": "通過",
-     "why": "",
-     "maxPitch": 12.7,
-     "maxRoll": 6.8,
-     "maxSlip": 0.27,
-     "maxTorque": 68,
-     "time": 77
+     "status": "有風險",
+     "why": "傾角超過引擎允許的 30°（潤滑）；履帶打滑（最多 71%）",
+     "maxPitch": 31.3,
+     "maxRoll": 13.5,
+     "maxSlip": 0.71,
+     "maxTorque": 76,
+     "time": 74
     },
     {
      "n": 7,
      "name": "礫石堆坡面",
-     "status": "通過",
-     "why": "",
-     "maxPitch": 16.1,
-     "maxRoll": 3.1,
-     "maxSlip": 0.48,
-     "maxTorque": 70,
-     "time": 82
+     "status": "有風險",
+     "why": "履帶打滑（最多 100%）",
+     "maxPitch": 20.3,
+     "maxRoll": 5.9,
+     "maxSlip": 1,
+     "maxTorque": 67,
+     "time": 104
     }
    ]
   },
@@ -177,8 +177,8 @@
    "id": "RE",
    "name": "RE 電動",
    "full": "TANK600-RE 電動款",
-   "time": 437,
-   "energyWh": 28.5,
+   "time": 467,
+   "energyWh": 31.5,
    "stations": [
     {
      "n": 1,
@@ -238,24 +238,24 @@
     {
      "n": 6,
      "name": "交叉俯仰側傾坡道",
-     "status": "通過",
-     "why": "",
-     "maxPitch": 13.4,
-     "maxRoll": 7.2,
-     "maxSlip": 0.28,
-     "maxTorque": 68,
-     "time": 76
+     "status": "有風險",
+     "why": "履帶打滑（最多 79%）",
+     "maxPitch": 38.5,
+     "maxRoll": 13.9,
+     "maxSlip": 0.79,
+     "maxTorque": 72,
+     "time": 75
     },
     {
      "n": 7,
      "name": "礫石堆坡面",
-     "status": "通過",
-     "why": "",
-     "maxPitch": 18.3,
-     "maxRoll": 3,
-     "maxSlip": 0.78,
-     "maxTorque": 64,
-     "time": 82
+     "status": "有風險",
+     "why": "履帶打滑（最多 99%）",
+     "maxPitch": 21.4,
+     "maxRoll": 4.2,
+     "maxSlip": 0.99,
+     "maxTorque": 71,
+     "time": 112
     }
    ]
   },
@@ -263,8 +263,8 @@
    "id": "KYC",
    "name": "KY 概念",
    "full": "KY ROVER-01 原始概念",
-   "time": 612,
-   "energyWh": 22.6,
+   "time": 599,
+   "energyWh": 22,
    "stations": [
     {
      "n": 1,
@@ -324,24 +324,24 @@
     {
      "n": 6,
      "name": "交叉俯仰側傾坡道",
-     "status": "有風險",
-     "why": "履帶臂扭矩頂到上限",
-     "maxPitch": 14.9,
-     "maxRoll": 7.5,
-     "maxSlip": 0.32,
-     "maxTorque": 26,
-     "time": 78
+     "status": "不通過",
+     "why": "卡住：履帶推不過去；減速機護底罩托底；履帶打滑（最多 98%）；履帶臂扭矩頂到上限",
+     "maxPitch": 18,
+     "maxRoll": 27.6,
+     "maxSlip": 0.98,
+     "maxTorque": 104,
+     "time": 98
     },
     {
      "n": 7,
      "name": "礫石堆坡面",
-     "status": "有風險",
-     "why": "減速機護底罩托底；履帶打滑（最多 78%）；履帶臂扭矩頂到上限",
-     "maxPitch": 15.6,
+     "status": "不通過",
+     "why": "卡住：履帶推不過去；履帶打滑（最多 100%）；履帶臂扭矩頂到上限",
+     "maxPitch": 20.3,
      "maxRoll": 6.9,
-     "maxSlip": 0.78,
-     "maxTorque": 40,
-     "time": 89
+     "maxSlip": 1,
+     "maxTorque": 38,
+     "time": 62
     }
    ]
   },
@@ -349,7 +349,7 @@
    "id": "KYS",
    "name": "KY 掃描",
    "full": "KY ROVER-01 掃描建議",
-   "time": 610,
+   "time": 590,
    "energyWh": 18.5,
    "stations": [
     {
@@ -411,23 +411,23 @@
      "n": 6,
      "name": "交叉俯仰側傾坡道",
      "status": "有風險",
-     "why": "履帶臂扭矩頂到上限",
-     "maxPitch": 14.8,
-     "maxRoll": 7.6,
-     "maxSlip": 0.52,
-     "maxTorque": 28,
-     "time": 76
+     "why": "減速機護底罩托底；履帶打滑（最多 95%）；履帶臂扭矩頂到上限；第一次沒過，倒車再衝才過",
+     "maxPitch": 18.6,
+     "maxRoll": 37,
+     "maxSlip": 0.95,
+     "maxTorque": 50,
+     "time": 91
     },
     {
      "n": 7,
      "name": "礫石堆坡面",
-     "status": "有風險",
-     "why": "減速機護底罩托底；履帶打滑（最多 92%）；履帶臂扭矩頂到上限",
-     "maxPitch": 16.3,
-     "maxRoll": 5.8,
-     "maxSlip": 0.92,
-     "maxTorque": 36,
-     "time": 91
+     "status": "不通過",
+     "why": "卡住：履帶推不過去；履帶打滑（最多 100%）；履帶臂扭矩頂到上限",
+     "maxPitch": 26,
+     "maxRoll": 7.1,
+     "maxSlip": 1,
+     "maxTorque": 42,
+     "time": 60
     }
    ]
   }

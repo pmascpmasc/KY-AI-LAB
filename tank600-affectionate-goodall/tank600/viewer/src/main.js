@@ -12,6 +12,7 @@ import { CARS } from './carinfo.js';
 import { createRun } from './run.js';
 import { initDocs } from './docs.js';
 import { carGlb } from './export_glb.js';
+import { createGrab } from './grab.js';
 
 const SPEC = { cut_h: MODELS.cut_h, cut_h_model: MODELS.cut_h_model };
 const MM = 0.001;
@@ -117,6 +118,7 @@ function getCar(id) {
   const layers = model.def.layers;
   const exBox = new THREE.Box3();
   for (const p of model.parts) {
+    p.mesh.userData.part = p;                    // 點到網格時找回是哪個零件（grab.js）
     // 平鋪姿態：最薄的方向朝上、最長的方向沿著排
     const ext = [p.size.x, p.size.y, p.size.z];
     const [s, m, l] = [0, 1, 2].sort((a, b) => ext[a] - ext[b]);
@@ -222,14 +224,16 @@ function setSpin(to, dur, delay = 0) { S.spin = { a0: root.rotation.y, a1: to, t
 
 function press(act, byUser) {
   if (byUser) { S.lastInput = now(); if (S.auto) setAuto(false); }
+  grab.reset();
   ACT[act]?.();
+  showPick();
   for (const b of document.querySelectorAll('[data-act]')) b.classList.toggle('on', b.dataset.act === act);
 }
 
 function setAuto(on) {
   S.auto = on;
   $('#auto').setAttribute('aria-pressed', on);
-  if (on) { S.tourT0 = now(); S.fired = 0; if (S.mode !== 'built') ACT.assemble(); flyTo('hero', 1.2); }
+  if (on) { grab.reset(); putBack(); S.tourT0 = now(); S.fired = 0; if (S.mode !== 'built') ACT.assemble(); flyTo('hero', 1.2); }
 }
 
 function setVariant(v) {
@@ -245,6 +249,7 @@ function setVariant(v) {
 function setCar(id, byUser) {
   if (byUser) { S.lastInput = now(); if (S.auto && !run?.on) setAuto(false); }
   if (car?.id === id) return;
+  grab?.reset();
   if (car) root.remove(car.root);
   car = getCar(id);
   parts = car.parts;
@@ -429,7 +434,7 @@ function frame() {
   const t = now();
   if (S.page === 'draw' || S.page === 'files') { requestAnimationFrame(frame); return; }      // 文件分頁：3D 畫面收起來，不必畫
   if (run.on) { run.frame(t); renderer.render(scene, camera); requestAnimationFrame(frame); return; }
-  if (!S.auto && !S.still && t - S.lastInput > IDLE_BACK) setAuto(true);
+  if (!S.auto && !S.still && t - S.lastInput > IDLE_BACK && !grab.busy) setAuto(true);
   if (S.auto) {
     const tt = t - S.tourT0;
     if (tt >= TOUR) { S.tourT0 = t; S.fired = 0; }
@@ -495,6 +500,7 @@ function frame() {
   } else if (S.auto && S.mode === 'built' && !S.spin) {
     root.rotation.y += 0.0016; // 導覽時慢慢轉
   }
+  grab.update();
   controls.update();
   updateHud(cutH);
   renderer.render(scene, camera);
@@ -507,6 +513,7 @@ const PAGES = ['build', 'run', 'draw', 'files'];
 function setPage(name) {
   if (name === true) name = 'run'; else if (name === false) name = 'build';
   if (!PAGES.includes(name) || name === S.page) return;
+  grab.reset();
   const toRun = name === 'run';
   S.page = name;
   app.classList.toggle('run', toRun);
@@ -527,6 +534,40 @@ function setPage(name) {
   docs.open(name);
   resize();
 }
+
+// ---------------------------------------------------------------- 用手拿零件與整台車
+function putBack() {                               // 被拿開的零件送回原位
+  const t = now();
+  for (const p of parts) if (p.dest === 'held' && p !== grab.looking) send(p, S.mode === 'exploded' ? 'ex' : S.mode === 'flat' ? 'floor' : 'home', t, 0.5);
+}
+function showPick() {                              // 畫面上方的小卡：手上拿著什麼、怎麼放回去
+  const p = grab.looking;
+  const held = parts.some((x) => x.dest === 'held' && x !== p);
+  $('#pick').hidden = !(p || grab.car || held);
+  let name = '零件已移動';
+  let spec = '拖曳零件可以繼續移動，點一下拿到眼前細看';
+  let back = '全部放回';
+  if (p) {
+    const b = car.def.bom?.[p.meta.b];
+    p.flash = now();
+    name = b?.name ?? p.meta.name ?? p.meta.id;
+    spec = [b?.spec, b?.qty > 1 ? `全車 ${b.qty} 件` : '', '拖曳轉動・滾輪或兩指縮放'].filter(Boolean).join('｜');
+    back = '放回去';
+  } else if (grab.car) { name = '整台車已拿起'; spec = '拖曳車身可以往任何方向翻轉；點一下零件可以拿到眼前細看'; back = '放下'; }
+  $('#pickName').textContent = name;
+  $('#pickSpec').textContent = spec;
+  $('#pickBack').textContent = back;
+}
+const grab = createGrab({
+  canvas, camera, controls, root,
+  parts: () => active(),
+  carSize: () => car.size,
+  enabled: () => S.page === 'build',
+  whole: () => S.mode === 'built' && parts.every((p) => p.dest === 'home' && !p.tw),
+  tween: (p, pos, quat, dest) => { p.tw = { p0: p.mesh.position.clone(), q0: p.mesh.quaternion.clone(), p1: pos, q1: quat, t0: now(), dur: 0.45, arc: 0, ease: easeInOut, snap: false }; p.dest = dest; },
+  onChange: showPick,
+});
+$('#pickBack').addEventListener('click', () => { S.lastInput = now(); if (grab.looking) grab.unlook(); else if (grab.car) grab.setCar(false); else putBack(); showPick(); });
 
 initHud();
 run = createRun({ scene, camera, controls, root, key, floor, stage });
@@ -549,6 +590,6 @@ camera.position.copy(shot('hero').pos);
 controls.target.copy(shot('hero').tgt);
 stage.classList.add('ready');
 fromHash();
-window.SIM = { exportCar, info: () => renderer.info.render, press: (a) => press(a, true), setAuto, setVariant, setPage, setCar, run, state: S, get parts() { return parts; }, get car() { return car; },
+window.SIM = { exportCar, grab, camera, info: () => renderer.info.render, press: (a) => press(a, true), setAuto, setVariant, setPage, setCar, run, state: S, get parts() { return parts; }, get car() { return car; },
   view(p, t) { camera.position.set(...p); controls.target.set(...t); controls.update(); } };   // 測試與截圖用：直接擺鏡頭
 frame();
