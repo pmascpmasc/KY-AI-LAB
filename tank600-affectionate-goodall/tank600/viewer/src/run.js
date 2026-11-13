@@ -43,6 +43,7 @@ export function createRun({ scene, camera, controls, root, key, floor, stage }) 
     root.position.copy(R.pos);
     root.quaternion.set(st.quat[0], st.quat[1], st.quat[2], st.quat[3]);
     car.setTravel(st.travel[0], st.travel[1]);
+    if (st.arms) car.setArms(st.arms[0], st.arms[1]);
     propsView.update(sim.props);
     key.position.copy(R.pos).add(keyHome);
     key.target.position.copy(R.pos);
@@ -68,10 +69,10 @@ export function createRun({ scene, camera, controls, root, key, floor, stage }) 
     const P = car.info.P;
     const D = car.info.drive;
     const n = car.info.lim;
-    const area = 2 * L.contactLen * (car.info.track.w / 1000);                    // 兩條履帶的接地面積
+    const area = 2 * L.contactLen * car.loops.find((l) => !l.arm).w;              // 兩條（主）履帶的接地面積
     const kpa = (P.mass_kg * 9.81) / area / 1000;
     const rows = [
-      ['可攀越垂直高度（幾何）', `${(L.stepMax * 100).toFixed(1)} cm`, n.step],
+      [car.hasArms ? '履帶臂可抬到的高度' : '可攀越垂直高度（幾何）', `${(L.stepMax * 100).toFixed(1)} cm`, n.step],
       ['每側履帶推力', `額定 ${D.Frated} N／短時 ${D.Fpeak} N`, n.drive],
       ['靜態翻覆角', `後 ${(L.tipBack / DEG).toFixed(0)}°／前 ${(L.tipFwd / DEG).toFixed(0)}°／側 ${(L.tipSide / DEG).toFixed(0)}°`, '由估計重心算出'],
       ['估計重心', `前後 ${(L.cg.x * 1000).toFixed(0)} mm、高 ${(L.cg.z * 1000).toFixed(0)} mm`, n.cg],
@@ -79,6 +80,7 @@ export function createRun({ scene, camera, controls, root, key, floor, stage }) 
       ['接地壓力', `${kpa.toFixed(1)} kPa`, `${P.mass_kg} kg ÷ 接地面積 ${area.toFixed(3)} m²`],
     ];
     if (P.tilt_limit_deg) rows.push(['引擎允許傾角', `${P.tilt_limit_deg}°`, '飛濺潤滑，假設值']);
+    if (P.arms) rows.push(['履帶臂', `±${P.arms.max}°、${P.arms.rate}°/s、≤ ${P.arms.torque} N·m`, '蝸輪自鎖；超過扭矩上限就轉不動']);
     $('#limits').innerHTML = rows.map(([k, v, s]) => `<div><span>${k}</span><b>${v}</b><small>${s}</small></div>`).join('');
   }
   function table() {
@@ -96,7 +98,7 @@ export function createRun({ scene, camera, controls, root, key, floor, stage }) 
     const n = (s) => st.res.filter((r) => r.status === s).length;
     text('#verdict', st.done ? `七關結果：通過 ${n('通過')}、有風險 ${n('有風險')}、不通過 ${n('不通過')}` : st.run ? '測試進行中…' : st.t ? '已暫停' : '尚未開始');
   }
-  // 三台車總表：viewer/summary.mjs 用同一套模擬預先跑好的結果（刀盤升到最高），目前選的車那一欄加底色
+  // 五台車總表：viewer/summary.mjs 用同一套模擬預先跑好的結果（刀盤升到最高），目前選的車那一欄加底色
   function compare() {
     const C = SUMMARY.cars;
     const count = (c, s) => c.stations.filter((x) => x.status === s).length;
@@ -119,6 +121,8 @@ export function createRun({ scene, camera, controls, root, key, floor, stage }) 
     text('#tSlip', (st.slip * 100).toFixed(0));
     text('#tTq', `${(st.force[0] * r0).toFixed(0)}／${(st.force[1] * r0).toFixed(0)}`);
     text('#tContact', st.contact);
+    text('#tSurf', st.surface || '—');
+    if (st.arms) text('#tArms', `${(st.arms[0] / DEG).toFixed(0)}／${(st.arms[1] / DEG).toFixed(0)}`);
     text('#tRate', R.rate ? `${R.rate.toFixed(1)}×` : '—');
     text('#runPlay', st.done ? '重新測試' : st.run ? '暫停' : st.t ? '繼續' : '開始測試');
     table();
@@ -150,11 +154,13 @@ export function createRun({ scene, camera, controls, root, key, floor, stage }) 
   // 換車：換模擬參數，從起點重來（模型由 main.js 換好傳進來）
   function selectCar(c) {
     car = c;
-    sim = sims[c.id] ??= createDyn(c.info.P, c.info.track, c.info.drive, route, { cutH: +$('#deckH').value });
+    sim = sims[c.id] ??= createDyn(c.info.P, c.info.def, c.info.drive, route, { cutH: +$('#deckH').value });
     if (sim.limits.cutH !== +$('#deckH').value) sim.setCutH(+$('#deckH').value);
     st = sim.st;
     for (const el of document.querySelectorAll('#run [data-car]')) if (el.tagName !== 'BUTTON') el.classList.toggle('cur', el.dataset.car === c.id);
     $('.sub').textContent = '沙崙越野賽道測試';
+    $('#armStat').hidden = !c.hasArms;
+    $('#deckRow').hidden = c.hasArms;                      // KY ROVER 沒有刀盤
     $('#carNote').textContent = c.info.runNote;
     restart();
   }

@@ -1,27 +1,48 @@
-// 三台車的 3D 模型：解開 tank600r/cad/web_mesh.py 產生的模型包，一個組件一個 Group。
-// 履帶只有帶體是固定的網格；履齒與導齒用 InstancedMesh 沿履帶路徑排，setTravel() 可以讓它們跟著履帶跑，輪子跟著轉。
+// 五台車的 3D 模型，一個組件一個 Group。來源是兩個模型包：
+//   web_models   — TANK600 原機、TANK600-RD、TANK600-RE（tank600r/cad/web_mesh.py 由 CAD 轉出）
+//   web_kyrover  — KY ROVER-01 的兩個設計版本（viewer/tools/extract_kyrover.cjs 從 KY ROVER-01 SnapFit 頁面擷取）
+// 履帶的帶體是固定的網格，履齒用 InstancedMesh 沿履帶路徑排；setTravel() 讓履齒跟著履帶跑、輪子跟著轉，
+// setArms() 轉動 KY ROVER 的前後履帶臂。
 
 import * as THREE from 'three';
 import BIN from '../../out/web_models.bin';
 import META from '../../out/web_models.json';
-import { makePath, pathAt } from './track.js';
+import KBIN from '../../out/web_kyrover.bin';
+import KMETA from '../../out/web_kyrover.json';
+import { pathAt, trackLoops } from './track.js';
 
-export const MODELS = META;
 const MM = 0.001;
-let bytes = null;
-let dv = null;
-const geos = new Map();
+const KY_EN = ['CHASSIS', 'SHAFTS & BEARINGS', 'FLIPPER DRIVE', 'TRACTION DRIVE', 'POWER', 'WHEELS', 'MAIN TRACKS', 'FLIPPERS', 'ELECTRONICS', 'SHELL', 'SENSORS', 'HARNESS', 'FASTENERS'];
+const PACKS = [{ b64: BIN, quant: META.quant }, { b64: KBIN, quant: KMETA.quant }];
 
-function geometry(g) {
-  if (geos.has(g.off)) return geos.get(g.off);
-  if (!bytes) { bytes = Uint8Array.from(atob(BIN), (c) => c.charCodeAt(0)); dv = new DataView(bytes.buffer); }
-  const k = MM / META.quant;                             // 位置：int16，單位 1/quant mm → 公尺
+// 每台車的定義，整理成同一個樣子
+export const DEFS = {};
+for (const [id, c] of Object.entries(META.cars)) DEFS[id] = { ...c, id, pack: 0, armRest: 0 };
+for (const [id, c] of Object.entries(KMETA.cars)) {
+  DEFS[id] = {
+    ...c, id, pack: 1, armRest: (KMETA.arm_rest * Math.PI) / 180, axle: KMETA.ground_y,
+    size: { L: 2 * c.a + 2 * c.F + 130, W: 822, H: 443 },               // 臂放平時的全長；寬、高同原頁面
+    layers: KMETA.layers.map((zh, i) => ({ id: String(i), zh, en: KY_EN[i] })),
+    parts: c.parts.map((p) => ({ ...p, layer: String(p.layer) })),
+    bom: c.bom.map((b) => ({ ...b, layer: String(b.layer) })),
+    blade_axis: [0, 0],
+  };
+}
+export const MODELS = { cut_h: META.cut_h, cut_h_model: META.cut_h_model };
+
+const geos = new Map();
+function geometry(pack, g) {
+  const key = `${pack}:${g.off}`;
+  if (geos.has(key)) return geos.get(key);
+  const P = PACKS[pack];
+  if (!P.bytes) { P.bytes = Uint8Array.from(atob(P.b64), (c) => c.charCodeAt(0)); P.dv = new DataView(P.bytes.buffer); }
+  const k = MM / P.quant;                                // 位置：int16，單位 1/quant mm → 公尺
   const pos = new Float32Array(g.nv * 3);
   const nor = new Float32Array(g.nv * 3);
   for (let i = 0, o = g.off; i < g.nv; i++, o += 8) {
-    for (let j = 0; j < 3; j++) pos[3 * i + j] = dv.getInt16(o + 2 * j, true) * k;
-    let x = dv.getInt8(o + 6) / 127;                     // 法線：八面體編碼
-    let y = dv.getInt8(o + 7) / 127;
+    for (let j = 0; j < 3; j++) pos[3 * i + j] = P.dv.getInt16(o + 2 * j, true) * k;
+    let x = P.dv.getInt8(o + 6) / 127;                   // 法線：八面體編碼
+    let y = P.dv.getInt8(o + 7) / 127;
     const z = 1 - Math.abs(x) - Math.abs(y);
     if (z < 0) { const ox = (1 - Math.abs(y)) * (x >= 0 ? 1 : -1); y = (1 - Math.abs(x)) * (y >= 0 ? 1 : -1); x = ox; }
     const l = Math.hypot(x, y, z) || 1;
@@ -30,9 +51,9 @@ function geometry(g) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  geo.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes.buffer, g.off + g.nv * 8, g.ni), 1));
+  geo.setIndex(new THREE.BufferAttribute(new Uint16Array(P.bytes.buffer, g.off + g.nv * 8, g.ni), 1));
   geo.computeBoundingBox();
-  geos.set(g.off, geo);
+  geos.set(key, geo);
   return geo;
 }
 
@@ -43,48 +64,105 @@ function lugGeometry(def) {
   g.translate(0, 0, -def.half * MM);
   return g;
 }
+// 帶體：履帶路徑往外偏一個帶厚圍出來的環，往橫向拉出帶寬（KY ROVER 的履帶沒有現成網格，用路徑生出來）
+function bandGeometry(loop, ox, oy) {
+  const o = {};
+  const ring = (off) => {
+    const pts = [];
+    for (let s = 0; s < loop.path.L; s += 0.008) { pathAt(loop.path, s, o); pts.push(new THREE.Vector2(o.x + o.ty * off - ox, o.y - o.tx * off - oy)); }
+    return pts;
+  };
+  const shape = new THREE.Shape(ring(loop.offBand));
+  shape.holes.push(new THREE.Path(ring(0).reverse()));
+  const g = new THREE.ExtrudeGeometry(shape, { depth: loop.w, bevelEnabled: false, curveSegments: 1 });
+  g.translate(0, 0, -loop.w / 2);
+  return g;
+}
 
 // materialFor(key) 回傳該材質的母本；每個零件各自 clone，組裝到位時才能單獨閃一下。
 export function buildCar(id, materialFor) {
-  const def = META.cars[id];
-  const T = def.track;
+  const def = DEFS[id];
+  const loops = trackLoops(def);
   const root = new THREE.Group();
-  const path = makePath(T.circles.map(([x, z, r]) => [x * MM, z * MM, r * MM]));
-  const pitch = path.L / T.n;
   const belts = [];
   const wheels = [];
+  const arms = [];
+  const rest = def.armRest;
   const box = new THREE.Box3();
   const parts = def.parts.map((meta, index) => {
     const mesh = new THREE.Group();
-    box.makeEmpty();
     const kids = meta.groups.map((g) => {
-      const m = new THREE.Mesh(geometry(g), materialFor(g.mat).clone());
+      const m = new THREE.Mesh(geometry(def.pack, g), materialFor(g.mat).clone());
       m.castShadow = !m.material.transparent;
       m.receiveShadow = true;
-      box.union(m.geometry.boundingBox);
       mesh.add(m);
       return m;
     });
-    const home = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-    for (const m of kids) m.position.copy(home).negate();   // 幾何是共用的，不能直接平移，改成把網格往回推
+    box.makeEmpty();
+    for (const m of kids) box.union(m.geometry.boundingBox);
+    let home;
+    let size;
+    const loop = meta.kind === 'belt' ? loops.find((l) => l.part === meta.id) : null;
+    if (loop && !kids.length) {
+      // KY ROVER 的履帶：帶體與履齒放在一個以臂軸為原點的內層群組，內層先轉到組裝頁的臂角
+      const piv = loop.arm ? loop.arm.pivot : [0, 0];
+      const a0 = loop.arm ? loop.arm.sign * rest : 0;
+      const P = loop.path;
+      const mid = [(P.X[0] + P.X[Math.floor(P.N / 2)]) / 2 - piv[0], (P.Y[0] + P.Y[Math.floor(P.N / 2)]) / 2 - piv[1]];   // 路徑上相對兩點的中點 ≈ 履帶中心
+      home = new THREE.Vector3(piv[0] + mid[0] * Math.cos(a0) - mid[1] * Math.sin(a0), piv[1] + mid[0] * Math.sin(a0) + mid[1] * Math.cos(a0), loop.z);
+      let x0 = 1e9;
+      let x1 = -1e9;
+      let y0 = 1e9;
+      let y1 = -1e9;
+      for (let i = 0; i < P.N; i += 8) { x0 = Math.min(x0, P.X[i]); x1 = Math.max(x1, P.X[i]); y0 = Math.min(y0, P.Y[i]); y1 = Math.max(y1, P.Y[i]); }
+      size = new THREE.Vector3(x1 - x0 + 2 * loop.offTip, y1 - y0 + 2 * loop.offTip, loop.w);
+      const rubber = materialFor('rubber').clone();
+      const inner = new THREE.Group();
+      inner.position.set(piv[0] - home.x, piv[1] - home.y, 0);
+      inner.rotation.z = a0;
+      const band = new THREE.Mesh(bandGeometry(loop, piv[0], piv[1]), rubber);
+      band.castShadow = band.receiveShadow = true;
+      inner.add(band);
+      kids.push(band);
+      const im = new THREE.InstancedMesh(lugGeometry(loop.grouser), rubber, loop.n);
+      im.castShadow = im.receiveShadow = true;
+      im.frustumCulled = false;
+      inner.add(im);
+      mesh.add(inner);
+      belts.push({ loop, ox: piv[0], oy: piv[1], z: 0, sets: [{ im, off: loop.offBand, phase: loop.tipPhase }] });
+    } else if (meta.c) {
+      home = new THREE.Vector3(meta.c[0] * MM, meta.c[1] * MM, meta.c[2] * MM);   // 網格已經是相對零件中心的座標
+      size = box.getSize(new THREE.Vector3());
+    } else {
+      home = box.getCenter(new THREE.Vector3());
+      size = box.getSize(new THREE.Vector3());
+      for (const m of kids) m.position.copy(home).negate();   // 幾何是共用的，不能直接平移，改成把網格往回推
+    }
     mesh.position.copy(home);
     root.add(mesh);
-    const part = { meta, index, mesh, kids, mats: kids.map((m) => m.material), home, size };
+    const part = { meta, index, mesh, kids, mats: [...new Set(kids.map((m) => m.material))], home, size };
     if (meta.kind === 'wheel') wheels.push({ part, r: meta.r * MM, side: meta.id.endsWith('_l') ? 0 : 1 });
-    if (meta.kind === 'belt') {
-      const z = (meta.side === 'l' ? -1 : 1) * T.y * MM;
+    if (loop && meta.groups.length) {                         // TANK 系列：帶體來自模型包，履齒直接排在車體座標裡
       const mk = (lug, off, phase) => {
-        const im = new THREE.InstancedMesh(lugGeometry(lug), kids[0].material, T.n);
+        const im = new THREE.InstancedMesh(lugGeometry(lug), kids[0].material, loop.n);
         im.position.copy(home).negate();
         im.castShadow = im.receiveShadow = true;
         im.frustumCulled = false;
         mesh.add(im);
-        return { im, off: off * MM, phase };
+        return { im, off, phase };
       };
-      const sets = [mk(T.grouser, T.t, T.grouser_phase)];
-      if (T.guide) sets.push(mk(T.guide, 0, 0));
-      belts.push({ part, side: meta.side === 'l' ? 0 : 1, z, sets });
+      const sets = [mk(loop.grouser, loop.offBand, loop.tipPhase)];
+      if (loop.guide) sets.push(mk(loop.guide, 0, 0));
+      belts.push({ loop, ox: 0, oy: 0, z: loop.z, sets });
+    }
+    if (meta.arm) {
+      const front = meta.arm[0] === 'F';
+      arms.push({ part, end: front ? 0 : 1, sign: front ? 1 : -1, px: (front ? def.a : -def.a) * MM, py: def.axle * MM });
+    }
+    if (def.pack === 1) {
+      // KY ROVER 的分解位移：沿用原頁面的算法（以車身中心往外推開，電控以上的層再往上抬）
+      const L = +meta.layer;
+      part.exVec = new THREE.Vector3(home.x * 0.75, (home.y - def.axle * MM - 0.06) * 0.9 + (L >= 8 ? 0.26 : L === 0 ? -0.06 : 0.04), home.z * 1.15);
     }
     return part;
   });
@@ -94,13 +172,13 @@ export function buildCar(id, materialFor) {
   // 履帶走了 d 公尺（左、右各自）：重排履齒、轉動輪子
   function setTravel(dL, dR) {
     for (const b of belts) {
-      const d = b.side ? dR : dL;
+      const d = b.loop.side ? dR : dL;
       for (const s of b.sets) {
-        for (let i = 0; i < T.n; i++) {
-          pathAt(path, (i + s.phase) * pitch - d, o);
+        for (let i = 0; i < b.loop.n; i++) {
+          pathAt(b.loop.path, (i + s.phase) * b.loop.pitch - d, o);
           const nx = o.ty;
           const ny = -o.tx;
-          m4.set(-o.tx, nx, 0, o.x + nx * s.off, -o.ty, ny, 0, o.y + ny * s.off, 0, 0, 1, b.z, 0, 0, 0, 1);
+          m4.set(-o.tx, nx, 0, o.x + nx * s.off - b.ox, -o.ty, ny, 0, o.y + ny * s.off - b.oy, 0, 0, 1, b.z, 0, 0, 0, 1);
           s.im.setMatrixAt(i, m4);
         }
         s.im.instanceMatrix.needsUpdate = true;
@@ -108,6 +186,18 @@ export function buildCar(id, materialFor) {
     }
     for (const w of wheels) w.part.mesh.rotation.set(0, 0, -(w.side ? dR : dL) / w.r);
   }
+  // 履帶臂角（弧度，往上為正）：臂上的零件繞臂軸轉到位
+  function setArms(ff, fr) {
+    for (const a of arms) {
+      const d = a.sign * ((a.end ? fr : ff) - rest);
+      const c = Math.cos(d);
+      const s = Math.sin(d);
+      const dx = a.part.home.x - a.px;
+      const dy = a.part.home.y - a.py;
+      a.part.mesh.position.set(a.px + c * dx - s * dy, a.py + s * dx + c * dy, a.part.home.z);
+      a.part.mesh.rotation.set(0, 0, d);
+    }
+  }
   setTravel(0, 0);
-  return { id, def, root, parts, setTravel, size: { L: def.size.L * MM, W: def.size.W * MM, H: def.size.H * MM } };
+  return { id, def, root, parts, loops, setTravel, setArms, hasArms: arms.length > 0, size: { L: def.size.L * MM, W: def.size.W * MM, H: def.size.H * MM } };
 }

@@ -73,3 +73,20 @@ export function pathAt(P, s, o) {
   o.k = P.K[i];
   return o;
 }
+
+// 一台車的所有履帶圈。TANK 系列每側一圈；KY ROVER 每側三圈（主履帶＋前、後履帶臂）。
+// 物理模擬與畫面都從這裡拿：側別、路徑（履帶臂是臂水平時的路徑）、履齒數與節距、橫向位置、履齒斷面。
+// 履帶臂另外帶 arm = { end: 0 前／1 後, sign, pivot }：臂角 θ（往上為正）時，路徑繞 pivot 轉 sign·θ。
+const MM = 0.001;
+export function trackLoops(def) {
+  const src = def.tracks || ['l', 'r'].map((side) => ({ ...def.track, side, part: `belt_${side}` }));
+  return src.map((t) => {
+    const path = makePath(t.circles.map(([x, y, r]) => [x * MM, y * MM, r * MM]));
+    const n = t.n ?? Math.round((path.L + 2 * Math.PI * (t.t + t.lug / 2) * MM) / (t.lug_pitch * MM));
+    return {
+      part: t.part, side: t.side === 'l' ? 0 : 1, z: (t.side === 'l' ? -1 : 1) * t.y * MM, w: t.w * MM, path, n, pitch: path.L / n,
+      offBand: t.t * MM, offTip: (t.t + t.lug) * MM, tipPhase: t.grouser_phase ?? 0, grouser: t.grouser, guide: t.guide || null,
+      arm: t.arm ? { end: t.arm === 'F' ? 0 : 1, sign: t.arm === 'F' ? 1 : -1, pivot: [t.pivot[0] * MM, t.pivot[1] * MM] } : null,
+    };
+  });
+}

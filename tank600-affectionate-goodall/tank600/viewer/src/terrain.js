@@ -5,6 +5,7 @@
 // 座標同 course.js：x 沿車道、y 向上、z 橫向，單位 m。
 
 import { W, ST, hMud, hCross, hGravel } from './course.js';
+import { SURFACE } from './surface_data.js';
 
 // 地面材質：mu = 橡膠履帶對它的摩擦係數（假設值），rr = 鬆軟造成的額外滾動阻力係數
 export const MAT = [
@@ -13,8 +14,24 @@ export const MAT = [
   { key: 'mud', name: '濕泥', mu: 0.3, rr: 0.15 },
   { key: 'wood', name: '木板', mu: 0.5, rr: 0 },
   { key: 'gravel', name: '礫石', mu: 0.5, rr: 0.08 },
+  // 場地地面：依空拍圖分的路面種類（surface_data.js）。乾柏油抓地最好；標線油漆較滑；草地較滑且有阻力。
+  { key: 'asphalt', name: '柏油', mu: 0.8, rr: 0 },
+  { key: 'paint', name: '標線', mu: 0.55, rr: 0 },
+  { key: 'grass', name: '草地', mu: 0.45, rr: 0.06 },
+  { key: 'concrete', name: '水泥', mu: 0.65, rr: 0 },
 ];
 const M = Object.fromEntries(MAT.map((m, i) => [m.key, i]));
+
+// 地面上某一點是哪種路面（回傳 MAT 的索引）；圖以外當成草地
+const SURF = [M.asphalt, M.paint, M.grass, M.concrete];
+const cells = Uint8Array.from(atob(SURFACE.data), (c) => c.charCodeAt(0));
+export function surfaceAt(x, z) {
+  const i = Math.floor((x - SURFACE.x0) / SURFACE.cell);
+  const j = Math.floor((z - SURFACE.z0) / SURFACE.cell);
+  if (i < 0 || j < 0 || i >= SURFACE.nx || j >= SURFACE.nz) return M.grass;
+  const k = j * SURFACE.nx + i;
+  return SURF[(cells[k >> 2] >> ((k & 3) * 2)) & 3];
+}
 
 export const MUD_DEPTH = 0.05;       // 泥面到硬底的深度
 export const WATER_Y = 0.062;
@@ -45,6 +62,13 @@ export function buildTerrain() {
     box(gravelX - 10.2, gravelX + 10.2, 0, 0.6, ZR + sd * 1.3 - 0.1, ZR + sd * 1.3 + 0.1, M.hard);
     for (const z of [ZO, ZR]) box(0.925, 1.075, 0, 3, z + sd * 2 - 0.075, z + sd * 2 + 0.075, M.steel);
   }
+  // 方塊頂面朝前、朝後的稜邊（沿橫向 z）。履帶斜著搭上障礙時，是這條稜邊壓進帶面，dyn.js 會另外處理這種接觸。
+  const edges = [];
+  for (const b of boxes) {
+    if (b.bottom) continue;
+    if (b.nxLo < b.y1) edges.push({ x: b.x0, y: b.y1, z0: b.z0, z1: b.z1, mat: b.mat, box: b });
+    if (b.pxLo < b.y1) edges.push({ x: b.x1, y: b.y1, z0: b.z0, z1: b.z1, mat: b.mat, box: b });
+  }
   // 20° 下坡：從平台高度降到地面
   const ramp = { x0: ST.pEnd, x1: ST.rEnd, H: ST.top, zc: ZO, hw, cos: Math.cos((s.ramp * Math.PI) / 180), sin: Math.sin((s.ramp * Math.PI) / 180), mat: M.steel, id: 1001 };
   const fields = [
@@ -60,12 +84,14 @@ export function buildTerrain() {
   // 車附近的候選清單，每隔幾十毫秒更新一次
   function near(cx, cz, rad, out) {
     out.boxes.length = 0;
+    out.edges.length = 0;
     out.yTop = 0.001;
     for (const b of boxes) {
       if (cx + rad < b.x0 || cx - rad > b.x1 || cz + rad < b.z0 || cz - rad > b.z1) continue;
       out.boxes.push(b);
       if (b.y1 > out.yTop) out.yTop = b.y1;
     }
+    for (const e of edges) if (out.boxes.includes(e.box)) out.edges.push(e);
     out.ramp = cx + rad > ramp.x0 && cx - rad < ramp.x1 && Math.abs(cz - ramp.zc) < rad + hw;
     if (out.ramp) out.yTop = Math.max(out.yTop, ramp.H);
     out.fields = false;
@@ -74,7 +100,8 @@ export function buildTerrain() {
   }
 
   // 半徑 r 的球（r = 0 就是點）在 (x, y, z) 是否陷入地形；有的話把最深的一處寫進 hit：d = 陷入深度、n = 推出方向
-  function query(x, y, z, r, cand, hit) {
+  // noBox：不算方塊（帶面上的點用，方塊對帶面的接觸改由稜邊那一套處理）
+  function query(x, y, z, r, cand, hit, noBox) {
     if (y - r > cand.yTop) return false;
     let d = 0;
     let nx = 0;
@@ -94,8 +121,8 @@ export function buildTerrain() {
         const il = 1 / Math.sqrt(1 + hx * hx + hz * hz);
         d = (ys - y) * il + r; nx = -hx * il; ny = il; nz = -hz * il; mat = f.mat; id = f.id;
       }
-    } else if (y - r < 0) { d = r - y; mat = M.hard; id = 1; }
-    for (let k = 0; k < cand.boxes.length; k++) {
+    } else if (y - r < 0) { d = r - y; mat = surfaceAt(x, z); id = 1; }
+    for (let k = 0; !noBox && k < cand.boxes.length; k++) {
       const b = cand.boxes[k];
       if (x < b.x0 - r || x > b.x1 + r || z < b.z0 - r || z > b.z1 + r || y > b.y1 + r || y < b.y0 - r) continue;
       let m = b.y1 + r - y;
@@ -133,7 +160,7 @@ export function buildTerrain() {
   // 泥水面以下的深度（> 0 表示泡在泥水裡）
   const mudDepth = (x, y, z) => (x > W.mud[0] && x < W.mud[1] && Math.abs(z - ZO) < 1.2 ? WATER_Y - y : 0);
 
-  return { boxes, ramp, fields, near, query, mudDepth, newCand: () => ({ boxes: [], yTop: 0, ramp: false, fields: false }) };
+  return { boxes, ramp, fields, near, query, mudDepth, surfaceAt, newCand: () => ({ boxes: [], edges: [], yTop: 0, ramp: false, fields: false }) };
 }
 
 // ---------------------------------------------------------------- 可動物體

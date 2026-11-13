@@ -133,12 +133,20 @@ def r_band(side):
 
 def r_car(v, A, pack, cache):
     parts = []
+    bom = []
+    bidx = {}
     for inst, ps in A.instances().items():
         ps = [q for q in ps if not q.get("internal")]
         if not ps:
             continue
         q0 = ps[0]
         e = dict(id=inst, layer=q0["layer"], ex=list(q0["ex"] or (0, 0, 0)), rides=bool(q0.get("rides")))
+        c = A.catalog[q0["bom"]]
+        if c["bom"] not in bidx:                              # 零件表：BOM 一項一筆，展示頁的「組件說明」用
+            bidx[c["bom"]] = len(bom)
+            bom.append(dict(name=c["bom"], layer=c["layer"], qty=0, mass=c["mass"], src=c["src"], spec=c["spec"]))
+        e["b"] = bidx[c["bom"]]
+        bom[e["b"]]["qty"] += q0["qty"] or 1
         if inst.startswith("belt_"):
             e["kind"] = "belt"
             e["side"] = inst[-1]
@@ -159,7 +167,7 @@ def r_car(v, A, pack, cache):
     track = dict(circles=[list(c) for c in C.CIRC], t=C.BELT_T, lug=C.LUG_H, n=C.N_LUG, y=C.YC, w=C.BELT_W, grouser_phase=0.5,
                  grouser=dict(poly=[[-11, 0], [11, 0], [7, C.LUG_H], [-7, C.LUG_H]], half=C.BELT_W / 2),
                  guide=dict(poly=[[-13, 0], [13, 0], [9, -20], [-9, -20]], half=14))
-    return dict(size=size, layers=[dict(id=i, zh=zh, en=en) for i, zh, en in LAYERS], parts=parts, track=track, blade_axis=[0, 0],
+    return dict(size=size, layers=[dict(id=i, zh=zh, en=en) for i, zh, en in LAYERS], parts=parts, bom=bom, track=track, blade_axis=[0, 0],
                 mats={k: list(MATS[k]) for k in sorted({g["mat"] for p in parts for g in p["groups"]})})
 
 
@@ -167,10 +175,19 @@ def r_car(v, A, pack, cache):
 def std_car(pack):
     T = T0
     parts = []
+    bom = []
+    bidx = {}
     wheels = {"drive_wheel": T.TR_RR, "idler": T.TR_RF, "roller": 30.0}
     for q in T.build():
         e = dict(id=q["id"], layer=q["layer"], ex=list(q["ex"]), variant=q["variant"],
                  rides=q["layer"] in ("deck", "engine") or q["id"].startswith("link_"))
+        key = (q["layer"], q["bom"], q["variant"])
+        if key not in bidx:
+            bidx[key] = len(bom)
+            spec = q["zh"] + ("；" + q["note"] if q["note"] else "") + ("（選配）" if q["variant"] != "std" else "")
+            bom.append(dict(name=q["bom"], layer=q["layer"], qty=0, mass=0, src="", spec=spec))
+        e["b"] = bidx[key]
+        bom[e["b"]]["qty"] += q["qty"]
         shape = q["shape"]
         if q["id"] in ("belt_l", "belt_r"):
             band = T.prof_xz(T.hull_wp(T.TR_RR + T.BELT_T, T.TR_RF + T.BELT_T), T.BELT_Y0, T.BELT_Y1).cut(
@@ -189,7 +206,9 @@ def std_car(pack):
                  y=(T.BELT_Y0 + T.BELT_Y1) / 2, w=T.BELT_W, grouser_phase=0.0,
                  grouser=dict(poly=[[-7, 0], [7, 0], [7, T.LUG_H], [-7, T.LUG_H]], half=(T.BELT_W - 10) / 2), guide=None)
     spec = json.loads((OUT / "parts.json").read_text())["spec"]
-    return dict(size=dict(L=spec["L"], W=spec["W"], H=spec["H"]), layers=[dict(id=i, zh=zh, en=en) for i, zh, en in T.LAYERS], parts=parts, track=track,
+    for b in bom:
+        b["qty"] = max(1, b["qty"])
+    return dict(size=dict(L=spec["L"], W=spec["W"], H=spec["H"]), layers=[dict(id=i, zh=zh, en=en) for i, zh, en in T.LAYERS], parts=parts, bom=bom, track=track,
                 blade_axis=[T.ENG_X, 0], mats={k: list(v) for k, v in T.COLORS.items()})
 
 
