@@ -29,6 +29,7 @@ export function surfaceAt(x, z) {
   const i = Math.floor((x - SURFACE.x0) / SURFACE.cell);
   const j = Math.floor((z - SURFACE.z0) / SURFACE.cell);
   if (i < 0 || j < 0 || i >= SURFACE.nx || j >= SURFACE.nz) return M.grass;
+  for (const b of W.buildings) if (x >= b.img[0] && x <= b.img[2] && z >= b.img[1] && z <= b.img[3]) return M.concrete;   // 建物在照片上佔的那一塊：實際是鋪面
   const k = j * SURFACE.nx + i;
   return SURF[(cells[k >> 2] >> ((k & 3) * 2)) & 3];
 }
@@ -62,6 +63,8 @@ export function buildTerrain() {
     box(gravelX - 10.2, gravelX + 10.2, 0, 0.6, ZR + sd * 1.3 - 0.1, ZR + sd * 1.3 + 0.1, M.hard);
     for (const z of [ZO, ZR]) box(0.925, 1.075, 0, 3, z + sd * 2 - 0.075, z + sd * 2 + 0.075, M.steel);
   }
+  // 賽道旁的建物：立面牆、看板牆、崗亭，都是撞不動的實體
+  for (const b of W.buildings) box(b.x0, b.x1, 0, b.h, b.z0, b.z1, M.concrete, { nxLo: NEVER, pxLo: NEVER });
   // 方塊頂面朝前、朝後的稜邊（沿橫向 z）。履帶斜著搭上障礙時，是這條稜邊壓進帶面，dyn.js 會另外處理這種接觸。
   const edges = [];
   for (const b of boxes) {

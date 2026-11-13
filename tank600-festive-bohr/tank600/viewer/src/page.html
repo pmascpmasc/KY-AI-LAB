@@ -96,6 +96,8 @@ tr.more small { white-space: normal; }
 .pill[data-s="fail"] { color: var(--paper); background: var(--fail); border-color: var(--fail); }
 .pill[data-s="run"] { color: var(--live); border-color: var(--live); }
 .hint { font-size: 11.5px; color: var(--muted); }
+.cmp { min-width: 500px; }   /* 五台車五欄：面板太窄時這張表自己橫向捲動 */
+.cmp td:nth-child(2) { white-space: nowrap; }
 .cmp th.cur, .cmp td.cur { background: var(--live-soft); }
 .cmp th.cur { color: var(--ink); font-weight: 700; }
 .limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 14px; }

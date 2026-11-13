@@ -47,6 +47,38 @@ export function buildCourse(route, label = () => {}) {
   );
   line.computeLineDistances();
   g.add(line);
+  // 賽道旁的建物：照片上它們是平貼在地上的影像，這裡立成 3D（模擬裡是撞不動的實體）。
+  // 牆的南面貼上照片裡那一塊立面；地上原本的影像用路面色蓋掉。
+  const wallMat = mat(9409430, { roughness: 0.9 });
+  const pave = mat(9211795, { roughness: 1 });
+  for (const b of W.buildings) {
+    const [ix0, iz0, ix1, iz1] = b.img;
+    const cover = plane(ix1 - ix0, iz1 - iz0, pave, (ix0 + ix1) / 2, (iz0 + iz1) / 2, 0.004);
+    cover.name = 'Building pad';
+    const w = b.x1 - b.x0;
+    const d = b.z1 - b.z0;
+    let face = wallMat;
+    if (b.kind === 'wall') {
+      const t = photo.clone();                      // 同一張空拍圖，只取這面牆的範圍
+      t.repeat.set((ix1 - ix0) / SURFACE.w, (iz1 - iz0) / SURFACE.d);
+      t.offset.set((ix0 - SURFACE.x0) / SURFACE.w, 1 - (iz1 - SURFACE.z0) / SURFACE.d);
+      t.needsUpdate = true;
+      face = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 });
+    }
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, b.h, d), b.kind === 'wall' ? [wallMat, wallMat, wallMat, wallMat, face, wallMat] : [M.white, M.white, M.white, M.white, mat(2982779), M.white]);
+    m.position.set((b.x0 + b.x1) / 2, b.h / 2, (b.z0 + b.z1) / 2);
+    add(m, b.name);
+    if (b.kind === 'wall') {
+      for (let x = b.x0 + 1.2; x < b.x1; x += (w - 2.4) / 9) {    // 背面的斜撐與立柱
+        const strut = box(0.12, b.h * 0.95, 0.12, M.steel, x, b.h * 0.42, b.z0 - 1.3);
+        strut.rotation.x = -0.36;
+        box(0.3, 0.25, 0.5, M.concrete, x, 0.125, b.z0 - 2.7);
+      }
+      label(b.name, (b.x0 + b.x1) / 2, b.h + 0.8, b.z0, true);
+    } else {
+      box(w + 0.4, 0.12, d + 0.4, M.white, (b.x0 + b.x1) / 2, b.h + 0.06, (b.z0 + b.z1) / 2);   // 屋簷
+    }
+  }
   plane(76, 1.4, M.bypass, 50, ZO + 3, 0.02);
   plane(66, 1.4, M.bypass, 62, ZR - 3, 0.02);
 
