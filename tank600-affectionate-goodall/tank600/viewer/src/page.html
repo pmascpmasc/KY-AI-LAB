@@ -207,7 +207,7 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
   #run, #info { border-top: 0; border-left: 1px solid var(--line); padding-left: 18px; }
   #info, #app:not(.info) #info { position: static; display: flex; box-shadow: none; }
   #app.run #info, #app.doc #info, #infoBtn, #infoClose { display: none; }
-  #stage { grid-template: "head head" auto ". cards" 1fr "dock dock" auto / minmax(0, 1fr) 212px; padding-block: 22px 18px; column-gap: 20px; }
+  #stage { grid-template: "head head" auto ". cards" minmax(0, 1fr) "dock dock" auto / minmax(0, 1fr) 212px; padding-block: 22px 18px; column-gap: 20px; }
   #bom { display: none; }
   #bom ol { flex-direction: column; gap: 0; }
   #bom li { display: grid; grid-template-columns: 22px 1fr auto; gap: 2px 8px; align-items: baseline; padding-block: 7px; border-top: 1px solid var(--line); }
@@ -218,7 +218,7 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
   #bom li b { font: 500 11px var(--text); font-variant-numeric: tabular-nums; color: var(--muted); }
   #bom li.done b { color: var(--live); }
   #bom u { grid-column: 2 / -1; height: 2px; }
-  #cards { flex-direction: column; align-self: center; overflow: visible; }
+  #cards { flex-direction: column; align-self: center; max-height: 100%; overflow-y: auto; scrollbar-width: thin; }   /* 放不下時這一欄自己捲，不把下面的按鈕擠出畫面 */
   .card { flex: none; }
   .acts { display: flex; justify-content: center; align-items: center; }
   .acts button { min-width: 104px; }
@@ -227,6 +227,15 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
   .acts button:nth-of-type(2), .acts button:nth-of-type(3) { order: -1; }
   .opts { justify-content: center; }
   .note { flex: 0 1 auto; }
+}
+/* 視窗不夠高時（例如筆電把顯示比例放大）：規格卡只留數字、手機版收起規格卡與註記，下面的動作鈕才不會被擠出畫面 */
+@media (min-width: 900px) and (max-height: 770px) {
+  .card { padding-block: 4px; }
+  .card strong { font-size: 15px; margin-block: 1px 0; }
+  .card p { display: none; }
+}
+@media (max-width: 899px) and (max-height: 640px) {
+  #cards, .note { display: none; }
 }
 </style>
 <div id="app">
