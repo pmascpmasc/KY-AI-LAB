@@ -1,5 +1,5 @@
 // 把展示頁打包成單一離線 HTML：three.js、模型 (GLB)、零件清單與字型都在檔案裡。
-// node build.mjs  ->  ../out/tank600_snapfit.html（完整文件）與 dist/page.html（發佈用片段）
+// node build.mjs  ->  ../out/shalun_ky_rover.html（完整文件）與 dist/page.html（發佈用片段）
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -34,5 +34,5 @@ const embedded = (page.match(/data:[\w.+-]+\/[\w.+-]+;base64,/g) || []).filter((
 if (embedded.length) throw new Error(`發佈版仍內嵌檔案，公開分享會被擋：${[...new Set(embedded)].join(' ')}`);
 mkdirSync(resolve(ROOT, 'dist'), { recursive: true });
 writeFileSync(resolve(ROOT, 'dist/page.html'), page);
-writeFileSync(resolve(ROOT, '../out/tank600_snapfit.html'), full);
-console.log(`tank600_snapfit.html ${(full.length / 1024).toFixed(0)} KB`);
+writeFileSync(resolve(ROOT, '../out/shalun_ky_rover.html'), full);
+console.log(`shalun_ky_rover.html ${(full.length / 1024).toFixed(0)} KB`);
