@@ -68,8 +68,8 @@ class Sheet:
         da = f' stroke-dasharray="{dash}"' if dash else ""
         self.add(f'<path d="{d}" fill="none" stroke="{col}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"{da}/>')
 
-    def arrow(self, x, y, ang, col="#111"):
-        a, L, Wd = math.radians(ang), 2.2, 0.38
+    def arrow(self, x, y, ang, col="#111", L=2.2, Wd=0.38):
+        a = math.radians(ang)
         p1 = (x - L * math.cos(a) + Wd * math.sin(a), y - L * math.sin(a) - Wd * math.cos(a))
         p2 = (x - L * math.cos(a) - Wd * math.sin(a), y - L * math.sin(a) + Wd * math.cos(a))
         self.add(f'<path d="M{x:.2f},{y:.2f} L{p1[0]:.2f},{p1[1]:.2f} L{p2[0]:.2f},{p2[1]:.2f} Z" fill="{col}"/>')
