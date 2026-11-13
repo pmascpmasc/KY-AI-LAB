@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { W, ST, hMud, hCross, hGravel } from './course.js';
 import { propList, CONE, BAR } from './terrain.js';
 import { SURFACE } from './surface_data.js';
-import GROUND from '../../out/ground.jpg';
+import GROUND from '../../out/ground_site.jpg';
 import { siteObjects } from './site.js';
 
 export function buildCourse(route, label = () => {}) {

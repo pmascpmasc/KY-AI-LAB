@@ -1,4 +1,4 @@
-"""把沙崙場地空拍圖（out/ground.jpg）分成路面種類，給動力學模擬決定地面的摩擦係數。
+"""把沙崙場地空拍圖（out/ground.jpg，先用 ground_retouch.py 修掉原有的車）分成路面種類，給動力學模擬決定地面的摩擦係數。
 
 python3 viewer/tools/ground_surface.py  ->  viewer/src/surface_data.js
 
@@ -12,12 +12,14 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from ground_retouch import load
+
 ROOT = Path(__file__).resolve().parents[2]
 W_M, D_M = 255.6, 117.2            # 地面圖的實際大小
 CX, CZ = 44.2, 22.2                # 中心位置（x 沿車道、z 橫向）
 CELL = 0.25
 
-im = np.asarray(Image.open(ROOT / "out" / "ground.jpg").convert("RGB")).astype(np.int16)
+im = load().astype(np.int16)                 # 和場景地面同一張修過的圖；車以外的像素和原圖相同
 r, g, b = im[..., 0], im[..., 1], im[..., 2]
 mx, mn = im.max(axis=2), im.min(axis=2)
 cls = np.full(r.shape, 3, np.uint8)
@@ -43,7 +45,7 @@ packed = (flat[0::4] | (flat[1::4] << 2) | (flat[2::4] << 4) | (flat[3::4] << 6)
 share = np.bincount(grid.ravel(), minlength=4) / grid.size
 out = ROOT / "viewer" / "src" / "surface_data.js"
 out.write_text(
-    "// 由 viewer/tools/ground_surface.py 從 out/ground.jpg 產生，不要手改。\n"
+    "// 由 viewer/tools/ground_surface.py 從 out/ground.jpg（修掉原有的車之後）產生，不要手改。\n"
     "// 沙崙場地空拍圖的路面種類格網：每格 2 bit（0 柏油、1 標線、2 草地、3 其他），一列一列由 z 小到大、x 小到大。\n"
     f"export const SURFACE = {{ x0: {CX - W_M / 2}, z0: {CZ - D_M / 2}, cell: {CELL}, nx: {nx}, nz: {nz}, w: {W_M}, d: {D_M}, cx: {CX}, cz: {CZ},\n"
     f"  data: '{base64.b64encode(packed.tobytes()).decode()}' }};\n")

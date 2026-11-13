@@ -98,7 +98,7 @@ if (!ids.length || args.includes('--props')) {
   const site = T.site;
   const cols = siteColliders(site);
   const gap = Math.min(...cols.map((q) => Math.min(...route.path.map((p) => Math.hypot(Math.max(q[0] - p[0], 0, p[0] - q[1]), Math.max(q[4] - p[1], 0, p[1] - q[5]))))));
-  check('場地物件都在：樹、路燈、紅綠燈、門架、車、建物', site.trees.length > 200 && site.lamps.length > 25 && site.signals.length > 12 && site.gantries.length === 2 && site.cars.length === 3, `樹 ${site.trees.length}、路燈 ${site.lamps.length}、紅綠燈 ${site.signals.length}、碰撞體 ${cols.length}`);
+  check('場地物件都在：樹、路燈、紅綠燈、門架、建物；照片上原有的車已拿掉', site.trees.length > 200 && site.lamps.length > 25 && site.signals.length > 12 && site.gantries.length === 2 && site.cars.length === 0, `樹 ${site.trees.length}、路燈 ${site.lamps.length}、紅綠燈 ${site.signals.length}、碰撞體 ${cols.length}`);
   check('路線離所有場地物件至少 1.2 m（車身半寬約 0.5 m）', gap > 1.2, `最近 ${gap.toFixed(2)} m`);
   const tr = site.trees[0];
   T.near(tr.x, tr.z, 1, cand);
