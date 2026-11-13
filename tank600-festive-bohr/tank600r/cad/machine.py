@@ -54,6 +54,7 @@ def build_control(A, v):
             spec="48 V 30 A 無刷伺服驅動器，CAN 匯流排，STO 安全輸入", dims={"外形": "120×76×38", "安裝孔": "108×64"})
     put(A, "主接觸器", L, E.contactor(), "cont", P(-574, 91), mass=0.45, src="採購", spec="直流接觸器 500 A／900 VDC 級，線圈 24 V", dims={"本體": "Ø54×66", "端子": "M8×2"})
     put(A, "主保險絲座", L, E.anl_fuse(), "anl", P(-574, -6), mass=0.2, src="採購", spec="ANL 保險絲 100 A + 絕緣座，M8 螺柱", dims={"外形": "110×44×36"})
+    put(A, "推桿換向繼電器模組", L, E.relay_module(), "rly", P(-574, -99), mass=0.09, src="採購", spec="24 V 雙刀雙擲繼電器 ×3（左、右推桿升降與互鎖），光耦隔離輸入", dims={"外形": "70×50×22"})
     put(A, "DIN 軌道組（端子台＋安全繼電器）", L, E.din_group(), "din", P(-486, 195, 0), mass=0.6, src="採購",
         spec="35 mm DIN 軌道；彈片式端子台 ×10；雙通道安全繼電器（急停 → STO／接觸器）", dims={"軌道長": 105, "端子台": "5.2×10"})
     put(A, "慣性量測單元", L, E.imu(), "imu", P(-486, 105), mass=0.06, src="採購", spec="9 軸 IMU，USB／RS-232，400 Hz", dims={"外形": "57×42×23.5"})
@@ -131,6 +132,15 @@ def build_power(A, v):
 
 
 # ------------------------------------------------------------------ 線束與油管（示意走線）
+COMP_ZH = {"jet": "Jetson", "drvL": "左驅動器", "drvR": "右驅動器", "cont": "主接觸器", "anl": "主保險絲座", "pre": "預充電模組", "imu": "IMU", "fb": "保險絲盒", "rt": "無線模組",
+           "lb": "光達介面盒", "din": "端子台／安全繼電器", "d24": "DC-DC 24 V", "d12": "DC-DC 12 V", "can": "USB-CAN", "rc": "遙控接收機", "rly": "推桿繼電器模組"}
+ENDS = {"pw_bat_pos": "電池正極 → 主保險絲座", "pw_bat_neg": "電池負極 → 負極端子台", "sg_estop": "急停開關 → 安全繼電器", "sg_rc": "遙控接收機 → Jetson",
+        "mt_pwr_L": "左驅動器 U/V/W → 左行走馬達", "mt_pwr_R": "右驅動器 U/V/W → 右行走馬達", "mt_sig_L": "左驅動器 → 左馬達編碼器／煞車", "mt_sig_R": "右驅動器 → 右馬達編碼器／煞車",
+        "act_l": "推桿繼電器模組 → 左推桿", "act_r": "推桿繼電器模組 → 右推桿", "sn_lidar": "光達介面盒 → VLP-16", "sn_zed": "Jetson USB 3.0 → ZED 2",
+        "sn_ant1": "無線模組 → 天線 1", "sn_ant2": "無線模組 → 天線 2", "sn_beacon": "保險絲盒 F1 → 警示燈", "sn_led": "保險絲盒 F1 → LED 燈條",
+        "bl_bat": "電池正極 → 刀盤控制器", "bl_motor": "刀盤控制器 U/V/W → 刀盤馬達", "bl_charge": "充電座 → 電池", "en_start": "啟動電池 + → 啟動馬達 B",
+        "en_gnd": "啟動電池 − → 引擎本體", "en_stop": "端子台 → 熄火電磁閥", "en_dyn": "整流調壓器 → 升壓充電器", "en_chg": "升壓充電器 → 緩衝電池"}
+
 def build_harness(A, v):
     L = "harness"
     p = A.ports
@@ -140,14 +150,18 @@ def build_harness(A, v):
     def up(a, z):
         return (a[0], a[1], z)
 
-    def run(key, bom, mat, d, pts, spec, kgm=0.08):
+    A.wires = []
+
+    def run(key, bom, mat, d, pts, spec, kgm=0.08, ends=""):
         ln = sum(math.dist(a, b) for a, b in zip(pts, pts[1:])) / 1000
+        A.wires.append(dict(key=key, bom=bom, mat=mat, d=d, length=round(ln, 2), ends=ends or ENDS.get(key, "")))
         A.comp(bom, L, [(wire([tuple(q) for q in pts], d), mat)], key, mass=round(ln * kgm, 3), src="採購", spec=spec, dims={"線徑": d, "長": f"約 {ln:.2f} m"}, qty=1)
 
     def box_link(key, bom, mat, d, a, b, spec, dz=0.0, kgm=0.04):
         """箱內兩個端子之間：先升到走線高度，走 X 再走 Y。"""
         z = ZB + dz
-        run(key, bom, mat, d, [p[a], up(p[a], z), (p[b][0], p[a][1], z), up(p[b], z), p[b]], spec, kgm)
+        nm = lambda t: COMP_ZH.get(t.split(".")[0], t.split(".")[0])
+        run(key, bom, mat, d, [p[a], up(p[a], z), (p[b][0], p[a][1], z), up(p[b], z), p[b]], spec, kgm, ends=f"{nm(a)} → {nm(b)}")
 
     f = [p[f"box.f{i}"] for i in range(4)]
     g = [p[f"box.g{i}"] for i in range(8)]
@@ -167,6 +181,7 @@ def build_harness(A, v):
     box_link("pw_d24", "配電線 14 AWG", "wred", 4, "fb.f5", "d24.in_p", "", 10)
     box_link("pw_d12", "配電線 14 AWG", "wred", 4, "fb.f6", "d12.in_p", "", 4)
     box_link("pw_jet", "Jetson 電源線", "wblack", 4, "d12.out_p", "jet.dc", "12 V 雙芯線 + 5.5×2.5 DC 插頭", -6)
+    box_link("pw_rly", "配電線 14 AWG", "wred", 4, "d24.out_p", "rly.in", "", -2)
     # --- 訊號
     box_link("sg_eth", "乙太網路線", "wblue", 5, "jet.eth", "rt.lan1", "Cat.6 藍色", -12)
     box_link("sg_lb", "乙太網路線", "wblue", 5, "rt.lan2", "lb.eth", "", -18)
@@ -193,7 +208,7 @@ def build_harness(A, v):
     # --- 推桿、感測器：經前壁固定頭沿縱樑往前
     for s, y, gl in (("l", TL, f[3]), ("r", TR, f[0])):
         t = p[f"act_{s}"]
-        run(f"act_{s}", "推桿電源線", "wblack", 5, [p["din.t3"], up(p["din.t3"], ZB + 88), (gl[0] - 30, gl[1], ZB + 88), (gl[0] - 30, gl[1], gl[2]), gl, (gl[0] + 20, y, TZ + 6), (t[0], y, TZ + 6), (t[0], t[1], TZ + 30), t],
+        run(f"act_{s}", "推桿電源線", "wblack", 5, [p[f"rly.out_{s}"], up(p[f"rly.out_{s}"], ZB + 88), (gl[0] - 30, gl[1], ZB + 88), (gl[0] - 30, gl[1], gl[2]), gl, (gl[0] + 20, y, TZ + 6), (t[0], y, TZ + 6), (t[0], t[1], TZ + 30), t],
             "2 芯 16 AWG 黑色護套線，24 V", 0.06)
     lc = p["lidar.cable"]
     run("sn_lidar", "光達纜線", "wblack", 8, [p["lb.lidar"], (p["lb.lidar"][0], p["lb.lidar"][1], ZB), (f[0][0] - 30, f[0][1], ZB), (f[0][0] - 30, f[0][1], f[0][2]), f[0], (f[0][0] + 30, TR + 8, TZ + 14), (380, TR + 8, TZ + 14),
