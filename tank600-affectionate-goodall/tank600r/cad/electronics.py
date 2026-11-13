@@ -180,6 +180,17 @@ def precharge():
     return [(res, "gold"), (lugs, "stainless"), (relay, "blue"), (rpins, "brass")], {"a": (-34, 0, 7), "b": (34, 0, 7), "coil": (8, 42, 31)}
 
 
+def relay_module():
+    """推桿換向繼電器模組 70×50：兩組雙刀雙擲繼電器（左右推桿升／降），綠色 PCB、藍色繼電器。"""
+    pcb = cut(box(-35, 35, -25, 25, 5, 6.6), *[cyl_z(x, y, 1.6, 4, 8) for x in (-31, 31) for y in (-21, 21)])
+    posts = compound(*[cyl_z(x, y, 2.5, 0, 5) for x in (-31, 31) for y in (-21, 21)])
+    relays = compound(*[box(x - 9.5, x + 9.5, -6, 23, 6.6, 22) for x in (-22, 0, 22)][:2], box(13, 31, -6, 23, 6.6, 22))
+    term = compound(box(-33, 3, -24, -12, 6.6, 17), box(7, 33, -24, -12, 6.6, 17))
+    led = compound(*[cyl_z(x, -8, 1.3, 6.6, 8) for x in (-22, 0, 22)])
+    ports = {"in": (-25, -18, 17), "out_l": (-8, -18, 17), "out_r": (20, -18, 17), "ctl": (30, 0, 8)}
+    return [(pcb, "pcb"), (posts, "brass"), (relays, "blue"), (term, "termgreen"), (led, "estop")], ports
+
+
 def control_box(lx=300, ly=544, h_base=108, h_lid=48):
     """電控箱：灰色聚碳酸酯底座 + 透明上蓋 + 鋁安裝板；側面電纜固定頭。原點在底面中心。"""
     base = cut(rbox(-lx / 2, lx / 2, -ly / 2, ly / 2, 0, h_base, 14), rbox(-lx / 2 + 4, lx / 2 - 4, -ly / 2 + 4, ly / 2 - 4, 4, h_base + 1, 10))

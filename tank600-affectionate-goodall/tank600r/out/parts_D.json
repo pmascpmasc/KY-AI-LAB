@@ -275,7 +275,7 @@
    0.95,
    0,
    0.08,
-   0.28
+   0.18
   ],
   "glass": [
    0.06,
@@ -465,10 +465,10 @@
  "sim": {
   "name": "TANK600-RD 柴油款",
   "variant": "D",
-  "mass_kg": 201.2,
+  "mass_kg": 201.3,
   "cg": [
-   -18.4,
-   0.8,
+   -18.7,
+   0.6,
    220.5
   ],
   "cg_ride_frac": 0.279,
@@ -973,6 +973,17 @@
    }
   },
   {
+   "bom": "推桿換向繼電器模組",
+   "layer": "ctrl",
+   "qty": 1,
+   "mass": 0.09,
+   "src": "採購",
+   "spec": "24 V 雙刀雙擲繼電器 ×3（左、右推桿升降與互鎖），光耦隔離輸入",
+   "dims": {
+    "外形": "70×50×22"
+   }
+  },
+  {
    "bom": "DIN 軌道組（端子台＋安全繼電器）",
    "layer": "ctrl",
    "qty": 1,
@@ -1356,7 +1367,7 @@
   {
    "bom": "配電線 14 AWG",
    "layer": "harness",
-   "qty": 3,
+   "qty": 4,
    "mass": 0.01,
    "src": "採購",
    "spec": "14 AWG 紅色，接觸器後 → 保險絲盒",
@@ -1489,12 +1500,12 @@
    "bom": "推桿電源線",
    "layer": "harness",
    "qty": 2,
-   "mass": 0.054,
+   "mass": 0.069,
    "src": "採購",
    "spec": "2 芯 16 AWG 黑色護套線，24 V",
    "dims": {
     "線徑": 5,
-    "長": "約 0.89 m"
+    "長": "約 1.15 m"
    }
   },
   {
@@ -3900,6 +3911,76 @@
    "internal": null
   },
   {
+   "id": "rly_0",
+   "inst": "rly",
+   "bom": "推桿換向繼電器模組",
+   "layer": "ctrl",
+   "mat": "pcb",
+   "ex": [
+    -460,
+    0,
+    420
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "rly_1",
+   "inst": "rly",
+   "bom": "推桿換向繼電器模組",
+   "layer": "ctrl",
+   "mat": "brass",
+   "ex": [
+    -460,
+    0,
+    420
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "rly_2",
+   "inst": "rly",
+   "bom": "推桿換向繼電器模組",
+   "layer": "ctrl",
+   "mat": "blue",
+   "ex": [
+    -460,
+    0,
+    420
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "rly_3",
+   "inst": "rly",
+   "bom": "推桿換向繼電器模組",
+   "layer": "ctrl",
+   "mat": "termgreen",
+   "ex": [
+    -460,
+    0,
+    420
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "rly_4",
+   "inst": "rly",
+   "bom": "推桿換向繼電器模組",
+   "layer": "ctrl",
+   "mat": "estop",
+   "ex": [
+    -460,
+    0,
+    420
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
    "id": "din_0",
    "inst": "din",
    "bom": "DIN 軌道組（端子台＋安全繼電器）",
@@ -5860,7 +5941,7 @@
    "internal": null
   },
   {
-   "id": "engint_302",
+   "id": "engint_307",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -5874,7 +5955,7 @@
    "internal": "曲軸"
   },
   {
-   "id": "engint_303",
+   "id": "engint_308",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -5888,7 +5969,7 @@
    "internal": "連桿"
   },
   {
-   "id": "engint_304",
+   "id": "engint_309",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -5902,7 +5983,7 @@
    "internal": "活塞"
   },
   {
-   "id": "engint_305",
+   "id": "engint_310",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -5916,7 +5997,7 @@
    "internal": "活塞銷"
   },
   {
-   "id": "engint_306",
+   "id": "engint_311",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -5930,7 +6011,7 @@
    "internal": "活塞環（氣環 ×2、油環 ×1）"
   },
   {
-   "id": "engint_307",
+   "id": "engint_312",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -5944,7 +6025,7 @@
    "internal": "缸套"
   },
   {
-   "id": "engint_308",
+   "id": "engint_313",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -5958,7 +6039,7 @@
    "internal": "汽缸墊片"
   },
   {
-   "id": "engint_309",
+   "id": "engint_314",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -5972,7 +6053,7 @@
    "internal": "進氣門"
   },
   {
-   "id": "engint_310",
+   "id": "engint_315",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -5986,7 +6067,7 @@
    "internal": "進氣門彈簧與彈簧座"
   },
   {
-   "id": "engint_311",
+   "id": "engint_316",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6000,7 +6081,7 @@
    "internal": "進氣門搖臂"
   },
   {
-   "id": "engint_312",
+   "id": "engint_317",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6014,7 +6095,7 @@
    "internal": "進氣門推桿與挺桿"
   },
   {
-   "id": "engint_313",
+   "id": "engint_318",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6028,7 +6109,7 @@
    "internal": "排氣門"
   },
   {
-   "id": "engint_314",
+   "id": "engint_319",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6042,7 +6123,7 @@
    "internal": "排氣門彈簧與彈簧座"
   },
   {
-   "id": "engint_315",
+   "id": "engint_320",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6056,7 +6137,7 @@
    "internal": "排氣門搖臂"
   },
   {
-   "id": "engint_316",
+   "id": "engint_321",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6070,7 +6151,7 @@
    "internal": "排氣門推桿與挺桿"
   },
   {
-   "id": "engint_317",
+   "id": "engint_322",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6084,7 +6165,7 @@
    "internal": "凸輪軸與正時齒輪（含噴射泵凸輪）"
   },
   {
-   "id": "engint_318",
+   "id": "engint_323",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6098,7 +6179,7 @@
    "internal": "曲軸正時齒輪"
   },
   {
-   "id": "engint_319",
+   "id": "engint_324",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6112,7 +6193,7 @@
    "internal": "下主軸承"
   },
   {
-   "id": "engint_320",
+   "id": "engint_325",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6126,7 +6207,7 @@
    "internal": "上主軸承"
   },
   {
-   "id": "engint_321",
+   "id": "engint_326",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6140,7 +6221,7 @@
    "internal": "飛輪（含風扇葉片、齒圈、磁鐵）"
   },
   {
-   "id": "engint_322",
+   "id": "engint_327",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6154,7 +6235,7 @@
    "internal": "發電線圈"
   },
   {
-   "id": "engint_323",
+   "id": "engint_328",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6168,7 +6249,7 @@
    "internal": "手拉啟動盤"
   },
   {
-   "id": "engint_324",
+   "id": "engint_329",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6182,7 +6263,7 @@
    "internal": "機油泵與濾網"
   },
   {
-   "id": "engint_325",
+   "id": "engint_330",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6355,6 +6436,20 @@
    "bom": "Jetson 電源線",
    "layer": "harness",
    "mat": "wblack",
+   "ex": [
+    0,
+    0,
+    590
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "pw_rly",
+   "inst": "pw_rly",
+   "bom": "配電線 14 AWG",
+   "layer": "harness",
+   "mat": "wred",
    "ex": [
     0,
     0,

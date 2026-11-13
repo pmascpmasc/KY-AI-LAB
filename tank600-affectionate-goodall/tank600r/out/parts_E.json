@@ -275,7 +275,7 @@
    0.95,
    0,
    0.08,
-   0.28
+   0.18
   ],
   "glass": [
    0.06,
@@ -465,11 +465,11 @@
  "sim": {
   "name": "TANK600-RE 電動款",
   "variant": "E",
-  "mass_kg": 192.6,
+  "mass_kg": 192.7,
   "cg": [
-   21.1,
-   1.3,
-   215.5
+   20.8,
+   1.2,
+   215.6
   ],
   "cg_ride_frac": 0.119,
   "track": {
@@ -973,6 +973,17 @@
    }
   },
   {
+   "bom": "推桿換向繼電器模組",
+   "layer": "ctrl",
+   "qty": 1,
+   "mass": 0.09,
+   "src": "採購",
+   "spec": "24 V 雙刀雙擲繼電器 ×3（左、右推桿升降與互鎖），光耦隔離輸入",
+   "dims": {
+    "外形": "70×50×22"
+   }
+  },
+  {
    "bom": "DIN 軌道組（端子台＋安全繼電器）",
    "layer": "ctrl",
    "qty": 1,
@@ -1254,7 +1265,7 @@
   {
    "bom": "配電線 14 AWG",
    "layer": "harness",
-   "qty": 3,
+   "qty": 4,
    "mass": 0.01,
    "src": "採購",
    "spec": "14 AWG 紅色，接觸器後 → 保險絲盒",
@@ -1387,12 +1398,12 @@
    "bom": "推桿電源線",
    "layer": "harness",
    "qty": 2,
-   "mass": 0.054,
+   "mass": 0.069,
    "src": "採購",
    "spec": "2 芯 16 AWG 黑色護套線，24 V",
    "dims": {
     "線徑": 5,
-    "長": "約 0.89 m"
+    "長": "約 1.15 m"
    }
   },
   {
@@ -3762,6 +3773,76 @@
    "internal": null
   },
   {
+   "id": "rly_0",
+   "inst": "rly",
+   "bom": "推桿換向繼電器模組",
+   "layer": "ctrl",
+   "mat": "pcb",
+   "ex": [
+    -460,
+    0,
+    420
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "rly_1",
+   "inst": "rly",
+   "bom": "推桿換向繼電器模組",
+   "layer": "ctrl",
+   "mat": "brass",
+   "ex": [
+    -460,
+    0,
+    420
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "rly_2",
+   "inst": "rly",
+   "bom": "推桿換向繼電器模組",
+   "layer": "ctrl",
+   "mat": "blue",
+   "ex": [
+    -460,
+    0,
+    420
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "rly_3",
+   "inst": "rly",
+   "bom": "推桿換向繼電器模組",
+   "layer": "ctrl",
+   "mat": "termgreen",
+   "ex": [
+    -460,
+    0,
+    420
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "rly_4",
+   "inst": "rly",
+   "bom": "推桿換向繼電器模組",
+   "layer": "ctrl",
+   "mat": "estop",
+   "ex": [
+    -460,
+    0,
+    420
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
    "id": "din_0",
    "inst": "din",
    "bom": "DIN 軌道組（端子台＋安全繼電器）",
@@ -5307,6 +5388,20 @@
    "bom": "Jetson 電源線",
    "layer": "harness",
    "mat": "wblack",
+   "ex": [
+    0,
+    0,
+    590
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "pw_rly",
+   "inst": "pw_rly",
+   "bom": "配電線 14 AWG",
+   "layer": "harness",
+   "mat": "wred",
    "ex": [
     0,
     0,
