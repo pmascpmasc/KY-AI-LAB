@@ -551,6 +551,7 @@ export function createDyn(P, T, D, route, opts = {}) {
     let vT = flat ? cfg.vMax : cur?.n === 2 ? cfg.vMud : cfg.vObstacle;
     if (ctl.boost && !flat) vT = Math.min(cfg.vMax, cfg.vObstacle * 2.2);
     if (st.s > route.total - 1.4) vT = Math.min(vT, 0.3);
+    if (st.s >= route.total - 0.6) vT = 0;                 // 過終點線：煞停
 
     // 前視點
     const Ld = clamp(0.7 + 0.9 * Math.abs(v), 0.7, 1.8);
@@ -584,7 +585,10 @@ export function createDyn(P, T, D, route, opts = {}) {
 
     st.mode = back ? '倒車重試' : flat ? '巡航' : cur?.n === 2 ? '泥地慢行' : pitch > 8 * DEG ? '攀爬' : pitch < -8 * DEG ? '下行' : '越野';
     judge(dtc, pitch, R, up);
-    if (st.s >= route.total - 0.6) { st.done = true; st.run = false; st.mode = '抵達終點'; for (const tr of veh.tracks) tr.uRef = 0; }
+    if (st.s >= route.total - 0.6) {
+      st.mode = '抵達終點';
+      if (Math.abs(v) < 0.03) { st.done = true; st.run = false; for (const tr of veh.tracks) tr.uRef = 0; }
+    }
   }
 
   function judge(dtc, pitch, R, up) {

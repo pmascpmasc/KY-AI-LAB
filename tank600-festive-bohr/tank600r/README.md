@@ -36,7 +36,6 @@
 | `TANK600RD.step`、`TANK600RE.step` | CAD 組立檔（AP214，含零件名稱與顏色） |
 | `TANK600RD.glb`、`TANK600RE.glb` | 網格檔（glTF 2.0，公尺、Y 向上） |
 | `parts_D.json`、`parts_E.json` | 零件清單（名稱、層、材質、數量、質量、規格、尺寸） |
-| `web_mesh.bin`、`web_mesh.json` | 網頁展示用的輕量網格（兩款共用零件只存一份，約 20 萬個三角形），給 `../tank600/` 展示頁的賽道模式用 |
 | `compare.json` | 柴油／電動比較表與計算假設 |
 | `course_result.json`、`sim_D.json`、`sim_E.json` | 賽道模擬結果與模擬用的車輛參數 |
 
@@ -90,7 +89,9 @@
 | 7 | 礫石堆坡面 | 通過（俯仰 17.1°） | 通過（俯仰 18.1°） | |
 
 賽道的尺寸與路線沿用 `../tank600/` 展示頁裡的沙崙越野賽道（依 NCAIR 簡報），正式規格以主辦單位公告為準。
-兩款車也已加進 `../tank600/` 展示頁的賽道模式，可以和原機切換著跑，判定與上表相同。
+上表是設計階段的準靜態幾何分析（圖冊 R-X02 也是這份）。兩款車也已加進 `../tank600/` 展示頁的組裝頁與賽道模式，
+展示頁用的是剛體動力學模擬（履帶會動、會打滑、會卡住），判定方式不同但結論一致：
+電動款七關全過，柴油款第 1、3 關因引擎傾角判為有風險。詳見 `../tank600/README.md`。
 
 ## 已驗證與未驗證
 
@@ -123,7 +124,7 @@ python3 cad/check.py D E                 # 尺寸、行程、干涉檢查
 python3 cad/check_engine.py              # 引擎內部干涉檢查
 node sim/run_course.mjs                  # 賽道模擬 → course_result.json
 python3 cad/compare.py                   # 柴油／電動比較 → compare.json
-python3 cad/web_mesh.py 0.5 0.5          # 網頁用輕量網格；之後到 ../tank600 跑 node viewer/summary.mjs 與 node viewer/build.mjs
+python3 cad/web_mesh.py                  # 三台車的網頁模型包 → ../tank600/out/web_models.*；之後到 ../tank600 跑 node viewer/summary.mjs 與 node viewer/build.mjs
 python3 blender/build_scene.py           # Blender 場景與彩現圖（--no-render 只存檔）
 python3 cad/drawings.py                  # 圖冊各頁 SVG → out/sheets/
 node cad/render_pdf.cjs                  # 合併成 PDF（需 Playwright＋Chromium）
