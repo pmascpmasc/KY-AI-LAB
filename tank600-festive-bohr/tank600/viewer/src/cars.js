@@ -12,3 +12,24 @@ export const DRIVE = {
   RD: { ...COMMON, vMax: 1.194, vObstacle: 0.25, rDrive: 0.095, Frated: 758, Fpeak: 1895, Ppeak: 2500, mBelt: 30 },
   RE: { ...COMMON, vMax: 1.194, vObstacle: 0.25, rDrive: 0.095, Frated: 758, Fpeak: 1895, Ppeak: 2500, mBelt: 30 },
 };
+
+// KY ROVER-01：48 V 400 W 伺服（1.27 N·m／3000 rpm）× 總速比 48:1，輪上連續約 52 N·m（零件表所載），
+//            主動輪節圓半徑 95.5 mm → 推力額定 545 N；短時取 2.5 倍 = 1360 N（假設）；3000 rpm → 0.63 m/s，巡航取 0.6。
+DRIVE.KYC = DRIVE.KYS = { ...COMMON, vMax: 0.6, vObstacle: 0.25, vMud: 0.35, rDrive: 0.0955, Frated: 545, Fpeak: 1360, Ppeak: 1000, mBelt: 20 };
+
+// KY ROVER-01 的模擬參數：由模型包裡的尺寸與估計質量組出來（c = web_kyrover.json 裡的一個版本）。
+// 車腹離地 70 mm、減速機護底罩 39 mm、履帶臂上限（轉速 55°/s、±70°、致動器輸出 ≤ 180 N·m）都取自 KY ROVER-01 頁面。
+export function kyParams(c) {
+  const { a, F } = c;
+  return {
+    name: `KY ROVER-01 ${c.label}`, mass_kg: c.mass, cg: [c.cg[0], -c.cg[2], c.cg[1]], cg_ride_frac: 0,
+    belly: [
+      { name: '車腹', pts: [[-a - 150, 70], [a + 160, 70]], y: 150, rides: false },
+      { name: '減速機護底罩', pts: [[a - 75, 39], [a + 75, 39]], y: 60, rides: false },
+      { name: '減速機護底罩', pts: [[-a - 75, 39], [-a + 75, 39]], y: 60, rides: false },
+    ],
+    grade_spec_deg: 45, v_max: 0.6, cut_h_model: 80, tilt_limit_deg: null, size_h: 443, size_w: 822,
+    step_max_mm: Math.round(105 + F * Math.sin((70 * Math.PI) / 180)),
+    arms: { a, F, rest: 25, max: 70, rate: 55, torque: 180, rRoot: 105, rTip: 65.5, gauge: 290 },
+  };
+}

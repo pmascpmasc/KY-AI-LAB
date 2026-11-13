@@ -39,13 +39,34 @@ body { background: var(--paper); color: var(--ink); font-family: var(--text); ov
 #app.run #bom, #app.run #cards, #app.run #dock, #app.run #count { display: none; }
 
 /* 沙崙賽道測試面板 */
-#run { min-width: 0; min-height: 0; overflow-y: auto; background: var(--paper); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px;
+#run, #info { min-width: 0; min-height: 0; overflow-y: auto; background: var(--paper); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px;
   padding-block: 14px 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-#run > * { flex-shrink: 0; }  /* 面板內容不被 flex 壓扁，超出時整欄捲動 */
-#run h2 { margin: 0; font: 700 15px var(--text); }
-#run h3 { margin: 4px 0 0; font: 600 11px var(--text); letter-spacing: .09em; color: var(--muted); text-transform: uppercase; }
-#run .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-#run button, #run select { min-height: 36px; font-size: 13px; padding-inline: 12px; border-color: var(--line); }
+:is(#run, #info) > * { flex-shrink: 0; }  /* 面板內容不被 flex 壓扁，超出時整欄捲動 */
+:is(#run, #info) h2 { margin: 0; font: 700 15px var(--text); }
+:is(#run, #info) h3 { margin: 4px 0 0; font: 600 11px var(--text); letter-spacing: .09em; color: var(--muted); text-transform: uppercase; }
+:is(#run, #info) .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+:is(#run, #info) button, #run select { min-height: 36px; font-size: 13px; padding-inline: 12px; border-color: var(--line); }
+/* 組件說明：手機上是從下面蓋上來的一張面板，按「組件說明」才出現；寬螢幕固定在右邊 */
+#info { position: fixed; inset: 42% 0 0 0; z-index: 6; box-shadow: 0 -6px 24px rgba(23, 31, 31, .12); padding-bottom: max(24px, env(safe-area-inset-bottom, 0px)); }
+#app:not(.info) #info, #app.run #info { display: none; }
+#info .row { justify-content: space-between; }
+#bomList { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+#bomList details { border-bottom: 1px solid var(--line); }
+#bomList summary { display: grid; grid-template-columns: 24px 1fr auto; gap: 6px; align-items: baseline; padding: 8px 2px; cursor: pointer; list-style: none; }
+#bomList summary::-webkit-details-marker { display: none; }
+#bomList summary:focus-visible { outline: 2px solid var(--live); outline-offset: -2px; }
+#bomList .ln { font: 600 11px var(--display); color: var(--muted); }
+#bomList .lt { font-weight: 700; font-size: 13.5px; }
+#bomList .lc { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#bomList details.cur .lt { color: var(--live); }
+#bomList .part { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; width: 100%; min-height: 0; text-align: left; background: none; border: 0; border-top: 1px dashed var(--line); border-radius: 0; padding: 7px 2px 7px 30px; }
+#bomList .part:hover, #bomList .part.on { background: var(--live-soft); }
+#bomList .pn { font-weight: 600; font-size: 13px; }
+#bomList .pq { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+#bomList .ps { grid-column: 1 / -1; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.src { font-style: normal; font-size: 10.5px; margin-left: 6px; padding: 0 5px; border-radius: 3px; border: 1px solid currentColor; font-weight: 400; }
+.src.buy { color: var(--live); }
+.src.make { color: var(--warn); }
 #run select { font-family: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 4px; }
 #run label { font-size: 12px; color: var(--muted); }
 #run button.primary { background: var(--red); border-color: var(--red); color: var(--red-ink); font-weight: 700; min-width: 108px; }
@@ -129,10 +150,12 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
 .note { flex: 1 1 220px; min-width: 0; font-size: 10.5px; line-height: 1.4; color: var(--muted); }
 
 @media (min-width: 900px) {
-  #app.run { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(340px, 430px); }
-  #run { border-top: 0; border-left: 1px solid var(--line); padding-left: 18px; }
-  #stage { grid-template: "head head head" auto "bom . cards" 1fr "dock dock dock" auto / 232px minmax(0, 1fr) 212px; padding-block: 22px 18px; column-gap: 20px; }
-  #bom { align-self: center; }
+  #app, #app.run { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(340px, 430px); }
+  #run, #info { border-top: 0; border-left: 1px solid var(--line); padding-left: 18px; }
+  #info, #app:not(.info) #info { position: static; display: flex; box-shadow: none; }
+  #app.run #info, #infoBtn, #infoClose { display: none; }
+  #stage { grid-template: "head head" auto ". cards" 1fr "dock dock" auto / minmax(0, 1fr) 212px; padding-block: 22px 18px; column-gap: 20px; }
+  #bom { display: none; }
   #bom ol { flex-direction: column; gap: 0; }
   #bom li { display: grid; grid-template-columns: 22px 1fr auto; gap: 2px 8px; align-items: baseline; padding-block: 7px; border-top: 1px solid var(--line); }
   #bom li i, #bom li span, #bom li b { display: block; }
@@ -186,15 +209,33 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
       <button data-car="std" aria-pressed="true">TANK600 原機</button>
       <button data-car="RD" aria-pressed="false">RD 柴油款</button>
       <button data-car="RE" aria-pressed="false">RE 電動款</button>
+      <button data-car="KYC" aria-pressed="false">KY 概念</button>
+      <button data-car="KYS" aria-pressed="false">KY 掃描</button>
     </div>
     <div class="opts">
       <button id="auto" aria-pressed="true">AUTO 自動導覽</button>
       <button id="variant" aria-pressed="false">前端：<b>保險桿</b></button>
+      <button id="infoBtn" aria-pressed="false">組件說明</button>
       <button id="goRun">開上沙崙賽道 →</button>
       <p class="note" id="carNote0">參考模型：外形 920×980×420 mm 與割草寬度 540 mm 取自規格書，其餘尺寸由照片推定。</p>
     </div>
   </footer>
 </div>
+<aside id="info" aria-label="組件說明">
+  <div class="row">
+    <h2>組件說明</h2>
+    <button id="infoClose">關閉</button>
+  </div>
+  <div class="stat">
+    <div><b id="iMass">—</b><span>估計質量 kg</span></div>
+    <div><b id="iCg">—</b><span>估計重心 mm（前後／離地）</span></div>
+    <div><b id="iDims">—</b><span>長×寬×高 mm</span></div>
+    <div><b id="iParts">—</b><span>組件數</span></div>
+  </div>
+  <h3>零件表（點一列在模型上標出）</h3>
+  <div id="bomList"></div>
+  <div class="rnote"><p id="iNote"></p></div>
+</aside>
 <aside id="run" hidden aria-label="沙崙賽道模擬測試">
   <div class="row">
     <button id="backBuild">← 回到組裝</button>
@@ -204,6 +245,8 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
     <button data-car="std" aria-pressed="true">TANK600 原機</button>
     <button data-car="RD" aria-pressed="false">RD 柴油款</button>
     <button data-car="RE" aria-pressed="false">RE 電動款</button>
+    <button data-car="KYC" aria-pressed="false">KY 概念</button>
+    <button data-car="KYS" aria-pressed="false">KY 掃描</button>
   </div>
   <div class="row">
     <button class="primary" id="runPlay">開始測試</button>
@@ -212,8 +255,8 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
     <select id="mult"><option value="1">1×</option><option value="4" selected>4×</option><option value="8">8×</option><option value="16">16×</option></select>
   </div>
   <div class="row">
-    <label for="deckH">刀盤</label>
-    <select id="deckH"><option value="150" selected>升到最高 150 mm</option><option value="80">80 mm</option><option value="30">最低 30 mm</option></select>
+    <span class="row" id="deckRow"><label for="deckH">刀盤</label>
+    <select id="deckH"><option value="150" selected>升到最高 150 mm</option><option value="80">80 mm</option><option value="30">最低 30 mm</option></select></span>
     <button id="chase" aria-pressed="true">跟車</button>
     <button id="lblToggle" aria-pressed="true">標籤</button>
   </div>
@@ -227,12 +270,14 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
     <div><b id="tSlip">0</b><span>履帶打滑 %</span></div>
     <div><b id="tTq">0／0</b><span>鏈輪扭矩 左／右 N·m</span></div>
     <div><b id="tContact">履帶</b><span>觸地件</span></div>
+    <div><b id="tSurf">—</b><span>路面</span></div>
+    <div id="armStat"><b id="tArms">—</b><span>履帶臂 前／後 °</span></div>
     <div><b id="tRate">—</b><span>實際播放倍率</span></div>
   </div>
   <h3>七關紀錄</h3>
   <p class="verdict" id="verdict">尚未開始</p>
   <div class="tbl"><table><thead><tr><th>關</th><th>項目</th><th>判定</th><th>用時</th></tr></thead><tbody id="stn"></tbody></table></div>
-  <h3>三台車總表</h3>
+  <h3>五台車總表</h3>
   <p class="hint">同一套模擬預先跑好的結果（刀盤升到 150 mm）；要看過程，選車後按「開始測試」。</p>
   <div class="tbl"><table class="cmp"><thead><tr id="cmpHead"></tr></thead><tbody id="cmp"></tbody></table></div>
   <h3>這台車的能力上限</h3>
@@ -241,10 +286,11 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
     <p>賽道尺寸與配置沿用 KY ROVER-01 頁面的沙崙越野賽道（依 NCAIR 簡報），正式規格以主辦單位賽前公告為準。</p>
     <p>這是剛體動力學模擬：車體有質量與慣性，履齒是一顆顆跟著履帶走的接觸點，對地面有正向力與會黏會滑的摩擦；馬達追目標帶速，出力有扭矩與功率上限。車子靠前視點追路線自己開，推不動會打滑或停下，重心過了支撐點會翻。</p>
     <p>場上的三角錐、橫桿、礫石堆上的石塊都會被撞動；泥坑有硬底，濕滑且有額外阻力。橫桿、樓梯、坡道、路緣是固定的。</p>
+    <p>地面是沙崙場地的空拍圖（取自 KY ROVER-01 頁面）。模擬依圖上的顏色把地面分成柏油、標線（斑馬線、車道線）、草地，摩擦係數各不相同：柏油 0.8、標線油漆 0.55、草地 0.45 且有額外阻力。照片是斜拍的，所以這是「圖上看到什麼就當成什麼」，不是測量過的地圖。</p>
     <p>不通過：卡住（倒車再衝一次仍過不去）、翻覆或偏離車道，之後由場務把車移到下一關。有風險：過得去，但車腹托底、履帶長時間打滑、馬達頂到短時上限、要重試才過、碰到三角錐，或傾角超過柴油引擎的允許值。</p>
-    <p>仍是簡化的地方：車體與地面都當成剛體，履帶沒有張力與變形，沒有懸吊；摩擦係數是假設值（硬地 0.6、鋼板與木板 0.5、礫石 0.5、濕泥 0.3）；礫石只有表面的石塊會動，泥巴沒有流體行為。</p>
+    <p>仍是簡化的地方：車體與地面都當成剛體，履帶沒有張力與變形，沒有懸吊；摩擦係數是假設值（柏油 0.8、標線 0.55、草地 0.45、橫桿 0.6、鋼板與木板 0.5、礫石 0.5、濕泥 0.3；階緣卡進履齒時用 1.2）；礫石只有表面的石塊會動，泥巴沒有流體行為。</p>
     <p id="carNote"></p>
-    <p>TANK600-RD、RE 是為這條賽道改的參考設計：梯形履帶、前惰輪抬高、自主巡航感測與運算，兩款只差割草動力與能源。</p>
+    <p>TANK600-RD、RE 是為這條賽道改的參考設計：梯形履帶、前惰輪抬高、自主巡航感測與運算，兩款只差割草動力與能源。KY ROVER-01 是有前後履帶臂的越障車，兩個版本差在軸距與臂長。</p>
   </div>
 </aside>
 </div>

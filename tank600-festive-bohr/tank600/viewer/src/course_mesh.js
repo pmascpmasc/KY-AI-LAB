@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { W, ST, hMud, hCross, hGravel } from './course.js';
 import { propList, CONE, BAR } from './terrain.js';
+import { SURFACE } from './surface_data.js';
+import GROUND from '../../out/ground.jpg';
 
 export function buildCourse(route, label = () => {}) {
   const g = new THREE.Group();
@@ -32,16 +34,21 @@ export function buildCourse(route, label = () => {}) {
   };
   const { ZO, ZR } = W;
 
-  plane(700, 500, M.grass, 44, 0, -0.012);
-  for (const z of [ZO, ZR]) plane(W.L + 2, W.laneW, M.lane, W.L / 2, z, -0.004);       // 兩條車道
+  // 地面：沙崙場地的空拍圖（柏油路面、斑馬線與車道標線），位置與大小同 KY ROVER-01 頁面；外圍是草地。
+  // 模擬裡的路面種類（surface_data.js）就是從這張圖分出來的，所以看到的和車子壓到的是同一張圖。
+  plane(700, 500, M.grass, 44, 22, -0.06);
+  const photo = new THREE.TextureLoader().load(GROUND);
+  photo.colorSpace = THREE.SRGBColorSpace;
+  photo.anisotropy = 8;
+  plane(SURFACE.w, SURFACE.d, new THREE.MeshStandardMaterial({ map: photo, roughness: 1 }), SURFACE.cx, SURFACE.cz, -0.01);
   const line = new THREE.Line(
     new THREE.BufferGeometry().setFromPoints(route.path.filter((_, i) => i % 4 === 0).map((p) => new THREE.Vector3(p[0], 0.03, p[1]))),
     new THREE.LineDashedMaterial({ color: 15910144, dashSize: 1.2, gapSize: 0.8 }),
   );
   line.computeLineDistances();
   g.add(line);
-  plane(76, 1.4, M.bypass, 50, ZO + 3, 0.002);
-  plane(66, 1.4, M.bypass, 62, ZR - 3, 0.002);
+  plane(76, 1.4, M.bypass, 50, ZO + 3, 0.02);
+  plane(66, 1.4, M.bypass, 62, ZR - 3, 0.02);
 
   for (const [z, name, color] of [[ZO, '起點', 13194268], [ZR, '終點', 3108786]]) {
     box(0.15, 3, 0.15, M.steel, 1, 1.5, z - 2);

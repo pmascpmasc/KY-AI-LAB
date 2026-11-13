@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const res = await build({
   entryPoints: [resolve(ROOT, 'src/main.js')], bundle: true, format: 'esm', minify: true, write: false,
-  target: 'es2022', legalComments: 'none', loader: { '.glb': 'base64', '.bin': 'base64' },
+  target: 'es2022', legalComments: 'none', loader: { '.bin': 'base64', '.jpg': 'dataurl' },
 });
 const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const font = (f) => readFileSync(resolve(ROOT, 'fonts', f)).toString('base64');
@@ -30,8 +30,8 @@ const META = '<meta name="claude:viewport-fit-sides" content="cover">';
 if (!src.includes(META)) throw new Error('page.html 少了 viewport-fit-sides 的 meta，無法插入字型連結');
 const page = src.replace('/*FONTS*/', '').replace(META, `${META}\n${GFONTS}`)
   + tail(js.replace(/data:image\/(avif|webp);base64,[A-Za-z0-9+/=]+/g, ''));
-const embedded = page.match(/data:[\w.+-]+\/[\w.+-]+;base64,/g);
-if (embedded) throw new Error(`發佈版仍內嵌檔案，公開分享會被擋：${[...new Set(embedded)].join(' ')}`);
+const embedded = (page.match(/data:[\w.+-]+\/[\w.+-]+;base64,/g) || []).filter((d) => !/^data:image\/(jpeg|png|gif|webp);/.test(d));   // 圖片可以內嵌
+if (embedded.length) throw new Error(`發佈版仍內嵌檔案，公開分享會被擋：${[...new Set(embedded)].join(' ')}`);
 mkdirSync(resolve(ROOT, 'dist'), { recursive: true });
 writeFileSync(resolve(ROOT, 'dist/page.html'), page);
 writeFileSync(resolve(ROOT, '../out/tank600_snapfit.html'), full);

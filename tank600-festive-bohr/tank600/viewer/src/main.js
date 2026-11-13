@@ -1,12 +1,13 @@
 // TANK600 — snapfit 概念的單頁展示：零件散落在地 → SNAPFIT 逐層組裝 → 分解轉盤 → 復位。
-// 三台車可以切換：TANK600 原機、TANK600-RD 柴油款、TANK600-RE 電動款（模型包見 models.js）。
+// 五台車可以切換：TANK600 原機、TANK600-RD 柴油款、TANK600-RE 電動款、KY ROVER-01 的兩個設計版本（模型包見 models.js）。
+// 右側（手機上是可收合的面板）是「組件說明」：依組裝層列出零件的名稱、數量、規格與來源，點一列會在模型上標出來。
 // 放著不動會自動導覽 24.5 秒；任何點按交給使用者，25 秒沒動作再交回導覽。
 // 「開上沙崙賽道」切到 run.js 的動力學模擬。
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { MODELS, buildCar } from './models.js';
+import { MODELS, DEFS, buildCar } from './models.js';
 import { CARS } from './carinfo.js';
 import { createRun } from './run.js';
 
@@ -95,11 +96,15 @@ const now = () => performance.now() / 1000;
 
 const matCache = {};
 function materialFor(id) {
-  const table = MODELS.cars[id].mats;
+  const table = DEFS[id].mats;
   if (id === 'std') return (k) => (matCache[`s:${k}`] ??= new THREE.MeshPhysicalMaterial({ color: new THREE.Color().setRGB(...table[k], THREE.SRGBColorSpace), ...STD_MATS[k] }));
-  return (k) => (matCache[`r:${k}`] ??= (() => {
-    const [r, g, b, metalness, roughness, a] = table[k];
-    return new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace), metalness, roughness, transparent: a < 1, opacity: a, depthWrite: a >= 0.5 });
+  const ns = DEFS[id].pack ? 'k' : 'r';                    // 兩台 KY 共用一套材質，RD／RE 共用一套
+  return (k) => (matCache[`${ns}:${k}`] ??= (() => {
+    if (!table[k]) return new THREE.MeshStandardMaterial({ color: 0x222325, roughness: 0.9 });   // 履帶橡膠
+    const [r, g, b, metalness, roughness, a, glow] = table[k];
+    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace), metalness, roughness, transparent: a < 1, opacity: a, depthWrite: a >= 0.5 });
+    if (glow) { m.emissive.copy(m.color); m.emissiveIntensity = glow; m.userData.glow = glow; }   // 燈條、指示燈
+    return m;
   })());
 }
 
@@ -119,12 +124,14 @@ function getCar(id) {
     if (det < 0) e[2 * 3 + m] = -1;
     const flatQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().set(e[0], e[1], e[2], 0, e[3], e[4], e[5], 0, e[6], e[7], e[8], 0, 0, 0, 0, 1));
     Object.assign(p, {
-      layer: layers.findIndex((x) => x.id === p.meta.layer), ex: p.home.clone().add(cadVec(p.meta.ex)), flatQ, foot: [ext[l], ext[m], ext[s]], flat: new THREE.Vector3(),
-      tw: null, dest: 'home', flash: -1e9, lit: false, rides: !!p.meta.rides, spins: p.meta.kind === 'blade', variant: p.meta.variant ?? 'std',
+      layer: layers.findIndex((x) => x.id === p.meta.layer), ex: p.home.clone().add(p.exVec || cadVec(p.meta.ex)), flatQ, foot: [ext[l], ext[m], ext[s]], flat: new THREE.Vector3(),
+      tw: null, dest: 'home', flash: -1e9, mark: -1e9, lit: false, rides: !!p.meta.rides, spins: p.meta.kind === 'blade', variant: p.meta.variant ?? 'std',
     });
     if (p.variant === 'std') exBox.expandByPoint(p.ex.clone().addScaledVector(p.size, 0.5)).expandByPoint(p.ex.clone().addScaledVector(p.size, -0.5));
   }
-  return (garage[id] = { ...model, info, layers, exBox, axis: cadVec([...model.def.blade_axis, 0]) });
+  // 零件表：每一項對應到模型上的哪些組件
+  const bom = model.def.bom.map((b, i) => ({ ...b, index: i, layer: layers.findIndex((x) => x.id === b.layer), parts: model.parts.filter((p) => p.meta.b === i) }));
+  return (garage[id] = { ...model, info, layers, bom, exBox, axis: cadVec([...model.def.blade_axis, 0]) });
 }
 
 const active = () => parts.filter((p) => p.variant === S.variant || p.variant === 'std' && !(S.variant === 'plow' && p.meta.id.startsWith('bumper')));
@@ -246,16 +253,17 @@ function setCar(id, byUser) {
   for (const p of parts) { p.tw = null; p.dest = 'home'; p.mesh.position.copy(p.home); p.mesh.quaternion.identity(); p.mesh.visible = p.variant === 'std'; }
   car.setTravel(0, 0);
   fillHud();
+  fillInfo();
   if (run?.on) run.selectCar(car);
   else { root.rotation.set(0, 0, 0); resize(); if (S.auto) { S.tourT0 = now(); S.fired = 0; } }
 }
 
 // ---------------------------------------------------------------- 鏡頭
-const view = { aspect: 1, top: 0, bottom: 0, side: 0, w: 1, h: 1 };
+const view = { aspect: 1, top: 0, bottom: 0, right: 0, w: 1, h: 1 };
 function fitDist(w, h, pad = 1.12) { // 讓寬 w、高 h 的畫面落在 HUD 以外的可用區
   const tv = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
   const fh = (view.h - view.top - view.bottom) / view.h;
-  const fw = (view.w - 2 * view.side) / view.w;
+  const fw = (view.w - view.right) / view.w;
   return pad * Math.max(h / (2 * tv * fh), w / (2 * tv * camera.aspect * fw));
 }
 function shot(name) {
@@ -298,18 +306,18 @@ function resize() {
     camera.updateProjectionMatrix();
     return;
   }
-  const wide = w >= 900;
+  const wide = matchMedia('(min-width: 900px)').matches;   // 和樣式表同一個斷點（寬螢幕時右邊多一欄面板，舞台本身不到 900）
   const box = (s) => $(s).getBoundingClientRect();
   const s0 = stage.getBoundingClientRect();
   Object.assign(view, {
     w, h, top: (wide ? box('#head') : box('#bom')).bottom - s0.top + 10,
     bottom: s0.bottom - (wide ? box('#dock') : box('#cards')).top + 10,
-    side: wide ? box('#bom').width + 28 : 0,
+    right: wide ? box('#cards').width + 28 : 0,          // 寬螢幕：規格卡佔住舞台右邊，模型放在左邊剩下的區域正中
   });
-  view.aspect = (w - 2 * view.side) / Math.max(1, h - view.top - view.bottom);
+  view.aspect = (w - view.right) / Math.max(1, h - view.top - view.bottom);
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  camera.setViewOffset(w, h, 0, -(view.top - view.bottom) / 2, w, h);
+  camera.setViewOffset(w, h, view.right / 2, -(view.top - view.bottom) / 2, w, h);
   camera.updateProjectionMatrix();
   if (S.mode === 'flat') { layoutFlat(); for (const p of active()) if (!p.tw) p.mesh.position.copy(p.flat); }
   if (parts.length) flyTo(S.camName, 0.01);
@@ -320,6 +328,9 @@ function initHud() {
   for (const b of document.querySelectorAll('[data-act]')) b.addEventListener('click', () => press(b.dataset.act, true));
   for (const b of document.querySelectorAll('button[data-car]')) b.addEventListener('click', () => setCar(b.dataset.car, true));
   $('#auto').addEventListener('click', () => { S.lastInput = now(); setAuto(!S.auto); });
+  const toggleInfo = (on) => { app.classList.toggle('info', on); $('#infoBtn').setAttribute('aria-pressed', on); };
+  $('#infoBtn').addEventListener('click', () => { S.lastInput = now(); if (S.auto) setAuto(false); toggleInfo(!app.classList.contains('info')); });
+  $('#infoClose').addEventListener('click', () => toggleInfo(false));
   $('#variant').addEventListener('click', () => { S.lastInput = now(); if (S.auto) setAuto(false); setVariant(S.variant === 'std' ? 'plow' : 'std'); });
   for (const ev of ['pointerdown', 'wheel', 'keydown']) canvas.addEventListener(ev, () => { S.lastInput = now(); if (S.auto) setAuto(false); }, { passive: true });
 }
@@ -336,7 +347,52 @@ function fillHud() {
   $('#bom ol').innerHTML = LAYERS.map((l, i) => `<li data-l="${i}"><i>${i + 1}</i><span>${l.zh}<small>${l.en}</small></span><b></b><u><s></s></u></li>`).join('');
   $('#cards').innerHTML = info.cards.map((c) => `<div class="card" data-on="${c.on.join(',')}"><small>${c.k}</small><strong>${c.cuth ? '<span id="cuth">80</span>' : c.v}<em>${c.u}</em></strong><p>${c.p}</p></div>`).join('');
 }
-function setText(sel, v) { if (hudCache[sel] !== v) { hudCache[sel] = v; $(sel).textContent = v; } }
+// 組件說明：機體數據＋依組裝層展開的零件表。點一列，模型上對應的組件亮起來。
+function fillInfo() {
+  const { info, def, bom } = car;
+  const P = info.P;
+  $('#iMass').textContent = P.mass_kg.toFixed(0);
+  $('#iCg').textContent = `${P.cg[0].toFixed(0)}／${P.cg[2].toFixed(0)}`;
+  $('#iDims').textContent = `${def.size.L}×${def.size.W}×${def.size.H}`;
+  $('#iParts').textContent = parts.filter((p) => p.variant === 'std').length;
+  $('#iNote').textContent = info.note;
+  const list = $('#bomList');
+  list.textContent = '';
+  LAYERS.forEach((l, li) => {
+    const items = bom.filter((b) => b.layer === li && b.parts.length);
+    if (!items.length) return;
+    const d = document.createElement('details');
+    d.dataset.layer = li;
+    if (li === 0) d.open = true;
+    const qty = items.reduce((a, b) => a + b.qty, 0);
+    const kg = items.reduce((a, b) => a + b.mass * b.qty, 0);
+    const sum = document.createElement('summary');
+    sum.innerHTML = `<span class="ln">${li + 1}</span><span class="lt">${l.zh}</span><span class="lc">${qty} 件${kg ? `・${kg.toFixed(1)} kg` : ''}</span>`;
+    d.appendChild(sum);
+    for (const b of items) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'part';
+      const src = b.src ? `<i class="src ${b.src === '採購' ? 'buy' : 'make'}">${b.src}</i>` : '';
+      row.innerHTML = `<span class="pn"></span><span class="pq">×${b.qty}</span><span class="ps"></span>`;
+      row.querySelector('.pn').textContent = b.name;
+      row.querySelector('.pn').insertAdjacentHTML('beforeend', src);
+      row.querySelector('.ps').textContent = b.spec;
+      row.addEventListener('click', () => {
+        S.lastInput = now();
+        if (S.auto) setAuto(false);
+        const t = now();
+        for (const q of parts) q.mark = -1e9;
+        for (const q of b.parts) q.mark = t;
+        for (const r of list.querySelectorAll('.part.on')) r.classList.remove('on');
+        row.classList.add('on');
+      });
+      d.appendChild(row);
+    }
+    list.appendChild(d);
+  });
+}
+function setText(sel, v) { if (hudCache[sel] !== v) { hudCache[sel] = v; const el = $(sel); if (el) el.textContent = v; } }   // KY ROVER 沒有割草高度那張卡
 function updateHud(cutH) {
   const list = active();
   const per = LAYERS.map(() => [0, 0]);
@@ -361,6 +417,7 @@ function updateHud(cutH) {
   setText('#cuth', String(Math.round(cutH)));
   const cur = per.findIndex(([a, n]) => a < n);
   setText('#now', cur < 0 ? '組裝完成 · ASSEMBLED' : `${cur + 1} · ${LAYERS[cur].zh}`);
+  if (hudCache.cur !== cur) { hudCache.cur = cur; for (const d of document.querySelectorAll('#bomList details')) d.classList.toggle('cur', +d.dataset.layer === cur); }
 }
 
 // ---------------------------------------------------------------- 每一格
@@ -403,9 +460,16 @@ function frame() {
       }
     }
     const f = clamp(1 - (t - p.flash) / 0.4); // 到位時的青色閃一下
-    if (f > 0 || p.lit) {
-      p.lit = f > 0;
-      for (const m of p.mats) { m.emissive.setRGB(0.15 * f, 0.81 * f, 0.88 * f); m.emissiveIntensity = f * 0.9; }
+    const g = clamp(1 - (t - p.mark) / 2.6);   // 零件表點到的組件：亮綠色閃爍 2.6 秒
+    if (f > 0 || g > 0 || p.lit) {
+      p.lit = f > 0 || g > 0;
+      const k = g > 0 ? 0.55 + 0.45 * Math.sin(t * 9) : 0;
+      for (const m of p.mats) {
+        if (g > 0) { m.emissive.setRGB(0, 0.75 * k, 0.5 * k); m.emissiveIntensity = 1; }
+        else if (f > 0) { m.emissive.setRGB(0.15 * f, 0.81 * f, 0.88 * f); m.emissiveIntensity = f * 0.9; }
+        else if (m.userData.glow) { m.emissive.copy(m.color); m.emissiveIntensity = m.userData.glow; }
+        else m.emissive.setRGB(0, 0, 0);
+      }
     }
     if (p.meta.id === 'deck' && p.clear !== cutOn) {
       p.clear = cutOn;
@@ -443,8 +507,10 @@ function setPage(toRun) {
   Object.assign(S, { auto: false, spin: null, cam: null, mode: 'built', camName: 'hero', lastInput: now(), cutT0: -1e9 });
   $('#auto').setAttribute('aria-pressed', false);
   setVariant('std');
-  for (const p of parts) { p.tw = null; p.dest = 'home'; p.mesh.position.copy(p.home); p.mesh.quaternion.identity(); for (const m of p.mats) m.emissive.setRGB(0, 0, 0); }
-  if (toRun) run.enter(car); else { run.leave(); car.setTravel(0, 0); }
+  for (const p of parts) { p.tw = null; p.dest = 'home'; p.mark = p.flash = -1e9; p.lit = true; p.mesh.position.copy(p.home); p.mesh.quaternion.identity(); }
+  app.classList.remove('info');
+  $('#infoBtn').setAttribute('aria-pressed', false);
+  if (toRun) run.enter(car); else { run.leave(); car.setTravel(0, 0); car.setArms(car.def.armRest, car.def.armRest); }
   resize();
 }
 
