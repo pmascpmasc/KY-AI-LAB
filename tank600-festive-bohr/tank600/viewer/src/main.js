@@ -319,7 +319,7 @@ function resize() {
   const s0 = stage.getBoundingClientRect();
   Object.assign(view, {
     w, h, top: (wide ? box('#head') : box('#bom')).bottom - s0.top + 10,
-    bottom: s0.bottom - (wide ? box('#dock') : box('#cards')).top + 10,
+    bottom: s0.bottom - box(wide || !$('#cards').getClientRects().length ? '#dock' : '#cards').top + 10,   // 視窗矮時規格卡會被樣式藏起來（量不到位置），改以按鈕區為下緣
     right: wide ? box('#cards').width + 28 : 0,          // 寬螢幕：規格卡佔住舞台右邊，模型放在左邊剩下的區域正中
   });
   view.aspect = (w - view.right) / Math.max(1, h - view.top - view.bottom);
