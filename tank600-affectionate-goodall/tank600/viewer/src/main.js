@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { MODELS, DEFS, buildCar } from './models.js';
+import { MODELS, DEFS, POSES, buildCar } from './models.js';
 import { CARS } from './carinfo.js';
 import { createRun } from './run.js';
 import { initDocs } from './docs.js';
@@ -94,14 +94,14 @@ let car = null;      // 目前這台車：模型（models.js）＋顯示資料�
 let parts = [];
 let LAYERS = [];
 let AXIS = new THREE.Vector3(); // 刀軸
-const S = { page: 'build', mode: 'built', auto: true, still: false, variant: 'std', tourT0: 0, lastInput: -1e9, cutT0: -1e9, spin: null, cam: null, camName: 'hero', fired: 0 };
+const S = { page: 'build', mode: 'built', auto: true, still: false, variant: 'std', pose: 0, tourT0: 0, lastInput: -1e9, cutT0: -1e9, spin: null, cam: null, camName: 'hero', fired: 0 };
 const now = () => performance.now() / 1000;
 
 const matCache = {};
 function materialFor(id) {
   const table = DEFS[id].mats;
   if (id === 'std') return (k) => (matCache[`s:${k}`] ??= new THREE.MeshPhysicalMaterial({ color: new THREE.Color().setRGB(...table[k], THREE.SRGBColorSpace), ...STD_MATS[k] }));
-  const ns = DEFS[id].pack ? 'k' : 'r';                    // 兩台 KY 共用一套材質，RD／RE 共用一套
+  const ns = 'rkm'[DEFS[id].pack];                         // 兩台 KY 共用一套材質，RD／RE 共用一套，M4 自己一套
   return (k) => (matCache[`${ns}:${k}`] ??= (() => {
     if (!table[k]) return new THREE.MeshStandardMaterial({ color: 0x222325, roughness: 0.9 });   // 履帶橡膠
     const [r, g, b, metalness, roughness, a, glow] = table[k];
@@ -181,6 +181,8 @@ const ACT = {
     flyTo('hero', 1.4);
   },
   drop() {
+    S.pose = 0;
+    poseLabel();
     layoutFlat();
     const t = now();
     ordered(true).forEach((p, i, a) => send(p, 'floor', t + (i / a.length) * 0.9, 0.75 + 0.25 * Math.random(), { arc: 0.1, ease: fall }));
@@ -199,10 +201,13 @@ const ACT = {
   },
   cut() {
     if (S.mode !== 'built') return;
+    if (car.poses) { setPose((S.pose + 1) % car.poses.length); return; }   // M4 沒有刀盤，這顆鈕改成切換形態
     S.cutT0 = Math.max(now(), ...parts.map((p) => (p.tw ? p.tw.t0 + p.tw.dur : 0)));
     flyTo('cut', 1.2);
   },
   teardown() {
+    S.pose = 0;
+    poseLabel();
     const t = now();
     ordered(true).forEach((p) => send(p, 'ex', t + 0.15 + (LAYERS.length - 1 - p.layer) * 0.09, 1.5, { arc: S.mode === 'flat' ? 0.2 : 0 }));
     S.mode = 'exploded';
@@ -219,6 +224,19 @@ const ACT = {
     flyTo('hero', 1.6);
   },
 };
+
+// M4 的形態：車行／飛行／匍匐／站立。實際的姿態在 frame() 裡慢慢靠過去
+const poseNow = { ...POSES[0] };
+function setPose(i) {
+  S.pose = i;
+  poseLabel();
+  flyTo('hero', 1.2);
+}
+function poseLabel() {
+  const b = document.querySelector('[data-act="cut"]');
+  const p = car.poses?.[S.pose];
+  b.innerHTML = p ? `<small>MORPH</small><b>${p.zh}</b>` : '<small>CUT</small><b>割高</b>';
+}
 
 function setSpin(to, dur, delay = 0) { S.spin = { a0: root.rotation.y, a1: to, t0: now() + delay, dur }; }
 
@@ -256,7 +274,8 @@ function setCar(id, byUser) {
   LAYERS = car.layers;
   AXIS = car.axis;
   root.add(car.root);
-  Object.assign(S, { variant: 'std', mode: 'built', spin: null, cutT0: -1e9 });
+  Object.assign(S, { variant: 'std', mode: 'built', spin: null, cutT0: -1e9, pose: 0 });
+  Object.assign(poseNow, POSES[0]);
   for (const p of parts) { p.tw = null; p.dest = 'home'; p.mesh.position.copy(p.home); p.mesh.quaternion.identity(); p.mesh.visible = p.variant === 'std'; }
   car.setTravel(0, 0);
   fillHud();
@@ -275,7 +294,8 @@ function fitDist(w, h, pad = 1.07) { // 讓寬 w、高 h 的畫面落在 HUD 以
 }
 function shot(name) {
   const dir = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
-  const { L, W, H } = car.size;
+  const ps = car.poses?.[S.pose].size;                 // M4 變形後外形不同，取景跟著換
+  const { L, W, H } = ps ? { L: ps.L * MM, W: ps.W * MM, H: ps.H * MM } : car.size;
   if (name === 'flat') {
     const d = fitDist(flatBox.w, flatBox.d * 0.97);
     return { pos: new THREE.Vector3(0, d, d * 0.2), tgt: new THREE.Vector3(0, 0, 0) };
@@ -351,6 +371,8 @@ function fillHud() {
   $('#carKicker').textContent = info.kicker;
   $('#carNote0').textContent = info.note;
   $('#variant').hidden = car.id !== 'std';
+  $('#goRun').hidden = !!info.noRun;
+  poseLabel();
   for (const b of document.querySelectorAll('button[data-car]')) b.setAttribute('aria-pressed', b.dataset.car === car.id);
   $('#bom ol').innerHTML = LAYERS.map((l, i) => `<li data-l="${i}"><i>${i + 1}</i><span>${l.zh}<small>${l.en}</small></span><b></b><u><s></s></u></li>`).join('');
   $('#cards').innerHTML = info.cards.map((c) => `<div class="card" data-on="${c.on.join(',')}"><small>${c.k}</small><strong>${c.cuth ? '<span id="cuth">80</span>' : c.v}<em>${c.u}</em></strong><p>${c.p}</p></div>`).join('');
@@ -487,6 +509,13 @@ function frame() {
     }
   }
 
+  if (car.poses) {
+    const to = car.poses[S.mode === 'built' ? S.pose : 0];
+    const k = 1 - Math.exp(-4.5 * Math.min(0.1, t - (S.poseT ?? t)));
+    for (const f of ['ab', 'sw', 'lift', 'pitch', 'thrust']) poseNow[f] += (to[f] - poseNow[f]) * k;
+    car.setPose(poseNow, t);
+  }
+  S.poseT = t;
   if (S.spin) {
     const k = clamp((t - S.spin.t0) / S.spin.dur);
     root.rotation.y = S.spin.a0 + (S.spin.a1 - S.spin.a0) * easeInOut(k);
@@ -514,6 +543,7 @@ const PAGES = ['build', 'run', 'draw', 'files'];
 function setPage(name) {
   if (name === true) name = 'run'; else if (name === false) name = 'build';
   if (!PAGES.includes(name) || name === S.page) return;
+  if (name === 'run' && car.info.noRun) setCar('std');     // M4 不在賽道模擬裡，進賽道頁時換回原機
   grab.reset();
   const toRun = name === 'run';
   S.page = name;

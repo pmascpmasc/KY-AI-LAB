@@ -1,19 +1,22 @@
-// 五台車的 3D 模型，一個組件一個 Group。來源是兩個模型包：
+// 六台車的 3D 模型，一個組件一個 Group。來源是三個模型包：
 //   web_models   — TANK600 原機、TANK600-RD、TANK600-RE（tank600r/cad/web_mesh.py 由 CAD 轉出）
 //   web_kyrover  — KY ROVER-01 的兩個設計版本（viewer/tools/extract_kyrover.cjs 從 KY ROVER-01 SnapFit 頁面擷取）
+//   web_m4       — M4 變形機器人的參考模型（viewer/tools/build_m4.mjs 依公開資料的尺寸用程式組出來）
 // 履帶的帶體是固定的網格，履齒用 InstancedMesh 沿履帶路徑排；setTravel() 讓履齒跟著履帶跑、輪子跟著轉，
-// setArms() 轉動 KY ROVER 的前後履帶臂。
+// setArms() 轉動 KY ROVER 的前後履帶臂，setPose() 擺 M4 的四條腿。
 
 import * as THREE from 'three';
 import BIN from '../../out/web_models.bin';
 import META from '../../out/web_models.json';
 import KBIN from '../../out/web_kyrover.bin';
 import KMETA from '../../out/web_kyrover.json';
+import MBIN from '../../out/web_m4.bin';
+import MMETA from '../../out/web_m4.json';
 import { pathAt, trackLoops } from './track.js';
 
 const MM = 0.001;
 const KY_EN = ['CHASSIS', 'SHAFTS & BEARINGS', 'FLIPPER DRIVE', 'TRACTION DRIVE', 'POWER', 'WHEELS', 'MAIN TRACKS', 'FLIPPERS', 'ELECTRONICS', 'SHELL', 'SENSORS', 'HARNESS', 'FASTENERS'];
-const PACKS = [{ b64: BIN, quant: META.quant }, { b64: KBIN, quant: KMETA.quant }];
+const PACKS = [{ b64: BIN, quant: META.quant }, { b64: KBIN, quant: KMETA.quant }, { b64: MBIN, quant: MMETA.quant }];
 
 // 每台車的定義，整理成同一個樣子
 export const DEFS = {};
@@ -28,6 +31,17 @@ for (const [id, c] of Object.entries(KMETA.cars)) {
     blade_axis: [0, 0],
   };
 }
+for (const [id, c] of Object.entries(MMETA.cars)) DEFS[id] = { ...c, id, pack: 2, armRest: 0, blade_axis: [0, 0] };
+
+// M4 的形態：ab = 腿往外翻的角度、sw = 腿前後擺的角度（前腿往前、後腿往後）、lift = 機體升降 mm、pitch = 以後輪軸為支點仰起、thrust = 槳轉不轉。
+// 角度與升降是依影片與論文的描述擺出來的示意姿態，不是實機的關節角。
+export const POSES = [
+  { id: 'ugv', zh: '車行', en: 'UGV', ab: 0, sw: 0, lift: 0, pitch: 0, thrust: 0, size: null },
+  { id: 'uas', zh: '飛行', en: 'UAS', ab: 90, sw: 0, lift: 150, pitch: 0, thrust: 1, size: { L: 700, W: 750, H: 520 } },
+  { id: 'crouch', zh: '匍匐', en: 'CROUCH', ab: 0, sw: 60, lift: -75, pitch: 0, thrust: 0, size: { L: 960, W: 356, H: 275 } },
+  { id: 'mip', zh: '站立', en: 'MIP', ab: 0, sw: 0, lift: 0, pitch: 72, thrust: 0, size: { L: 520, W: 356, H: 740 } },
+];
+
 export const MODELS = { cut_h: META.cut_h, cut_h_model: META.cut_h_model };
 
 const geos = new Map();
@@ -122,6 +136,7 @@ export function buildCar(id, materialFor) {
   const belts = [];
   const wheels = [];
   const arms = [];
+  const posed = [];
   const rest = def.armRest;
   const box = new THREE.Box3();
   const parts = def.parts.map((meta, index) => {
@@ -135,6 +150,13 @@ export function buildCar(id, materialFor) {
     });
     box.makeEmpty();
     for (const m of kids) box.union(m.geometry.boundingBox);
+    let inner = null;
+    if (def.pack === 2) {                                       // M4：網格再包一層，形態的位移與轉動都加在這一層，零件本身的位置照舊由組裝動畫管
+      inner = new THREE.Group();
+      inner.matrixAutoUpdate = false;
+      for (const m of kids) inner.add(m);
+      mesh.add(inner);
+    }
     let home;
     let size;
     const loop = meta.kind === 'belt' ? loops.find((l) => l.part === meta.id) : null;
@@ -176,6 +198,11 @@ export function buildCar(id, materialFor) {
     mesh.position.copy(home);
     root.add(mesh);
     const part = { meta, index, mesh, kids, mats: [...new Set(kids.map((m) => m.material))], home, size };
+    if (inner) {
+      posed.push({ part, inner });
+      const li = def.layers.findIndex((l) => l.id === meta.layer);          // 分解：從機體中心往外推開，電控與感測往上抬
+      part.exVec = new THREE.Vector3(home.x * 0.55, (home.y - 0.125) * 0.9 + (li >= 6 ? 0.2 : li === 1 ? -0.07 : 0), home.z * (meta.leg ? 0.9 + 0.25 * li : 0.5));
+    }
     if (meta.kind === 'wheel') wheels.push({ part, r: meta.r * MM, side: meta.id.endsWith('_l') ? 0 : 1 });
     if (loop && meta.groups.length) {                         // TANK 系列：帶體來自模型包，履齒直接排在車體座標裡
       const mk = (lug, off, phase) => {
@@ -233,6 +260,30 @@ export function buildCar(id, materialFor) {
       a.part.mesh.rotation.set(0, 0, d);
     }
   }
+  // M4 的形態（q 是 POSES 的一項或兩項之間的內插值；t 用來轉槳）：整機先升降、仰起，腿上的零件再繞髖關節外翻、前後擺
+  const G = new THREE.Matrix4();
+  const Lm = new THREE.Matrix4();
+  const T = new THREE.Matrix4();
+  const rad = Math.PI / 180;
+  function setPose(q, t = 0) {
+    if (!posed.length) return;
+    const rx = def.legs.RL.pivot[0] * MM;                    // 後輪軸：在後髖關節正下方，離地一個輪半徑
+    const ry = 0.125;
+    G.makeTranslation(rx, ry + q.lift * MM, 0).multiply(T.makeRotationZ(q.pitch * rad)).multiply(T.makeTranslation(-rx, -ry, 0));
+    for (const { part, inner } of posed) {
+      const leg = part.meta.leg && def.legs[part.meta.leg];
+      const m = inner.matrix.makeTranslation(-part.home.x, -part.home.y, -part.home.z).multiply(G);
+      if (leg) {
+        const [px, py, pz] = leg.pivot.map((v) => v * MM);
+        Lm.makeTranslation(px, py, pz).multiply(T.makeRotationX(-leg.sz * q.ab * rad));
+        if (part.meta.joint === 'sw') Lm.multiply(T.makeRotationZ(leg.sx * q.sw * rad));
+        m.multiply(Lm.multiply(T.makeTranslation(-px, -py, -pz)));
+      }
+      m.multiply(T.makeTranslation(part.home.x, part.home.y, part.home.z));
+      if (part.meta.kind === 'prop' && q.thrust) m.multiply(T.makeRotationZ((leg.sx * leg.sz > 0 ? 1 : -1) * 38 * t * q.thrust));
+    }
+  }
   setTravel(0, 0);
-  return { id, def, root, parts, loops, setTravel, setArms, hasArms: arms.length > 0, size: { L: def.size.L * MM, W: def.size.W * MM, H: def.size.H * MM } };
+  setPose(POSES[0]);
+  return { id, def, root, parts, loops, setTravel, setArms, setPose, poses: posed.length ? POSES : null, hasArms: arms.length > 0, size: { L: def.size.L * MM, W: def.size.W * MM, H: def.size.H * MM } };
 }

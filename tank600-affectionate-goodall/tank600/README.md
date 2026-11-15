@@ -1,6 +1,6 @@
 # TANK600 履帶式遙控割草機 — 3D 參考模型
 
-> 展示頁現在叫「沙崙賽道 x KY ROVER」（`out/shalun_ky_rover.html`），放了五台車：TANK600 原機、TANK600-RD／RE、KY ROVER-01 兩個版本。
+> 展示頁現在叫「沙崙賽道 x KY ROVER」（`out/shalun_ky_rover.html`），放了六台車：TANK600 原機、TANK600-RD／RE、KY ROVER-01 兩個版本，以及 Caltech 的 M4 變形機器人（只在組裝頁）。
 
 依產品照片與 MAX-POWER TANK600 規格書反推的參數化 3D 模型，並以
 [Kaivenofficial/snapfit](https://github.com/Kaivenofficial/snapfit) 的概念呈現：
@@ -22,6 +22,7 @@
 | `parts.json` | 零件清單（名稱、組裝層、材質、分解位移、邊界框） |
 | `web_models.bin`、`web_models.json` | 展示頁用的 TANK 三台車模型包（逐零件、含零件表、履帶可動，約 22 萬個三角形） |
 | `web_kyrover.bin`、`web_kyrover.json` | KY ROVER-01 兩個版本的模型包（擷取自 KY ROVER-01 SnapFit 頁面，約 16 萬個三角形） |
+| `web_m4.bin`、`web_m4.json` | M4 變形機器人的參考模型包（`viewer/tools/build_m4.mjs` 用程式組出來，63 個組件、約 1.9 萬個三角形） |
 | `ground.jpg` | 沙崙場地空拍圖原圖（取自 KY ROVER-01 SnapFit 頁面） |
 | `ground_site.jpg` | 修掉照片上原有 3 輛車之後的空拍圖，賽道的地面（`viewer/tools/ground_retouch.py`） |
 | `course_summary.json` | 五台車跑沙崙賽道的七關判定（動力學模擬） |
@@ -46,6 +47,21 @@
 | TANK600 原機 | 本資料夾的 CAD（`cad/tank600.py`） |
 | TANK600-RD 柴油款、TANK600-RE 電動款 | `../tank600r/` 的越障改款 |
 | KY ROVER-01 原始概念（臂長 340／軸距 620）、掃描建議（440／500） | 擷取自 [KY ROVER-01 SnapFit 頁面](https://claude.ai/artifact/2ndRaGV9rs9pq8fznZpNai)：有前後履帶臂的越障車 |
+
+### M4 變形機器人
+
+M4（Multi-Modal Mobility Morphobot）由 Caltech、Northeastern 大學與 JPL 開發，2023 年 6 月發表於 Nature Communications（14, 3323）：
+四條腿各有兩個髖關節，腿末端的螺旋槳導罩同時是輪圈，所以同一組零件可以當輪子、推進器或腳。
+
+- **取自公開資料**：車行姿態長 0.7 m、寬高 0.35 m、輪徑 0.25 m、總質量約 6.0 kg；髖伺服 8 顆（55 kg·cm，合計 560 g）；
+  輪由 25D 齒輪馬達（9.7:1，12 V）經輪緣齒圈驅動；槳是 T-Motor C7.5×4.6 三葉，單顆最大推力約 2.2 kgf（四顆約 9 kgf，推重比約 1.5）；
+  電池 6S 4000 mAh（590 g）；Jetson Nano 加兩顆微控制器。
+- **推定**：腿長 150 mm、髖關節位置、車架與電控的配置、輪圈的支承方式、相機，以及電池與伺服以外各零件的質量。
+- **資料不一致**：槳馬達型號一份寫 V2812、一份寫 2514 1500KV；飛行姿態的槳軸距一份寫 0.45 m、一份寫 0.3 m（模型是前後 0.45 m）。
+- 這些數字來自搜尋結果的摘要，論文原文在製作時連不上，沒有逐項對過原文。
+
+組裝頁選「M4 變形」後，原本的「割高」鈕變成「MORPH」，依序切換車行（UGV）、飛行（UAS）、匍匐、站立（MIP）四種形態；
+這些是依影片與論文描述擺出來的示意姿態，不是實機的關節角。賽道的動力學模擬是履帶車的模型，M4 沒有放進去。
 
 KY ROVER-01 的模型在原頁面是用程式在瀏覽器裡組出來的。`viewer/tools/extract_kyrover.cjs` 在無頭瀏覽器開啟那個頁面的存檔、
 執行它的模型建構函式，把每個零件的網格、材質、零件表（名稱、規格、來源、估計質量）與履帶尺寸讀回來，
@@ -173,6 +189,7 @@ python3 cad/check.py          # 驗證：外形、刀片迴轉、升降行程、
 python3 cad/drawings.py       # 設計圖 SVG（隱藏線消除投影）
 node cad/render_drawings.cjs  # SVG → PDF / PNG（需要 playwright + Chromium）
 python3 ../tank600r/cad/web_mesh.py   # TANK 三台車的網頁模型包 → out/web_models.bin / .json（需先跑過 ../tank600r/cad/machine.py）
+node viewer/tools/build_m4.mjs   # M4 變形機器人的模型包 → out/web_m4.*
 node viewer/tools/extract_kyrover.cjs <KY ROVER 頁面存檔.html>   # KY ROVER-01 模型包與空拍圖 → out/web_kyrover.*、out/ground.jpg
 python3 viewer/tools/ground_retouch.py   # 修掉空拍圖上原有的車 → out/ground_site.jpg
 python3 viewer/tools/ground_surface.py   # 修過的空拍圖 → 路面種類格網 viewer/src/surface_data.js

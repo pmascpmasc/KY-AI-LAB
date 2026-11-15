@@ -79,6 +79,7 @@ export function pathAt(P, s, o) {
 // 履帶臂另外帶 arm = { end: 0 前／1 後, sign, pivot }：臂角 θ（往上為正）時，路徑繞 pivot 轉 sign·θ。
 const MM = 0.001;
 export function trackLoops(def) {
+  if (!def.tracks && !def.track) return [];              // 輪式的車（M4）沒有履帶
   const src = def.tracks || ['l', 'r'].map((side) => ({ ...def.track, side, part: `belt_${side}` }));
   return src.map((t) => {
     const path = makePath(t.circles.map(([x, y, r]) => [x * MM, y * MM, r * MM]));
