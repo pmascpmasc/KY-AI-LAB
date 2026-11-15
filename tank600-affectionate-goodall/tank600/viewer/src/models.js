@@ -33,13 +33,15 @@ for (const [id, c] of Object.entries(KMETA.cars)) {
 }
 for (const [id, c] of Object.entries(MMETA.cars)) DEFS[id] = { ...c, id, pack: 2, armRest: 0, blade_axis: [0, 0] };
 
-// M4 的形態：ab = 腿往外翻的角度、sw = 腿前後擺的角度（前腿往前、後腿往後）、lift = 機體升降 mm、pitch = 以後輪軸為支點仰起、thrust = 槳轉不轉。
-// 角度與升降是依影片與論文的描述擺出來的示意姿態，不是實機的關節角。
+// M4 的形態：ab = 腿往外翻的角度、sw = 腿前後擺的角度（前腿往前、後腿往後）、lift = 機體升降 mm、pitch = 以後髖關節為支點仰起、
+// thrust = 四顆槳都轉、thrustF = 只有前腿的槳轉。size = 這個形態的外形（取景用），cx = 外形中心的前後位置。
+// 依論文：飛行時腿外翻 90°，左右槳心相距 0.45 m；站立（MIP）用後兩輪平衡、機身直立、前腿朝上當推進器，高約 1.0 m。
+// 匍匐的角度與飛行的懸停高度是示意。
 export const POSES = [
-  { id: 'ugv', zh: '車行', en: 'UGV', ab: 0, sw: 0, lift: 0, pitch: 0, thrust: 0, size: null },
-  { id: 'uas', zh: '飛行', en: 'UAS', ab: 90, sw: 0, lift: 150, pitch: 0, thrust: 1, size: { L: 700, W: 750, H: 520 } },
-  { id: 'crouch', zh: '匍匐', en: 'CROUCH', ab: 0, sw: 60, lift: -75, pitch: 0, thrust: 0, size: { L: 960, W: 356, H: 275 } },
-  { id: 'mip', zh: '站立', en: 'MIP', ab: 0, sw: 0, lift: 0, pitch: 72, thrust: 0, size: { L: 520, W: 356, H: 740 } },
+  { id: 'ugv', zh: '車行', en: 'UGV', ab: 0, sw: 0, lift: 0, pitch: 0, thrust: 0, thrustF: 0, size: null },
+  { id: 'uas', zh: '飛行', en: 'UAS', ab: 90, sw: 0, lift: 100, pitch: 0, thrust: 1, thrustF: 0, size: { L: 700, W: 700, H: 525, cx: 0 } },
+  { id: 'crouch', zh: '匍匐', en: 'CROUCH', ab: 0, sw: 60, lift: -87.5, pitch: 0, thrust: 0, thrustF: 0, size: { L: 1003, W: 350, H: 263, cx: 0 } },
+  { id: 'mip', zh: '站立', en: 'MIP', ab: 0, sw: 90, lift: 0, pitch: 90, thrust: 0, thrustF: 1, size: { L: 420, W: 350, H: 1050, cx: -240 } },
 ];
 
 export const MODELS = { cut_h: META.cut_h, cut_h_model: META.cut_h_model };
@@ -272,8 +274,8 @@ export function buildCar(id, materialFor) {
   function setPose(q, t = 0) {
     if (!posed.length) return;
     lastQ = q; lastT = t;
-    const rx = def.legs.RL.pivot[0] * MM;                    // 後輪軸：在後髖關節正下方，離地一個輪半徑
-    const ry = 0.125;
+    const rx = def.legs.RL.pivot[0] * MM;                    // 仰起的支點：後髖關節
+    const ry = def.legs.RL.pivot[1] * MM;
     G.makeTranslation(rx, ry + q.lift * MM, 0).multiply(T.makeRotationZ(q.pitch * rad)).multiply(T.makeTranslation(-rx, -ry, 0));
     for (const { part, inner } of posed) {
       const leg = part.meta.leg && def.legs[part.meta.leg];
@@ -286,7 +288,8 @@ export function buildCar(id, materialFor) {
       }
       m.multiply(T.makeTranslation(part.home.x, part.home.y, part.home.z));
       if (part.meta.roll) m.multiply(T.makeRotationZ(roll[leg.sz < 0 ? 0 : 1]));
-      if (part.meta.kind === 'prop' && q.thrust) m.multiply(T.makeRotationZ((leg.sx * leg.sz > 0 ? 1 : -1) * 38 * t * q.thrust));
+      const th = part.meta.kind === 'prop' ? Math.max(q.thrust, leg.sx > 0 ? q.thrustF : 0) : 0;
+      if (th) m.multiply(T.makeRotationZ((leg.sx * leg.sz > 0 ? 1 : -1) * 38 * t * th));
     }
   }
   setPose(POSES[0]);

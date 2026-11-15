@@ -1,92 +1,119 @@
-// M4（Multi-Modal Mobility Morphobot，Caltech／Northeastern／JPL，Nature Communications 14, 3323, 2023）的參考模型。
-// node tools/build_m4.mjs  ->  ../out/web_m4.bin / web_m4.json（和其他車相同格式的模型包）
+// M4（Multi-Modal Mobility Morphobot）的參考模型。
+// 依據：Sihite, Kalantari, Nemovi, Ramezani, Gharib, "Multi-Modal Mobility Morphobot (M4) with appendage repurposing
+//       for locomotion plasticity enhancement", Nature Communications 14, 3323 (2023)，正文、Fig. 4 與 Table 1。
+// node tools/build_m4.mjs  ->  ../out/web_m4.bin / web_m4.json（和其他車相同格式的模型包）、../out/m4_prims.json（基本形狀清單，給 STEP 與設計圖用）
 //
-// 取自公開資料的數字：全長 0.7 m、寬與高 0.35 m（車行姿態）、輪徑 0.25 m、總質量約 6.0 kg、
-//   四條腿各兩個髖關節伺服（共 8 顆，55 kg·cm，合計 560 g）、導罩兼作輪圈並由輪緣齒圈驅動（25D 齒輪馬達 9.7:1，12 V）、
-//   導罩中心的無刷馬達帶三葉槳 T-Motor C7.5×4.6（24 V，單顆最大推力約 2.2 kgf）、6S 4000 mAh 鋰聚電池 590 g、Jetson Nano ＋ 兩顆微控制器。
-// 其餘都是推定：腿長、髖關節位置、車架與電控的配置、輪圈的支承方式、各零件的質量分配（只有電池、伺服與總質量有出處）。
+// [論文] 車行姿態長 0.7 m、寬與高 0.35 m；輪徑 0.25 m；腿含輪長 0.3 m（→ 髖關節到輪心 175 mm）；
+//        飛行姿態高 0.3 m、槳心最遠相距 0.45 m；站立（MIP）高 1.0 m；
+//        每條腿兩個髖關節（frontal 外展、sagittal 前後擺），髖伺服 ×8、55 kg·cm、7.4 V；
+//        導罩兼作輪圈，輪馬達（25D、9.7:1、12 V 1–3 A）經輪緣齒圈驅動；槳馬達 2514 1500KV（24 V 20–40 A），單顆推力約 2.2 kgf；
+//        電池 6S 40C 4000 mAh；主控制器 SAM3X8E、飛控 STM32H743、輪馬達驅動 TB67H420FTG ×4、電調 APD 80F3 ×4、
+//        Wi-Fi ESP-WROOM-32、915 MHz 數傳、接收機 R7008SB、Jetson Nano、Intel RealSense；機架與導罩是碳纖維與 3D 列印（Onyx）；
+//        Table 1 各組件質量（合計 5.6 kg，不含立體相機），含全部元件約 6.0 kg。
+// [推定] 論文沒有給的尺寸：機架外形 400×140×100、髖關節的確切位置、腿板與支架的形狀、輪寬 70、齒圈與小齒輪的齒比、
+//        輪圈的支承方式（這裡畫成外側三支輪輻）、起落架與電控的擺放、Table 1 以外四項（Jetson、相機、電調、槳）的質量。
 // 座標：x 前、y 上、z 右，單位 mm，原點在地面的機體中心。
 import * as THREE from 'three';
 import { writeFileSync } from 'node:fs';
 
 const OUT = new URL('../../out/', import.meta.url);
 const Q = 16;                       // 位置量化：1/16 mm
-const R = 125;                      // 輪半徑
-const AX = 225;                     // 輪軸前後位置（軸距 450）
-const HIP = { y: 275, z: 100 };     // 髖關節軸心：離地高、離中心線
-const WZ = 152;                     // 輪中心離中心線
-const WW = 52;                      // 輪寬
+const R = 125;                      // 輪半徑 [論文]
+const AX = 225;                     // 輪軸前後位置：軸距 450 = 全長 700 − 輪徑 250
+const LEG = 175;                    // 髖關節到輪心 = 腿含輪 300 − 輪半徑 125 [論文]
+const HIP = { y: R + LEG, z: 50 };  // 髖關節軸心：離地 300；離中心線 50 → 腿外翻 90° 後左右槳心相距 2×(50+175) = 450 [論文]
+const WW = 70;                      // 輪寬 [推定]
+const WZ = 175 - WW / 2;            // 輪中心離中心線：全寬 350 [論文]
+const CH = { x: 200, y0: 250, y1: 350, z: 70 };   // 機架：前後 ±200、高 250–350、寬 ±70 [推定；頂面 = 全高 350]
+const SKID = 125;                   // 起落架底面離地：飛行姿態落地時全高 300 [論文] = 輪頂 (300+90+35) − 125
+const GEAR = { ring: 105, pinion: 8 };            // 齒圈節圓半徑、小齒輪節圓半徑 [推定]
 
 const LAYERS = [
-  { id: 'chassis', zh: '車架', en: 'CHASSIS' },
+  { id: 'chassis', zh: '機架', en: 'CHASSIS' },
   { id: 'power', zh: '電源', en: 'POWER' },
   { id: 'hip', zh: '髖關節', en: 'HIP JOINTS' },
   { id: 'leg', zh: '腿與輪驅動', en: 'LEGS & WHEEL DRIVE' },
   { id: 'wheel', zh: '導罩輪', en: 'SHROUD WHEELS' },
   { id: 'thrust', zh: '推進', en: 'THRUSTERS' },
   { id: 'ctrl', zh: '電控', en: 'ELECTRONICS' },
-  { id: 'sense', zh: '感測', en: 'SENSORS' },
+  { id: 'sense', zh: '通訊與感測', en: 'COMMS & SENSING' },
 ];
 // [r, g, b, 金屬度, 粗糙度, 不透明度, 自發光]
 const MATS = {
   carbon: [0.07, 0.075, 0.085, 0.3, 0.45, 1, 0],
-  rubber: [0.05, 0.05, 0.055, 0, 0.92, 1, 0],
+  rubber: [0.3, 0.3, 0.31, 0, 0.9, 1, 0],
   servo: [0.12, 0.12, 0.13, 0.2, 0.55, 1, 0],
   alu: [0.76, 0.77, 0.79, 0.9, 0.35, 1, 0],
-  print: [0.16, 0.17, 0.19, 0.05, 0.7, 1, 0],
-  blue: [0.1, 0.4, 0.85, 0.2, 0.4, 1, 0],
-  orange: [0.93, 0.42, 0.08, 0.2, 0.45, 1, 0],
+  print: [0.14, 0.15, 0.17, 0.05, 0.7, 1, 0],
   motor: [0.2, 0.2, 0.22, 0.85, 0.35, 1, 0],
   brass: [0.8, 0.63, 0.25, 0.9, 0.35, 1, 0],
+  gear: [0.82, 0.83, 0.85, 0.3, 0.5, 1, 0],
   prop: [0.1, 0.1, 0.11, 0.1, 0.35, 1, 0],
-  lipo: [0.13, 0.14, 0.16, 0.1, 0.6, 1, 0],
+  lipo: [0.72, 0.08, 0.08, 0.05, 0.55, 1, 0],
   label: [0.95, 0.8, 0.1, 0, 0.6, 1, 0],
   pcb: [0.05, 0.3, 0.16, 0.2, 0.6, 1, 0],
+  pcbblue: [0.08, 0.2, 0.5, 0.2, 0.6, 1, 0],
+  yellow: [0.85, 0.68, 0.12, 0.1, 0.5, 1, 0],
   fin: [0.55, 0.56, 0.58, 0.9, 0.4, 1, 0],
   lens: [0.03, 0.03, 0.04, 0.6, 0.1, 1, 0],
 };
 
-// 零件表。這裡的 mass 是全車合計（kg），寫進模型包時除以件數變成單件質量（和其他車的零件表一致）；只有電池、髖伺服與總質量有出處，其餘是估計值，線束那一項補到總質量 6.0 kg。
+// 零件表。mass 是全車合計（kg），寫進模型包時除以件數變成單件質量。t1 = 對應論文 Table 1 的哪一列（沒有的是推定值）。
 const BOM = [
-  { key: 'plate', name: '上下底板', layer: 'chassis', src: '加工', mass: 0.4, spec: '碳纖維板 t3，500×146；上板放電控，下板托電池（配置為推定）' },
-  { key: 'side', name: '側板', layer: 'chassis', src: '加工', mass: 0.25, spec: '碳纖維板 t3，500×53；髖關節伺服鎖在兩端' },
-  { key: 'bulk', name: '隔板', layer: 'chassis', src: '加工', mass: 0.06, spec: '3D 列印，連接上下底板與側板' },
-  { key: 'batt', name: '鋰聚電池', layer: 'power', src: '採購', mass: 0.59, spec: '6S 4000 mAh 40C（論文質量表：590 g）；槳馬達用 24 V，輪馬達用 12 V' },
-  { key: 'pdb', name: '配電板', layer: 'power', src: '採購', mass: 0.04, spec: '分電與降壓（推定）' },
-  { key: 'servoA', name: '髖伺服（外展）', layer: 'hip', src: '採購', mass: 0.28, spec: '55 kg·cm；把整條腿往外翻 90°，輪子就從立著變成平躺（8 顆伺服合計 560 g）' },
-  { key: 'bracket', name: '髖支架', layer: 'hip', src: '加工', mass: 0.12, spec: '3D 列印，接外展伺服的輸出並承載擺動伺服（外形為推定）' },
-  { key: 'servoS', name: '髖伺服（擺動）', layer: 'hip', src: '採購', mass: 0.28, spec: '55 kg·cm；腿前後擺，用來壓低車身、行走與站立' },
-  { key: 'legp', name: '腿板', layer: 'leg', src: '加工', mass: 0.3, spec: '碳纖維板 t4，髖關節到輪心 150 mm（腿長為推定），含輪馬達臂' },
-  { key: 'gearm', name: '輪驅動馬達', layer: 'leg', src: '採購', mass: 0.4, spec: '25D 直流齒輪馬達 9.7:1，12 V 1–3 A；小齒輪帶動輪緣的內齒圈' },
-  { key: 'shroud', name: '導罩輪圈', layer: 'wheel', src: '加工', mass: 1.2, spec: '碳纖維與 3D 列印，外徑 250；既是螺旋槳導罩也是輪圈。支承方式為推定' },
-  { key: 'tire', name: '胎皮', layer: 'wheel', src: '採購', mass: 0.4, spec: '橡膠，寬 52' },
-  { key: 'ring', name: '輪緣齒圈', layer: 'wheel', src: '加工', mass: 0.1, spec: '內齒圈，固定在輪圈內側' },
-  { key: 'spoke', name: '輪輻', layer: 'wheel', src: '加工', mass: 0.1, spec: '三支，在輪圈外側（依影片外觀，尺寸為推定）' },
-  { key: 'pmotor', name: '槳馬達', layer: 'thrust', src: '採購', mass: 0.38, spec: '無刷外轉子，24 V 20–40 A，在輪心與輪同軸。型號兩份資料不一致：V2812 或 2514 1500KV' },
-  { key: 'prop', name: '三葉槳', layer: 'thrust', src: '採購', mass: 0.05, spec: 'T-Motor C7.5×4.6 三葉；單顆最大推力約 2.2 kgf，四顆約 9 kgf' },
-  { key: 'esc', name: '電子調速器', layer: 'ctrl', src: '採購', mass: 0.14, spec: '四顆，各帶一顆槳馬達（規格為推定）' },
-  { key: 'nano', name: 'Jetson Nano', layer: 'ctrl', src: '採購', mass: 0.25, spec: '高階決策與自主導航' },
-  { key: 'mcu', name: '微控制器', layer: 'ctrl', src: '採購', mass: 0.04, spec: '兩顆：一顆管姿態與輪速，一顆管推進器' },
-  { key: 'rx', name: '遙控接收機', layer: 'ctrl', src: '採購', mass: 0.03, spec: '含天線（推定）' },
-  { key: 'imu', name: '慣性量測單元', layer: 'sense', src: '採購', mass: 0.01, spec: '姿態估測（型號未查到）' },
-  { key: 'cam', name: '前視相機', layer: 'sense', src: '採購', mass: 0.1, spec: '自主辨識環境用；型號與位置為推定' },
-  { key: 'harness', name: '線束、接頭與扣件', layer: 'ctrl', src: '採購', mass: 0, spec: '模型裡沒有畫；質量補到總質量 6.0 kg' },
+  { key: 'deck', name: '上下層板', layer: 'chassis', src: '加工', mass: 0.3, t1: '機架組件 940 g', spec: '碳纖維板 t2.5，400×140；上層是鏤空的梯形框，下層托電控' },
+  { key: 'truss', name: '側桁架', layer: 'chassis', src: '加工', mass: 0.3, t1: '機架組件 940 g', spec: '碳纖維板 t3，400×100，鏤空成桁架' },
+  { key: 'endf', name: '端框', layer: 'chassis', src: '加工', mass: 0.16, t1: '機架組件 940 g', spec: 'Onyx 纖維嵌入 3D 列印；髖伺服（外展）鎖在這裡' },
+  { key: 'skid', name: '起落架', layer: 'chassis', src: '加工', mass: 0.18, t1: '機架組件 940 g', spec: '3D 列印；飛行姿態落地時用，底面離地 125（外形為推定）' },
+  { key: 'batt', name: '鋰聚電池', layer: 'power', src: '採購', mass: 0.59, t1: '電池 590 g', spec: '6S 40C 4000 mAh，24 V 直接供槳馬達；吊在機架下方' },
+  { key: 'reg', name: '降壓模組與電流電壓感測', layer: 'power', src: '採購', mass: 0.08, t1: '電力電子 80 g', spec: '7.4 V（髖伺服）與 12 V（輪馬達）降壓各一，另有電流電壓感測' },
+  { key: 'servoA', name: '髖伺服（外展 frontal）', layer: 'hip', src: '採購', mass: 0.28, t1: '髖伺服 ×8 560 g', spec: '55 kg·cm、7.4 V 0.1–0.3 A；把整條腿往外翻，輪子從立著變成平躺' },
+  { key: 'servoS', name: '髖伺服（擺動 sagittal）', layer: 'hip', src: '採購', mass: 0.28, t1: '髖伺服 ×8 560 g', spec: '55 kg·cm、7.4 V；腿前後擺，用來匍匐、站立與行走' },
+  { key: 'bracket', name: '髖支架', layer: 'hip', src: '加工', mass: 0.16, t1: '腿組件 ×4 400 g', spec: '3D 列印；接外展伺服的輸出並承載擺動伺服（外形為推定）' },
+  { key: 'legp', name: '腿板', layer: 'leg', src: '加工', mass: 0.24, t1: '腿組件 ×4 400 g', spec: '碳纖維板 t4；髖關節到輪心 175（腿含輪 0.3 m）' },
+  { key: 'gearm', name: '輪馬達', layer: 'leg', src: '採購', mass: 0.38, t1: '輪馬達 ×4 380 g', spec: '25D 直流齒輪馬達 9.7:1，12 V 1–3 A；小齒輪咬輪緣齒圈' },
+  { key: 'shroud', name: '導罩輪圈', layer: 'wheel', src: '加工', mass: 0.9, t1: '輪胎組件 ×4 1600 g', spec: '碳纖維與 3D 列印，內徑 220、寬 70；既是螺旋槳導罩也是輪圈' },
+  { key: 'tire', name: '胎皮', layer: 'wheel', src: '加工', mass: 0.4, t1: '輪胎組件 ×4 1600 g', spec: '外徑 250，橫向胎紋' },
+  { key: 'ring', name: '輪緣齒圈', layer: 'wheel', src: '加工', mass: 0.16, t1: '輪胎組件 ×4 1600 g', spec: `固定在輪圈內側；節圓半徑 ${GEAR.ring}，與小齒輪 ${GEAR.pinion} 的齒比 ${(GEAR.ring / GEAR.pinion).toFixed(1)}:1（推定）` },
+  { key: 'spoke', name: '輪輻與軸承座', layer: 'wheel', src: '加工', mass: 0.14, t1: '輪胎組件 ×4 1600 g', spec: '三支，在輪圈外側；輪圈的支承方式論文沒有說明，這裡是推定' },
+  { key: 'pmotor', name: '槳馬達', layer: 'thrust', src: '採購', mass: 0.27, t1: '槳馬達 ×4 270 g', spec: '2514 1500KV 無刷外轉子，24 V 20–40 A；在輪心與輪同軸' },
+  { key: 'prop', name: '三葉槳', layer: 'thrust', src: '採購', mass: 0.032, t1: '', spec: '直徑約 190；單顆最大推力約 2.2 kgf，四顆約 9 kgf。質量為推定' },
+  { key: 'main', name: '主控制器', layer: 'ctrl', src: '採購', mass: 0.06, t1: '微控制器 115 g', spec: 'SAM3X8E（ARM Cortex-M3）：姿態（髖伺服 PWM）與輪速控制' },
+  { key: 'fc', name: '飛行控制器', layer: 'ctrl', src: '採購', mass: 0.055, t1: '微控制器 115 g', spec: 'STM32H743（ARM Cortex-M7）：推進器控制' },
+  { key: 'drv', name: '輪馬達驅動', layer: 'ctrl', src: '採購', mass: 0.107, t1: '馬達驅動 ×4 107 g', spec: 'TB67H420FTG，12 V' },
+  { key: 'esc', name: '電子調速器', layer: 'ctrl', src: '採購', mass: 0.048, t1: '', spec: 'APD 80F3，24 V，各帶一顆槳馬達。質量為推定' },
+  { key: 'nano', name: 'Jetson Nano', layer: 'ctrl', src: '採購', mass: 0.25, t1: '', spec: '高階決策：多模態路徑規劃（MM-PRM＋A*）。質量為推定' },
+  { key: 'wifi', name: 'Wi-Fi 模組', layer: 'sense', src: '採購', mass: 0.02, t1: '通訊 120 g', spec: 'ESP-WROOM-32，接地面站與動作捕捉' },
+  { key: 'telem', name: '數傳模組', layer: 'sense', src: '採購', mass: 0.05, t1: '通訊 120 g', spec: '915 MHz TTL UART' },
+  { key: 'rx', name: '遙控接收機', layer: 'sense', src: '採購', mass: 0.05, t1: '通訊 120 g', spec: 'R7008SB' },
+  { key: 'cam', name: '立體深度相機', layer: 'sense', src: '採購', mass: 0.072, t1: '', spec: 'Intel RealSense，固定在車頭；Table 1 不含。型號細節與質量為推定' },
+  { key: 'harness', name: '線材與扣件', layer: 'ctrl', src: '採購', mass: 0.44, t1: '線材、扣件等 440 g', spec: '模型裡沒有畫' },
 ];
 const bomIndex = Object.fromEntries(BOM.map((b, i) => [b.key, i]));
 
 // ---------------------------------------------------------------- 幾何
 const parts = [];
+const prims = [];                    // 基本形狀清單（mm、弧度），STEP 與設計圖用
 function part(id, bom, extra = {}) {
   const p = { id, b: bomIndex[bom], layer: BOM[bomIndex[bom]].layer, ...extra, geo: {} };
   parts.push(p);
-  const add = (mat, g, x, y, z) => { g.translate(x, y, z); (p.geo[mat] ??= []).push(g.index ? g.toNonIndexed() : g); return api; };
+  const add = (mat, g, x, y, z, rec) => {
+    g.translate(x, y, z);
+    (p.geo[mat] ??= []).push(g.index ? g.toNonIndexed() : g);
+    prims.push({ part: id, mat, ...rec, at: [x, y, z] });
+    return api;
+  };
   const api = {
-    box: (mat, sx, sy, sz, x, y, z, rot) => { const g = new THREE.BoxGeometry(sx, sy, sz); if (rot) g.rotateZ(rot); return add(mat, g, x, y, z); },
+    // 方塊；rot = 繞 z 軸轉（弧度）
+    box: (mat, sx, sy, sz, x, y, z, rot = 0) => {
+      const g = new THREE.BoxGeometry(sx, sy, sz);
+      if (rot) g.rotateZ(rot);
+      return add(mat, g, x, y, z, { t: 'box', s: [sx, sy, sz], rz: rot });
+    },
     // 圓柱：axis 'x'｜'y'｜'z'
     cyl: (mat, r, h, x, y, z, axis = 'z', seg = 28) => {
       const g = new THREE.CylinderGeometry(r, r, h, seg);
       if (axis === 'z') g.rotateX(Math.PI / 2); else if (axis === 'x') g.rotateZ(Math.PI / 2);
-      return add(mat, g, x, y, z);
+      return add(mat, g, x, y, z, { t: 'cyl', r, h, axis });
     },
     // 圓環（矩形斷面），軸向 z
     ring: (mat, ro, ri, h, x, y, z) => {
@@ -94,64 +121,102 @@ function part(id, bom, extra = {}) {
       s.holes.push(new THREE.Path().absarc(0, 0, ri, 0, 2 * Math.PI, true));
       const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 56 });
       g.translate(0, 0, -h / 2);
-      return add(mat, g, x, y, z);
+      return add(mat, g, x, y, z, { t: 'ring', ro, ri, h });
     },
-    raw: (mat, g, x, y, z) => add(mat, g, x, y, z),
+    // 槳葉：薄板先繞自己的長軸轉攻角、沿徑向外移，再繞槳軸（z）轉到位
+    blade: (mat, len, w, th, pitch, r0, a, x, y, z) => {
+      const g = new THREE.BoxGeometry(len, w, th);
+      g.rotateX(pitch);
+      g.translate(r0, 0, 0);
+      g.rotateZ(a);
+      return add(mat, g, x, y, z, { t: 'blade', s: [len, w, th], pitch, r0, a });
+    },
   };
   return api;
 }
 
-// 車架
-part('plate_top', 'plate').box('carbon', 500, 3, 146, 0, 291.5, 0);
-part('plate_bot', 'plate').box('carbon', 500, 3, 146, 0, 236.5, 0);
-for (const s of [-1, 1]) part(`side_${s}`, 'side').box('carbon', 500, 52, 3, 0, 264, s * 71.5).box('blue', 150, 20, 0.6, 60, 264, s * 73.3).box('orange', 90, 20, 0.6, -70, 264, s * 73.3);
-for (const [i, x] of [-125, 0, 125].entries()) part(`bulk_${i}`, 'bulk').box('print', 4, 52, 138, x, 264, 0);
-// 電源
-part('batt', 'batt').box('lipo', 150, 42, 50, -40, 259.5, 0).box('label', 80, 0.6, 30, -40, 280.8, 0);
-part('pdb', 'pdb').box('pcb', 40, 4, 40, 90, 240.5, 0);
-// 電控（上板上面）
-part('nano', 'nano').box('pcb', 100, 3, 80, -70, 294.5, 0).box('fin', 60, 18, 44, -70, 305, 0).box('alu', 18, 14, 20, -112, 303, 22);
-for (const s of [-1, 1]) part(`mcu_${s}`, 'mcu').box('pcb', 56, 3, 20, 50, 294.5, s * 32).box('servo', 14, 3, 14, 50, 297.5, s * 32);
-[[150, 35], [150, -35], [-170, 35], [-170, -35]].forEach(([x, z], i) => part(`esc_${i}`, 'esc').box('servo', 46, 8, 26, x, 297, z).box('alu', 30, 1.5, 22, x, 301.8, z));
-part('rx', 'rx').box('servo', 30, 9, 20, 105, 297.5, 0).cyl('servo', 1.4, 46, 105, 325, 6, 'y', 8);
-// 感測
-part('imu', 'imu').box('pcb', 22, 3, 22, 0, 294.5, 0).box('servo', 10, 3, 10, 0, 297.5, 0);
-part('cam', 'cam').box('alu', 22, 24, 92, 262, 264, 0).cyl('lens', 7, 3, 274, 264, -30, 'x').cyl('lens', 7, 3, 274, 264, 30, 'x').box('print', 6, 30, 60, 252, 264, 0);
+// 機架：下層板（實心）、上層梯形框、兩片側桁架、前後端框、起落架
+part('deck_bot', 'deck').box('carbon', 2 * CH.x, 2.5, 2 * CH.z, 0, CH.y0 + 1.25, 0);
+{
+  const top = part('deck_top', 'deck');
+  for (const s of [-1, 1]) top.box('carbon', 2 * CH.x, 2.5, 16, 0, CH.y1 - 1.25, s * (CH.z - 8));
+  for (const x of [-192, -100, 0, 100, 192]) top.box('carbon', 16, 2.5, 2 * CH.z - 32, x, CH.y1 - 1.25, 0);
+}
+for (const s of [-1, 1]) {
+  const t = part(`truss_${s < 0 ? 'L' : 'R'}`, 'truss');
+  const z = s * (CH.z - 1.5);
+  const ym = (CH.y0 + CH.y1) / 2;
+  t.box('carbon', 2 * CH.x, 9, 3, 0, CH.y0 + 7, z).box('carbon', 2 * CH.x, 9, 3, 0, CH.y1 - 7, z);
+  for (const x of [-196, -100, 0, 100, 196]) t.box('carbon', 8, CH.y1 - CH.y0 - 5, 3, x, ym, z);
+  const dl = Math.hypot(92, 74);
+  const da = Math.atan2(74, 92);
+  [-150, -50, 50, 150].forEach((x, i) => t.box('carbon', dl, 7, 3, x, ym, z, (i % 2 ? -1 : 1) * da));
+}
+for (const sx of [1, -1]) part(`end_${sx > 0 ? 'F' : 'R'}`, 'endf').box('print', 6, CH.y1 - CH.y0 - 5, 2 * CH.z - 6, sx * (CH.x - 3), 300, 0);
+for (const s of [-1, 1]) {
+  const k = part(`skid_${s < 0 ? 'L' : 'R'}`, 'skid');
+  k.box('print', 240, 8, 10, 0, SKID + 4, s * 48).box('print', 10, 8, 10, 123, SKID + 6, s * 48, 0.6).box('print', 10, 8, 10, -123, SKID + 6, s * 48, -0.6);
+  for (const x of [-85, 85]) k.box('print', 8, CH.y0 - SKID - 6, 6, x, (CH.y0 + SKID) / 2 + 1, s * 48);
+  k.box('print', 180, 6, 6, 0, 200, s * 48);
+}
+// 電源：電池吊在下層板下面，降壓模組在機架裡
+part('batt', 'batt').box('lipo', 150, 44, 50, 0, 227, 0).box('label', 90, 20, 0.6, 0, 227, 25.3).box('label', 90, 20, 0.6, 0, 227, -25.3)
+  .box('print', 10, 48, 62, -60, 226, 0).box('print', 10, 48, 62, 60, 226, 0);
+part('reg74', 'reg').box('pcbblue', 44, 12, 22, -45, 259, -52).cyl('alu', 5, 10, -52, 266, -52, 'y', 12);
+part('reg12', 'reg').box('pcbblue', 44, 12, 22, -45, 259, 52).cyl('alu', 5, 10, -52, 266, 52, 'y', 12);
+part('isense', 'reg').box('pcb', 24, 6, 20, -100, 256, -52);
+// 電控：在機架裡，放在下層板上
+part('main', 'main').box('yellow', 100, 3, 54, 70, 255, 0).box('servo', 14, 3, 14, 60, 258, 0).box('servo', 50, 9, 5, 70, 261, 22).box('servo', 50, 9, 5, 70, 261, -22);
+part('fc', 'fc').box('pcb', 38, 3, 38, -5, 255, 0).box('servo', 12, 3, 12, -5, 258, 0);
+part('nano', 'nano').box('pcb', 100, 3, 80, 60, 300, 0).box('fin', 60, 20, 44, 60, 311.5, 0).box('alu', 18, 14, 20, 100, 308.5, 26)
+  .cyl('alu', 3, 42, 14, 279, 36, 'y', 8).cyl('alu', 3, 42, 14, 279, -36, 'y', 8).cyl('alu', 3, 42, 106, 279, 36, 'y', 8).cyl('alu', 3, 42, 106, 279, -36, 'y', 8);
+[[150, 52], [150, -52], [100, 52], [100, -52]].forEach(([x, z], i) => part(`drv_${i}`, 'drv').box('pcb', 30, 3, 20, x, 255, z).box('servo', 9, 2, 9, x, 257.5, z));
+[[-120, 30], [-120, -30], [-165, 30], [-165, -30]].forEach(([x, z], i) => part(`esc_${i}`, 'esc').box('servo', 36, 7, 30, x, 257, z).box('alu', 26, 1.5, 22, x, 261.2, z));
+// 通訊與感測
+part('wifi', 'wifi').box('pcb', 26, 3, 18, -60, 302, 40).box('alu', 16, 3, 12, -62, 305, 40);
+part('telem', 'telem').box('servo', 44, 10, 26, -110, 305, -30).cyl('servo', 2, 34, -128, 327, -30, 'y', 8);
+part('rx', 'rx').box('servo', 46, 12, 24, -110, 306, 30).cyl('servo', 1, 32, -125, 328, 38, 'y', 6);
+part('cam', 'cam').box('alu', 24, 25, 90, 190, 232, 0).cyl('lens', 7, 3, 203, 232, -25, 'x').cyl('lens', 7, 3, 203, 232, 25, 'x').cyl('lens', 4, 3, 203, 232, 0, 'x', 12).box('print', 16, 12, 40, 184, 246, 0);
 
 // 四條腿。joint：'ab' = 只跟著外展轉（髖支架、擺動伺服）；'sw' = 外展再加前後擺（腿、輪、推進）
 const LEGS = {};
+const ZS = HIP.z + 22;              // 擺動伺服的中心（橫向）
+const ZL = 96;                      // 腿板的中心（橫向）：貼著輪子內側
 for (const sx of [1, -1]) {
   for (const sz of [-1, 1]) {
     const leg = (sx > 0 ? 'F' : 'R') + (sz < 0 ? 'L' : 'R');
     const hx = sx * AX;
     LEGS[leg] = { pivot: [hx, HIP.y, sz * HIP.z], sx, sz };
-    part(`servoA_${leg}`, 'servoA').box('servo', 38, 22, 40, sx * 172, 275, sz * 92).cyl('alu', 10, 5, sx * 193.5, 275, sz * 100, 'x').box('print', 30, 30, 4, sx * 172, 264, sz * 74);
-    part(`bracket_${leg}`, 'bracket', { leg, joint: 'ab' }).box('print', 4, 40, 44, sx * 198, 275, sz * 100).box('print', 44, 4, 44, sx * 218, 293, sz * 100);
-    part(`servoS_${leg}`, 'servoS', { leg, joint: 'ab' }).box('servo', 36, 20, 38, sx * 217, 277, sz * 96).cyl('alu', 10, 4, hx, 275, sz * 117);
-    // 腿板：髖關節往下到輪心，再往車身中段伸出一支臂托輪馬達
+    // 外展伺服：在機架端部裡面，軸沿前後方向，輸出盤伸出端框
+    part(`servoA_${leg}`, 'servoA').box('servo', 40, 38, 20, sx * 176, HIP.y - 8, sz * HIP.z).cyl('alu', 10, 6, sx * 203, HIP.y, sz * HIP.z, 'x')
+      .box('servo', 4, 50, 20, sx * 194, HIP.y - 8, sz * HIP.z);
+    // 髖支架：貼著外展伺服輸出盤的立板＋托住擺動伺服的上下兩片
+    part(`bracket_${leg}`, 'bracket', { leg, joint: 'ab' }).box('print', 5, 46, 64, sx * 208.5, HIP.y, sz * (HIP.z + 14))
+      .box('print', 40, 4, 44, sx * 229, HIP.y + 13, sz * ZS).box('print', 40, 4, 44, sx * 229, HIP.y - 13, sz * ZS);
+    part(`servoS_${leg}`, 'servoS', { leg, joint: 'ab' }).box('servo', 38, 20, 40, sx * 229, HIP.y, sz * ZS).cyl('alu', 10, 4, hx, HIP.y, sz * (ZS + 22));
+    // 腿板：髖關節到輪心；輪馬達鎖在腿板上、靠近髖關節，小齒輪在腿板外側咬齒圈
+    const my = R + GEAR.ring + GEAR.pinion;
     part(`leg_${leg}`, 'legp', { leg, joint: 'sw' })
-      .box('carbon', 24, 176, 4, hx, 200, sz * 121).box('carbon', 104, 22, 4, hx - sx * 50, R, sz * 121).cyl('alu', 8, 6, hx, R, sz * 126);
+      .box('carbon', 30, LEG + 34, 4, hx, R + LEG / 2, sz * ZL).box('carbon', 44, 34, 4, hx, my, sz * ZL).cyl('alu', 9, 10, hx, R, sz * (ZL + 7));
     part(`gearm_${leg}`, 'gearm', { leg, joint: 'sw' })
-      .cyl('alu', 12.5, 48, hx - sx * 98, R, sz * 95).cyl('brass', 6, 7, hx - sx * 98, R, sz * 127.5, 'z', 14);
-    part(`shroud_${leg}`, 'shroud', { leg, joint: 'sw', roll: true }).ring('carbon', 119.5, 110, WW - 4, hx, R, sz * WZ);
-    part(`tire_${leg}`, 'tire', { leg, joint: 'sw', roll: true }).ring('rubber', R, 119.5, WW, hx, R, sz * WZ);
-    part(`ring_${leg}`, 'ring', { leg, joint: 'sw', roll: true }).ring('alu', 110, 104, 6, hx, R, sz * (WZ - WW / 2 + 5));
-    const spoke = part(`spoke_${leg}`, 'spoke', { leg, joint: 'sw', roll: true }).ring('print', 16, 9, 6, hx, R, sz * (WZ + WW / 2 - 5));
+      .cyl('alu', 12.5, 52, hx, my, sz * (ZL - 28)).cyl('motor', 11, 14, hx, my, sz * (ZL - 61)).cyl('brass', GEAR.pinion, 6, hx, my, sz * (ZL + 6), 'z', 14);
+    const zin = WZ - WW / 2;        // 輪子內側面
+    part(`shroud_${leg}`, 'shroud', { leg, joint: 'sw', roll: true }).ring('carbon', 119, 110, WW - 6, hx, R, sz * WZ);
+    const tire = part(`tire_${leg}`, 'tire', { leg, joint: 'sw', roll: true }).ring('rubber', 122, 119, WW, hx, R, sz * WZ);
+    for (let k = 0; k < 36; k++) {
+      const a = (k * 2 * Math.PI) / 36;
+      tire.box('rubber', 3, 7, WW, hx + 123.5 * Math.cos(a), R + 123.5 * Math.sin(a), sz * WZ, a);
+    }
+    part(`ring_${leg}`, 'ring', { leg, joint: 'sw', roll: true }).ring('gear', GEAR.ring, GEAR.ring - 9, 6, hx, R, sz * (zin - 3));
+    const spoke = part(`spoke_${leg}`, 'spoke', { leg, joint: 'sw', roll: true }).ring('print', 17, 9, 6, hx, R, sz * (WZ + WW / 2 - 6));
     for (let k = 0; k < 3; k++) {
       const a = (k * 2 * Math.PI) / 3 + Math.PI / 2;
-      spoke.box('print', 96, 9, 5, hx + 63 * Math.cos(a), R + 63 * Math.sin(a), sz * (WZ + WW / 2 - 5), a);
+      spoke.box('print', 96, 10, 5, hx + 63 * Math.cos(a), R + 63 * Math.sin(a), sz * (WZ + WW / 2 - 6), a);
     }
-    part(`pmotor_${leg}`, 'pmotor', { leg, joint: 'sw' }).cyl('motor', 15, 20, hx, R, sz * 139).cyl('alu', 3, 10, hx, R, sz * 152, 'z', 10);
-    // 三葉槳：槳葉是略帶攻角的薄板，直徑 190（7.5 吋）
-    const prop = part(`prop_${leg}`, 'prop', { leg, joint: 'sw', kind: 'prop' }).cyl('prop', 9, 9, hx, R, sz * 158);
-    for (let k = 0; k < 3; k++) {
-      const a = (k * 2 * Math.PI) / 3;
-      const g = new THREE.BoxGeometry(84, 17, 1.8);
-      g.rotateX(-sz * 0.28);
-      g.translate(50, 0, 0);
-      g.rotateZ(a);
-      prop.raw('prop', g, hx, R, sz * 158);
-    }
+    part(`pmotor_${leg}`, 'pmotor', { leg, joint: 'sw' }).cyl('motor', 15, 18, hx, R, sz * (zin + 14)).cyl('alu', 3, 14, hx, R, sz * (zin + 28), 'z', 10);
+    // 三葉槳：槳葉是略帶攻角的薄板，直徑 190
+    const prop = part(`prop_${leg}`, 'prop', { leg, joint: 'sw', kind: 'prop' }).cyl('prop', 9, 9, hx, R, sz * WZ);
+    for (let k = 0; k < 3; k++) prop.blade('prop', 84, 17, 1.8, -sz * 0.28, 50, (k * 2 * Math.PI) / 3, hx, R, sz * WZ);
   }
 }
 
@@ -199,25 +264,24 @@ const outParts = parts.map((p) => {
   return { ...meta, c: [c.x, c.y, c.z].map((a) => +a.toFixed(2)), groups };
 });
 
-// 質量：線束補到 6.0 kg；重心 = 各零件表項目的質量平均分給它的組件，取組件中心
-const TOTAL = 6.0;
-const known = BOM.reduce((s, b) => s + b.mass, 0);
-const harness = +(TOTAL - known).toFixed(3);
-if (harness < 0.2 || harness > 1.2) throw new Error(`線束質量 ${harness} kg 不合理，檢查質量分配`);
-BOM[bomIndex.harness].mass = harness;
+// 質量：Table 1 的 5.6 kg 加上表外四項（Jetson、相機、電調、槳，推定）應該是論文說的「含全部元件約 6.0 kg」
+const total = BOM.reduce((s, b) => s + b.mass, 0);
+if (Math.abs(total - 6.0) > 0.01) throw new Error(`零件表合計 ${total.toFixed(3)} kg，應為 6.0`);
+// 重心：每個零件表項目的質量平均分給它的組件，取組件中心；沒有畫出來的（線材）放在機架中心
 const cg = [0, 0, 0];
-let mSum = 0;
 BOM.forEach((b, i) => {
   const mine = outParts.filter((p) => p.b === i);
-  for (const p of mine) { const m = b.mass / mine.length; mSum += m; p.c.forEach((a, j) => { cg[j] += a * m; }); }
+  if (!mine.length) { cg[1] += 300 * b.mass; return; }
+  for (const p of mine) p.c.forEach((a, j) => { cg[j] += (a * b.mass) / mine.length; });
 });
-const cgOut = cg.map((a) => Math.round(a / mSum));
+const cgOut = cg.map((a) => Math.round(a / total));
 
 const bom = BOM.map(({ key, ...b }) => { const qty = outParts.filter((p) => p.b === bomIndex[key]).length || 1; return { ...b, qty, mass: +(b.mass / qty).toFixed(4) }; });
+const dims = { R, AX, LEG, HIP, WW, WZ, CH, SKID, GEAR };
 const car = {
-  label: 'Morphobot', mass: TOTAL, cg: cgOut,
-  size: { L: 2 * (AX + R), W: 2 * (WZ + WW / 2), H: 350 },
-  hip: HIP, legs: LEGS,
+  label: 'Morphobot', mass: +total.toFixed(2), cg: cgOut,
+  size: { L: 2 * (AX + R), W: 2 * (WZ + WW / 2), H: CH.y1 },
+  dims, hip: HIP, legs: LEGS,
   // 賽道模擬用：每個輪子當成一圈只有一個輪的「履帶」，胎面上每 30 mm 一個接觸點；hull 是同側前後輪外緣圍成的外形
   tracks: [['l', 1], ['l', -1], ['r', 1], ['r', -1]].map(([side, sx]) => ({
     part: null, side, arm: null, pivot: null, circles: [[sx * AX, R, R - 5]], t: 3, lug: 2, w: WW, y: WZ, lug_pitch: 30,
@@ -228,4 +292,6 @@ const car = {
 };
 writeFileSync(new URL('web_m4.bin', OUT), Buffer.concat(blob));
 writeFileSync(new URL('web_m4.json', OUT), JSON.stringify({ quant: Q, cars: { M4: car } }));
-console.log(`web_m4：${outParts.length} 個組件、${Math.round(tris)} 個三角形、${(off / 1024).toFixed(0)} KB；線束 ${harness} kg；重心 ${cgOut.join(', ')} mm；外形 ${car.size.L}×${car.size.W}×${car.size.H}`);
+writeFileSync(new URL('m4_prims.json', OUT), JSON.stringify({ unit: 'mm', axes: 'x 前、y 上、z 右', dims, legs: LEGS,
+  parts: parts.map((p) => ({ id: p.id, name: BOM[p.b].name, layer: p.layer, leg: p.leg ?? null, joint: p.joint ?? null })), mats: MATS, prims }));
+console.log(`web_m4：${outParts.length} 個組件、${Math.round(tris)} 個三角形、${(off / 1024).toFixed(0)} KB；合計 ${total.toFixed(2)} kg；重心 ${cgOut.join(', ')} mm；外形 ${car.size.L}×${car.size.W}×${car.size.H}；基本形狀 ${prims.length} 個`);

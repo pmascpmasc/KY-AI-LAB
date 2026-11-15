@@ -1,9 +1,11 @@
 """收集「設計圖」「3D 檔」兩個分頁要用的檔案 → out/files/，並寫出清單 viewer/src/files_manifest.json。
 
-python3 viewer/tools/collect_files.py [--skip-images]
+python3 viewer/tools/collect_files.py [--skip-images] [--only=M4]
 
 - 設計圖：四本圖冊（TANK600 原機、TANK600-RD／RE、KY ROVER-01 原始概念、掃描建議）的 PDF，
   每一頁另外轉成一張 WebP（150 dpi）給頁面逐張看。圖名取自各圖冊封面的目錄。
+- --only=代號（可用逗號列多個）：只重做指定的圖冊與 3D 包，其餘沿用清單裡原有的內容。
+  只改了一台車的時候用，不必把另外幾本（約 100 MB 的圖檔）全部重轉。
 - 3D 檔：每台車的 STEP／GLB／Blender 檔打包成 zip，給離線版下載。發佈平台不收 zip，
   發佈版改由頁面把內嵌的模型現場轉成 GLB，原始檔只列出在 repo 裡的路徑。
 
@@ -67,6 +69,9 @@ SETS = [
          git="drawings/ky-rover-01-concept-drawings.pdf", pdf="ky-rover-01-concept-drawings.pdf", titles=titles_ky),
     dict(id="KYS", name="KY ROVER-01 掃描建議", note="履帶臂 440 mm／軸距 500 mm。內容與原始概念版相同的編排。",
          git="drawings/ky-rover-01-sweep-drawings.pdf", pdf="ky-rover-01-sweep-drawings.pdf", titles=titles_ky),
+    dict(id="M4", name="M4 變形機器人", note="依 M4 論文重建的參考模型：總組立、飛行形態、形態總覽、腿與導罩輪、分解圖、零件表、電氣架構、資料來源對照。",
+         src=ROOT / "out" / "m4_drawings.pdf", pdf="m4_drawings.pdf",
+         titles=lambda p: {i + 1: tuple(t) for i, t in enumerate(json.loads((ROOT / "out" / "m4_drawings_index.json").read_text()))}),
 ]
 # 3D 檔：每包一個 zip。src 是 (來源, 包內檔名, 說明)
 PACKS = [
@@ -86,6 +91,10 @@ PACKS = [
         ("blender/out/ky-rover-01-concept-shalun.blend", "ky-rover-01-concept-shalun.blend", "Blender 場景：車體（每個零件一個物件）＋沙崙賽道")]),
     dict(id="KYS", name="KY ROVER-01 掃描建議", zip="KY-ROVER-01_sweep_blend.zip", items=[
         ("blender/out/ky-rover-01-sweep-shalun.blend", "ky-rover-01-sweep-shalun.blend", "Blender 場景：車體（每個零件一個物件）＋沙崙賽道")]),
+    dict(id="M4", name="M4 變形機器人", zip="M4-Morphobot_3D.zip", items=[
+        (ROOT / "out" / "m4_morphobot.step", "m4_morphobot.step", "CAD 組立檔（STEP，71 個具名零件、含顏色；車行姿態）"),
+        (ROOT / "out" / "m4_morphobot.glb", "m4_morphobot.glb", "網格檔（glTF 2.0，公尺、Y 向上）"),
+        (ROOT / "out" / "m4_prims.json", "m4_prims.json", "基本形狀清單（每個零件的方塊／圓柱／圓環尺寸與位置，mm）")]),
 ]
 
 
@@ -97,8 +106,16 @@ def to_webp(job):
 
 def main():
     images = "--skip-images" not in sys.argv
+    only = next((set(a[7:].split(",")) for a in sys.argv if a.startswith("--only=")), None)
+    mf_path = ROOT / "viewer" / "src" / "files_manifest.json"
+    old = json.loads(mf_path.read_text()) if only else dict(sets=[], packs=[])
+    keep = lambda kind, i: next((x for x in old[kind] if x["id"] == i), None)
     manifest = dict(sets=[], packs=[])
     for s in SETS:
+        if only and s["id"] not in only:
+            if keep("sets", s["id"]):
+                manifest["sets"].append(keep("sets", s["id"]))
+            continue
         pdf = OUT / "pdf" / s["pdf"]
         pdf.parent.mkdir(parents=True, exist_ok=True)
         pdf.write_bytes(s["src"].read_bytes() if "src" in s else git_file(s["git"]))
@@ -123,6 +140,10 @@ def main():
                                      sheets=[list(titles.get(p, ("", f"第 {p} 頁"))) for p in range(1, pages + 1)]))
         print(f"{s['id']:4s} {pages:3d} 頁，PDF {pdf.stat().st_size / 1e6:.1f} MB，圖檔 {total / 1e6:.1f} MB")
     for p in PACKS:
+        if only and p["id"] not in only:
+            if keep("packs", p["id"]):
+                manifest["packs"].append(keep("packs", p["id"]))
+            continue
         z = OUT / "3d" / p["zip"]
         z.parent.mkdir(parents=True, exist_ok=True)
         items = []
@@ -134,7 +155,7 @@ def main():
                 items.append(dict(name=name, size=len(data), desc=desc, path=where))
         manifest["packs"].append(dict(id=p["id"], name=p["name"], zip=p["zip"], size=z.stat().st_size, items=items))
         print(f"{p['zip']:34s} {z.stat().st_size / 1e6:5.1f} MB")
-    (ROOT / "viewer" / "src" / "files_manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
+    mf_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
 
 
 if __name__ == "__main__":
