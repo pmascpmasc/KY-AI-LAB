@@ -430,6 +430,92 @@
      "time": 60
     }
    ]
+  },
+  {
+   "id": "M4",
+   "name": "M4 變形",
+   "full": "M4 變形機器人（車行）",
+   "time": 564,
+   "energyWh": 1,
+   "stations": [
+    {
+     "n": 1,
+     "name": "跨越障礙",
+     "status": "不通過",
+     "why": "卡住：輪子推不過去；輪子打滑（最多 100%）",
+     "maxPitch": 19.5,
+     "maxRoll": 0.3,
+     "maxSlip": 1,
+     "maxTorque": 4,
+     "time": 46
+    },
+    {
+     "n": 2,
+     "name": "泥水坑",
+     "status": "通過",
+     "why": "",
+     "maxPitch": 6,
+     "maxRoll": 1.5,
+     "maxSlip": 0.06,
+     "maxTorque": 1,
+     "time": 65
+    },
+    {
+     "n": 3,
+     "name": "樓梯上行與平台",
+     "status": "不通過",
+     "why": "卡住：輪子推不過去；輪子打滑（最多 92%）",
+     "maxPitch": 2.2,
+     "maxRoll": 0.2,
+     "maxSlip": 0.92,
+     "maxTorque": 4,
+     "time": 18
+    },
+    {
+     "n": 4,
+     "name": "斜坡下行",
+     "status": "通過",
+     "why": "",
+     "maxPitch": 20.1,
+     "maxRoll": 0.2,
+     "maxSlip": 0.88,
+     "maxTorque": 2,
+     "time": 18
+    },
+    {
+     "n": 5,
+     "name": "固定障礙繞行",
+     "status": "通過",
+     "why": "",
+     "maxPitch": 0,
+     "maxRoll": 0.1,
+     "maxSlip": 0.23,
+     "maxTorque": 3,
+     "time": 114
+    },
+    {
+     "n": 6,
+     "name": "交叉俯仰側傾坡道",
+     "status": "不通過",
+     "why": "翻覆",
+     "maxPitch": 33.3,
+     "maxRoll": 88.7,
+     "maxSlip": 0.89,
+     "maxTorque": 3,
+     "time": 19
+    },
+    {
+     "n": 7,
+     "name": "礫石堆坡面",
+     "status": "有風險",
+     "why": "輪子打滑（最多 100%）；第一次沒過，倒車再衝才過",
+     "maxPitch": 30.2,
+     "maxRoll": 26.5,
+     "maxSlip": 1,
+     "maxTorque": 3,
+     "time": 88
+    }
+   ]
   }
  ]
 }
