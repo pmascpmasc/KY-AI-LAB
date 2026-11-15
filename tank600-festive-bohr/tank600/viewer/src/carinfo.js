@@ -1,4 +1,4 @@
-// 五台車在頁面上顯示的資料與模擬參數。
+// 六台車在頁面上顯示的資料與模擬參數（M4 只在組裝頁，沒有模擬參數）。
 
 import STD from '../../out/parts.json';
 import SIM_D from '../../../tank600r/out/sim_D.json';
@@ -72,4 +72,17 @@ export const CARS = [
   },
   ky('KYC', '概念'),
   ky('KYS', '掃描'),
+  // M4：輪子同時是螺旋槳導罩的變形機器人。賽道的動力學模擬是履帶模型，這台不進賽道（noRun）
+  {
+    id: 'M4', name: 'M4 變形', title: 'M4 MORPHOBOT', kicker: 'Caltech · 多模態變形機器人', noRun: true,
+    P: { mass_kg: DEFS.M4.mass, cg: [DEFS.M4.cg[0], -DEFS.M4.cg[2], DEFS.M4.cg[1]] },
+    cards: [
+      { k: '質量 Mass', v: '6.0', u: 'kg', p: '車行姿態 長 0.7 m · 寬高 0.35 m', on: ['chassis'] },
+      { k: '導罩輪 Wheel', v: '250', u: 'mm ×4', p: '導罩就是輪圈 · 12 V 齒輪馬達帶輪緣齒圈', on: ['wheel', 'leg'] },
+      { k: '推力 Thrust', v: '9', u: 'kgf', p: '三葉槳 ×4，各約 2.2 kgf · 推重比約 1.5', on: ['thrust'] },
+      { k: '關節 Joints', v: '8', u: '伺服', p: '每條腿外展＋擺動 · 55 kg·cm', on: ['hip'] },
+      { k: '電池 Battery', v: '4.0', u: 'Ah', p: '6S 鋰聚 · Jetson Nano ＋ 微控制器 ×2', on: ['power', 'ctrl'] },
+    ],
+    note: '參考模型：外形 0.7×0.35×0.35 m、輪徑、總質量取自 Caltech M4 的公開資料（2023），腿長、關節位置與質量分配是推定；四種形態是示意姿態。',
+  },
 ].map((c) => ({ ...c, drive: DRIVE[c.id], def: DEFS[c.id] }));
