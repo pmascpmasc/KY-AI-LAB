@@ -71,16 +71,18 @@ export function createRun({ scene, camera, controls, root, key, floor, stage }) 
     const P = car.info.P;
     const D = car.info.drive;
     const n = car.info.lim;
+    const wheeled = !!car.info.wheeled;                                          // M4：四個輪子，沒有履帶的接地面積可算
     const area = 2 * L.contactLen * car.loops.find((l) => !l.arm).w;              // 兩條（主）履帶的接地面積
     const kpa = (P.mass_kg * 9.81) / area / 1000;
     const rows = [
       [car.hasArms ? '履帶臂可抬到的高度' : '可攀越垂直高度（幾何）', `${(L.stepMax * 100).toFixed(1)} cm`, n.step],
-      ['每側履帶推力', `額定 ${D.Frated} N／短時 ${D.Fpeak} N`, n.drive],
+      [wheeled ? '每側兩輪推力' : '每側履帶推力', `額定 ${D.Frated} N／短時 ${D.Fpeak} N`, n.drive],
       ['靜態翻覆角', `後 ${(L.tipBack / DEG).toFixed(0)}°／前 ${(L.tipFwd / DEG).toFixed(0)}°／側 ${(L.tipSide / DEG).toFixed(0)}°`, '由估計重心算出'],
       ['估計重心', `前後 ${(L.cg.x * 1000).toFixed(0)} mm、高 ${(L.cg.z * 1000).toFixed(0)} mm`, n.cg],
       ['車腹最低離地', `${(L.clearance * 1000).toFixed(0)} mm`, n.belly],
-      ['接地壓力', `${kpa.toFixed(1)} kPa`, `${P.mass_kg} kg ÷ 接地面積 ${area.toFixed(3)} m²`],
     ];
+    if (wheeled) rows.push(['軸距／輪徑', `${(L.contactLen * 1000).toFixed(0)}／250 mm`, '四輪差速轉向']);
+    else rows.push(['接地壓力', `${kpa.toFixed(1)} kPa`, `${P.mass_kg} kg ÷ 接地面積 ${area.toFixed(3)} m²`]);
     if (P.tilt_limit_deg) rows.push(['引擎允許傾角', `${P.tilt_limit_deg}°`, '飛濺潤滑，假設值']);
     if (P.arms) rows.push(['履帶臂', `±${P.arms.max}°、${P.arms.rate}°/s、≤ ${P.arms.torque} N·m`, '蝸輪自鎖；超過扭矩上限就轉不動']);
     $('#limits').innerHTML = rows.map(([k, v, s]) => `<div><span>${k}</span><b>${v}</b><small>${s}</small></div>`).join('');
@@ -100,7 +102,7 @@ export function createRun({ scene, camera, controls, root, key, floor, stage }) 
     const n = (s) => st.res.filter((r) => r.status === s).length;
     text('#verdict', st.done ? `七關結果：通過 ${n('通過')}、有風險 ${n('有風險')}、不通過 ${n('不通過')}` : st.run ? '測試進行中…' : st.t ? '已暫停' : '尚未開始');
   }
-  // 五台車總表：viewer/summary.mjs 用同一套模擬預先跑好的結果（刀盤升到最高），目前選的車那一欄加底色
+  // 六台車總表：viewer/summary.mjs 用同一套模擬預先跑好的結果（刀盤升到最高），目前選的車那一欄加底色
   function compare() {
     const C = SUMMARY.cars;
     const count = (c, s) => c.stations.filter((x) => x.status === s).length;
@@ -162,8 +164,10 @@ export function createRun({ scene, camera, controls, root, key, floor, stage }) 
     for (const el of document.querySelectorAll('#run [data-car]')) if (el.tagName !== 'BUTTON') el.classList.toggle('cur', el.dataset.car === c.id);
     $('.sub').textContent = '沙崙越野賽道測試';
     $('#armStat').hidden = !c.hasArms;
-    $('#deckRow').hidden = c.hasArms;                      // KY ROVER 沒有刀盤
+    $('#deckRow').hidden = c.hasArms || !!c.info.wheeled;   // KY ROVER 與 M4 沒有刀盤
     $('#carNote').textContent = c.info.runNote;
+    $('#tSlip').nextElementSibling.textContent = c.info.wheeled ? '輪子打滑 %' : '履帶打滑 %';
+    $('#tTq').nextElementSibling.textContent = c.info.wheeled ? '輪扭矩 左／右 N·m（每側兩輪合計）' : '鏈輪扭矩 左／右 N·m';
     restart();
   }
   compare();

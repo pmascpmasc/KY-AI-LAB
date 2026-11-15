@@ -371,7 +371,6 @@ function fillHud() {
   $('#carKicker').textContent = info.kicker;
   $('#carNote0').textContent = info.note;
   $('#variant').hidden = car.id !== 'std';
-  $('#goRun').hidden = !!info.noRun;
   poseLabel();
   for (const b of document.querySelectorAll('button[data-car]')) b.setAttribute('aria-pressed', b.dataset.car === car.id);
   $('#bom ol').innerHTML = LAYERS.map((l, i) => `<li data-l="${i}"><i>${i + 1}</i><span>${l.zh}<small>${l.en}</small></span><b></b><u><s></s></u></li>`).join('');
@@ -543,7 +542,6 @@ const PAGES = ['build', 'run', 'draw', 'files'];
 function setPage(name) {
   if (name === true) name = 'run'; else if (name === false) name = 'build';
   if (!PAGES.includes(name) || name === S.page) return;
-  if (name === 'run' && car.info.noRun) setCar('std');     // M4 不在賽道模擬裡，進賽道頁時換回原機
   grab.reset();
   const toRun = name === 'run';
   S.page = name;
@@ -561,6 +559,7 @@ function setPage(name) {
   for (const p of parts) { p.tw = null; p.dest = 'home'; p.mark = p.flash = -1e9; p.lit = true; p.mesh.position.copy(p.home); p.mesh.quaternion.identity(); }
   app.classList.remove('info');
   $('#infoBtn').setAttribute('aria-pressed', false);
+  if (toRun && car.poses) { S.pose = 0; poseLabel(); Object.assign(poseNow, POSES[0]); car.setPose(poseNow); }   // M4 上賽道一律車行姿態
   if (toRun) run.enter(car); else if (run.on) { run.leave(); car.setTravel(0, 0); car.setArms(car.def.armRest, car.def.armRest); }
   docs.open(name);
   resize();

@@ -143,7 +143,7 @@ tr.more small { white-space: normal; }
 .pill[data-s="fail"] { color: var(--paper); background: var(--fail); border-color: var(--fail); }
 .pill[data-s="run"] { color: var(--live); border-color: var(--live); }
 .hint { font-size: 11.5px; color: var(--muted); }
-.cmp { min-width: 500px; }   /* 五台車五欄：面板太窄時這張表自己橫向捲動 */
+.cmp { min-width: 580px; }   /* 六台車六欄：面板太窄時這張表自己橫向捲動 */
 .cmp td:nth-child(2) { white-space: nowrap; }
 .cmp th.cur, .cmp td.cur { background: var(--live-soft); }
 .cmp th.cur { color: var(--ink); font-weight: 700; }
@@ -339,6 +339,7 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
     <button data-car="RE" aria-pressed="false">RE 電動款</button>
     <button data-car="KYC" aria-pressed="false">KY 概念</button>
     <button data-car="KYS" aria-pressed="false">KY 掃描</button>
+    <button data-car="M4" aria-pressed="false">M4 變形</button>
   </div>
   <div class="row">
     <button class="primary" id="runPlay">開始測試</button>
@@ -369,7 +370,7 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
   <h3>七關紀錄</h3>
   <p class="verdict" id="verdict">尚未開始</p>
   <div class="tbl"><table><thead><tr><th>關</th><th>項目</th><th>判定</th><th>用時</th></tr></thead><tbody id="stn"></tbody></table></div>
-  <h3>五台車總表</h3>
+  <h3>六台車總表</h3>
   <p class="hint">同一套模擬預先跑好的結果（刀盤升到 150 mm）；要看過程，選車後按「開始測試」。</p>
   <div class="tbl"><table class="cmp"><thead><tr id="cmpHead"></tr></thead><tbody id="cmp"></tbody></table></div>
   <h3>這台車的能力上限</h3>
@@ -383,7 +384,7 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
     <p>不通過：卡住（倒車再衝一次仍過不去）、翻覆或偏離車道，之後由場務把車移到下一關。有風險：過得去，但車腹托底、履帶長時間打滑、馬達頂到短時上限、要重試才過、碰到三角錐，或傾角超過柴油引擎的允許值。</p>
     <p>仍是簡化的地方：車體與地面都當成剛體，履帶沒有張力與變形，沒有懸吊；摩擦係數是假設值（柏油 0.8、標線 0.55、草地 0.45、橫桿 0.6、鋼板與木板 0.5、礫石 0.5、濕泥 0.3；階緣卡進履齒時用 1.2）；礫石只有表面的石塊會動，泥巴沒有流體行為。</p>
     <p id="carNote"></p>
-    <p>M4 變形機器人只在組裝頁：這套模擬是履帶車的模型，M4 是四輪加飛行，沒有放進賽道測試。</p>
+    <p>M4 變形機器人在賽道上只跑車行姿態（四輪差速），不飛、不變形、不用推進器；實機可以飛越或翻滾通過的關卡，這裡照輪式車的能力判定。</p>
     <p>TANK600-RD、RE 是為這條賽道改的參考設計：梯形履帶、前惰輪抬高、自主巡航感測與運算，兩款只差割草動力與能源。KY ROVER-01 是有前後履帶臂的越障車，兩個版本差在軸距與臂長。</p>
   </div>
 </aside>

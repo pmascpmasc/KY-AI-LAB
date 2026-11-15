@@ -8,7 +8,7 @@
 // 固定步長 DT，同樣的輸入每次結果相同。
 
 import { W, height, pathAt as routeAt, STEP } from './course.js';
-import { pathAt, trackLoops } from './track.js';
+import { makePath, pathAt, trackLoops } from './track.js';
 import { buildTerrain, propList, MAT, CONE, BAR } from './terrain.js';
 
 const DEG = Math.PI / 180;
@@ -108,6 +108,14 @@ export function createDyn(P, def, D, route, opts = {}) {
   const cutModel = P.cut_h_model ?? opts.cutModel ?? 80;
   const cfg = { vMax: D.vMax, vObstacle: D.vObstacle ?? 0.3, vMud: D.vMud ?? 0.5, ...opts.cfg };
   let cutH = opts.cutH ?? 150;
+  // 接觸剛性與阻尼是為一百多公斤的車調的；輕的車（M4 只有 6 kg）照質量比例調低，固定步長下才不會發散。100 kg 以上不變。
+  const ks = Math.min(1, P.mass_kg / 100);
+  const kn = KN * ks;
+  const cn = CN * ks;
+  const kt = KT * ks;
+  const ct = CT * ks;
+  const BELT = def.hull ? '輪子' : '履帶';                    // 判定文字裡的稱呼
+  const muEdge = D.muEdge ?? MU_EDGE;                       // 輪胎沒有履齒可以勾住稜邊，用較低的值
 
   // ---- 履帶幾何：每側可以有好幾圈（KY ROVER 是主履帶加前後履帶臂），同側共用一個帶速
   const loops = trackLoops(def).map((l) => {
@@ -129,9 +137,10 @@ export function createDyn(P, def, D, route, opts = {}) {
       box: [Math.min(...xs) - lugH, Math.max(...xs) + lugH, Math.min(...ys) - lugH, Math.max(...ys) + lugH] };
   });
   const main = loops.find((l) => !l.arm);
-  const T = def.tracks ? def.tracks.find((t) => !t.arm) : def.track;      // 主履帶的原始資料（mm）
-  const path = main.path;
-  const offTip = main.offTip;
+  // 輪式的車（M4）：每個輪子自己一圈，另外給一個 hull = 同側前後輪外緣圍成的側視外形，用來算車長、接地點與可動物體的碰撞
+  const T = def.hull ?? (def.tracks ? def.tracks.find((t) => !t.arm) : def.track);      // 主履帶的原始資料（mm）
+  const path = def.hull ? makePath(def.hull.circles.map(([x, y, r]) => [x * MM, y * MM, r * MM])) : main.path;
+  const offTip = def.hull ? 0 : main.offTip;
   const zc = Math.abs(main.z);
   const mainW = main.w;
   const A = P.arms || null;                                              // 履帶臂的尺寸與上限
@@ -306,7 +315,7 @@ export function createDyn(P, def, D, route, opts = {}) {
     initProps();
     ctl = { idx: 0, v: 0, lastS: 0, lastT: 0, phase: 'go', tries: 0, backS: 0, boost: false, upT: 0 };
     Object.assign(st, {
-      s: 0.5, v: 0, t: 0, pitch: 0, roll: 0, tilt: 0, slip: 0, g: 1, run: false, done: false, mode: '待命', contact: '履帶',
+      s: 0.5, v: 0, t: 0, pitch: 0, roll: 0, tilt: 0, slip: 0, g: 1, run: false, done: false, mode: '待命', contact: BELT,
       pos: [0, 0, 0], quat: [0, 0, 0, 1], travel: [0, 0], force: [0, 0], torque: [0, 0], power: 0, energy: 0, arms: null, surface: '',
       res: route.stations.map((x) => ({ ...x, status: '未到', tIn: 0, tOut: 0, maxPitch: 0, maxRoll: 0, maxSlip: 0, maxF: 0, maxG: 0, slipT: 0, satT: 0, retried: false, fails: [], warns: [] })),
     });
@@ -392,7 +401,7 @@ export function createDyn(P, def, D, route, opts = {}) {
           const gy = R[3] * mx + R[4] * my;
           const gz = R[6] * mx + R[7] * my;
           const m = MAT[hit.mat];
-          if (!contact(cx + gx * u, cy + gy * u, cz + gz * u, hit, KN, CN, KT, CT, m.mu, ls.xi, ls.pid, idx)) continue;
+          if (!contact(cx + gx * u, cy + gy * u, cz + gz * u, hit, kn, cn, kt, ct, m.mu, ls.xi, ls.pid, idx)) continue;
           let { fx, fy, fz } = C;
           tr.Q += fx * gx + fy * gy + fz * gz;
           tr.load += C.fn;
@@ -463,13 +472,13 @@ export function createDyn(P, def, D, route, opts = {}) {
             const vy = cy + gy * tr.u;
             const vz = cz + gz * tr.u;
             const vn = vx * wnx + vy * wny + vz * wnz;
-            const fn = KE * Math.min(depth, DMAX) + CE * vn;
+            const fn = ks * (KE * Math.min(depth, DMAX) + CE * vn);
             if (fn <= 0) continue;
             const tx = vx - vn * wnx;
             const ty = vy - vn * wny;
             const tz = vz - vn * wnz;
             const vt = Math.sqrt(tx * tx + ty * ty + tz * tz);
-            const kf = (-Math.max(MAT[E.mat].mu, MU_EDGE) * fn) / Math.max(vt, 0.02);
+            const kf = (-Math.max(MAT[E.mat].mu, muEdge) * fn) / Math.max(vt, 0.02);
             const fx = -fn * wnx + tx * kf;
             const fy = -fn * wny + ty * kf;
             const fz = -fn * wnz + tz * kf;
@@ -507,7 +516,7 @@ export function createDyn(P, def, D, route, opts = {}) {
       const rx = wx - b.p[0];
       const ry = wy - b.p[1];
       const rz = wz - b.p[2];
-      if (!contact(b.v[0] + b.w[1] * rz - b.w[2] * ry, b.v[1] + b.w[2] * rx - b.w[0] * rz, b.v[2] + b.w[0] * ry - b.w[1] * rx, hit, KN, CN, KT, CT, 0.4, veh.xi, veh.pid, i)) continue;
+      if (!contact(b.v[0] + b.w[1] * rz - b.w[2] * ry, b.v[1] + b.w[2] * rx - b.w[0] * rz, b.v[2] + b.w[0] * ry - b.w[1] * rx, hit, kn, cn, kt, ct, 0.4, veh.xi, veh.pid, i)) continue;
       addForce(b, C.fx, C.fy, C.fz, wx, wy, wz);
       if (C.fn > 40) touch = q[3];
     }
@@ -753,7 +762,7 @@ export function createDyn(P, def, D, route, opts = {}) {
       if (st.s > ctl.lastS + 0.08) { ctl.lastS = st.s; ctl.lastT = st.t; }
       else if (st.t - ctl.lastT > 6) {
         if (ctl.tries === 0) { ctl.phase = 'back'; ctl.backS = st.s; ctl.lastT = st.t; ctl.tries = 1; if (cur) cur.retried = true; }
-        else return fail(cur, '卡住：履帶推不過去');
+        else return fail(cur, `卡住：${BELT}推不過去`);
       }
     } else if (st.s < ctl.backS - 0.5 || st.t - ctl.lastT > 5) { ctl.phase = 'go'; ctl.boost = true; ctl.lastS = st.s; ctl.lastT = st.t; }
     if (up < 0.34) { ctl.upT += dtc; if (ctl.upT > 1) return fail(cur, '翻覆'); } else ctl.upT = 0;
@@ -796,14 +805,14 @@ export function createDyn(P, def, D, route, opts = {}) {
       if (Math.max(Math.abs(veh.tracks[0].Ff ?? 0), Math.abs(veh.tracks[1].Ff ?? 0)) > 0.97 * D.Fpeak) r.satT += dtc;
       if (veh.arm && (veh.arm.stall ?? 0) > 0) { r.armT = (r.armT ?? 0) + veh.arm.stall; veh.arm.stall = 0; }
       if (P.tilt_limit_deg && tilt > P.tilt_limit_deg * DEG) note(r.warns, `傾角超過引擎允許的 ${P.tilt_limit_deg}°（潤滑）`);
-      if (ctl.touch >= 0 && veh.names[ctl.touch] !== '車身') { note(r.warns, `${veh.names[ctl.touch]}托底`); st.contact = veh.names[ctl.touch]; } else st.contact = '履帶';
+      if (ctl.touch >= 0 && veh.names[ctl.touch] !== '車身') { note(r.warns, `${veh.names[ctl.touch]}托底`); st.contact = veh.names[ctl.touch]; } else st.contact = BELT;
       ctl.touch = -1;
       if (r.n === 5 && props.hitAt >= 0) note(r.warns, '碰到三角錐或橫桿');
       if (st.s >= r.b) finish(r);
     }
   }
   function finish(r) {
-    if (r.slipT > 1.5) note(r.warns, `履帶打滑（最多 ${(r.maxSlip * 100).toFixed(0)}%）`);
+    if (r.slipT > 1.5) note(r.warns, `${BELT}打滑（最多 ${(r.maxSlip * 100).toFixed(0)}%）`);
     if (r.satT > 0.5) note(r.warns, '馬達出力頂到短時上限');
     if ((r.armT ?? 0) > 0.5) note(r.warns, '履帶臂扭矩頂到上限');
     if (r.retried && !r.fails.length) note(r.warns, '第一次沒過，倒車再衝才過');

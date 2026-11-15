@@ -247,6 +247,7 @@ export function buildCar(id, materialFor) {
       }
     }
     for (const w of wheels) w.part.mesh.rotation.set(0, 0, -(w.side ? dR : dL) / w.r);
+    if (posed.length) { roll[0] = -dL / 0.125; roll[1] = -dR / 0.125; setPose(lastQ, lastT); }   // M4：輪子的轉動併在形態的矩陣裡
   }
   // 履帶臂角（弧度，往上為正）：臂上的零件繞臂軸轉到位
   function setArms(ff, fr) {
@@ -265,8 +266,12 @@ export function buildCar(id, materialFor) {
   const Lm = new THREE.Matrix4();
   const T = new THREE.Matrix4();
   const rad = Math.PI / 180;
+  const roll = [0, 0];
+  let lastQ = POSES[0];
+  let lastT = 0;
   function setPose(q, t = 0) {
     if (!posed.length) return;
+    lastQ = q; lastT = t;
     const rx = def.legs.RL.pivot[0] * MM;                    // 後輪軸：在後髖關節正下方，離地一個輪半徑
     const ry = 0.125;
     G.makeTranslation(rx, ry + q.lift * MM, 0).multiply(T.makeRotationZ(q.pitch * rad)).multiply(T.makeTranslation(-rx, -ry, 0));
@@ -280,10 +285,11 @@ export function buildCar(id, materialFor) {
         m.multiply(Lm.multiply(T.makeTranslation(-px, -py, -pz)));
       }
       m.multiply(T.makeTranslation(part.home.x, part.home.y, part.home.z));
+      if (part.meta.roll) m.multiply(T.makeRotationZ(roll[leg.sz < 0 ? 0 : 1]));
       if (part.meta.kind === 'prop' && q.thrust) m.multiply(T.makeRotationZ((leg.sx * leg.sz > 0 ? 1 : -1) * 38 * t * q.thrust));
     }
   }
-  setTravel(0, 0);
   setPose(POSES[0]);
+  setTravel(0, 0);
   return { id, def, root, parts, loops, setTravel, setArms, setPose, poses: posed.length ? POSES : null, hasArms: arms.length > 0, size: { L: def.size.L * MM, W: def.size.W * MM, H: def.size.H * MM } };
 }

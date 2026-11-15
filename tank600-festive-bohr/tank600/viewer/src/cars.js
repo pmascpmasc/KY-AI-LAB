@@ -17,6 +17,22 @@ export const DRIVE = {
 //            主動輪節圓半徑 95.5 mm → 推力額定 545 N；短時取 2.5 倍 = 1360 N（假設）；3000 rpm → 0.63 m/s，巡航取 0.6。
 DRIVE.KYC = DRIVE.KYS = { ...COMMON, vMax: 0.6, vObstacle: 0.25, vMud: 0.35, rDrive: 0.0955, Frated: 545, Fpeak: 1360, Ppeak: 1000, mBelt: 20 };
 
+// M4（車行姿態，四輪差速轉向）：輪馬達是 25D 9.7:1 12 V 直流齒輪馬達，取同級市售品的典型值（無載約 1000 rpm、堵轉約 0.27 N·m，假設值），
+//            經輪緣齒圈再減速 104:6（模型的齒比，推定）→ 每輪堵轉約 4.7 N·m、無載約 0.78 m/s；輪半徑 125 mm → 每輪堵轉推力約 37 N。
+//            每側兩輪：短時 75 N、額定取一半 37 N、功率上限 15 W；巡航 0.6 m/s。推進器不參與（飛行不在這個模擬裡）。
+DRIVE.M4 = { Kp: 200, Ki: 1500, rr: 0.05, visc: 1, vMax: 0.6, vObstacle: 0.2, vMud: 0.3, rDrive: 0.125, Frated: 37, Fpeak: 75, Ppeak: 15, mBelt: 1, muEdge: 0.8 };
+export function m4Params(c) {
+  return {
+    name: 'M4 Morphobot', mass_kg: c.mass, cg: [c.cg[0], -c.cg[2], c.cg[1]], cg_ride_frac: 0,
+    belly: [
+      { name: '車腹', pts: [[-250, 235], [250, 235]], y: 70, rides: false },
+      { name: '輪馬達', pts: [[115, 112], [140, 112]], y: 95, rides: false },
+      { name: '輪馬達', pts: [[-140, 112], [-115, 112]], y: 95, rides: false },
+    ],
+    grade_spec_deg: 45, v_max: 0.6, cut_h_model: 80, tilt_limit_deg: null, size_h: c.size.H, size_w: c.size.W,
+  };
+}
+
 // KY ROVER-01 的模擬參數：由模型包裡的尺寸與估計質量組出來（c = web_kyrover.json 裡的一個版本）。
 // 車腹離地 70 mm、減速機護底罩 39 mm、履帶臂上限（轉速 55°/s、±70°、致動器輸出 ≤ 180 N·m）都取自 KY ROVER-01 頁面。
 export function kyParams(c) {
