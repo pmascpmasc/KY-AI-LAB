@@ -560,7 +560,7 @@ function setPage(name) {
   app.classList.remove('info');
   $('#infoBtn').setAttribute('aria-pressed', false);
   if (toRun && car.poses) { S.pose = 0; poseLabel(); Object.assign(poseNow, POSES[0]); car.setPose(poseNow); }   // M4 上賽道一律車行姿態
-  if (toRun) run.enter(car); else if (run.on) { run.leave(); car.setTravel(0, 0); car.setArms(car.def.armRest, car.def.armRest); }
+  if (toRun) run.enter(car); else if (run.on) { run.leave(); car.setLegs(null); car.setTravel(0, 0); car.setArms(car.def.armRest, car.def.armRest); }
   docs.open(name);
   resize();
 }

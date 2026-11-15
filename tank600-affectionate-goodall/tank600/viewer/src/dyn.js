@@ -136,7 +136,7 @@ export function createDyn(P, def, D, route, opts = {}) {
     return { ...l, zTip: l.grouser.half * MM * 0.8, zBand: l.w / 2 - 0.004, bandPhase: l.tipPhase ? 0 : 0.5, planes, lugH, lugHalf,
       box: [Math.min(...xs) - lugH, Math.max(...xs) + lugH, Math.min(...ys) - lugH, Math.max(...ys) + lugH] };
   });
-  const main = loops.find((l) => !l.arm);
+  const main = loops.find((l) => !l.arm) ?? loops[0];
   // 輪式的車（M4）：每個輪子自己一圈，另外給一個 hull = 同側前後輪外緣圍成的側視外形，用來算車長、接地點與可動物體的碰撞
   const T = def.hull ?? (def.tracks ? def.tracks.find((t) => !t.arm) : def.track);      // 主履帶的原始資料（mm）
   const path = def.hull ? makePath(def.hull.circles.map(([x, y, r]) => [x * MM, y * MM, r * MM])) : main.path;
@@ -189,7 +189,9 @@ export function createDyn(P, def, D, route, opts = {}) {
     const tracks = [0, 1].map(() => ({ u: 0, uRef: 0, travel: 0, integ: 0, F: 0, Q: 0, load: 0, slide: 0, slip: 0, sat: 0 }));
     const ls = loops.map((l) => ({ xi: new Float64Array(l.n * 4 * 3), pid: new Int32Array(l.n * 4) }));
     const rest = A ? A.rest * DEG : 0;
-    const arm = A ? { th: [rest, rest], w: [0, 0], tgt: [rest, rest], acc: [0, 0], tq: [0, 0], rate: A.rate * DEG, max: A.max * DEG, rest, tqMax: A.torque } : null;
+    const nA = A?.legs ?? 2;                                // KY ROVER：前、後兩組履帶臂；M4：四條腿各自一組
+    const arr = (v) => Array.from({ length: nA }, () => v);
+    const arm = A ? { th: arr(rest), w: arr(0), tgt: arr(rest), acc: arr(0), tq: arr(0), lift: arr(0), liftTgt: arr(0), rate: A.rate * DEG, max: A.max * DEG, rest, tqMax: A.torque } : null;
     veh = { body, cg, pts, names, tracks, loops: ls, arm, xi: new Float64Array(pts.length * 3), pid: new Int32Array(pts.length), lift, matLoad: new Float64Array(MAT.length) };
     limits = {
       stepMax: (P.step_max_mm ?? front[1]) * MM,                                 // 前惰輪軸心高（有履帶臂的車：臂尖能抬到的高度）
@@ -300,9 +302,9 @@ export function createDyn(P, def, D, route, opts = {}) {
     b.v = [0, 0, 0]; b.w = [0, 0, 0];
     for (const tr of veh.tracks) { tr.u = 0; tr.uRef = 0; tr.integ = 0; }
     for (const l of veh.loops) { l.xi.fill(0); l.pid.fill(0); }
-    if (veh.arm) { const a = veh.arm; a.th[0] = a.th[1] = a.tgt[0] = a.tgt[1] = a.rest; a.w[0] = a.w[1] = 0; a.tq[0] = a.tq[1] = 0; }   // 履帶臂收回行走姿態
+    if (veh.arm) { const a = veh.arm; a.th.fill(a.rest); a.tgt.fill(a.rest); a.w.fill(0); a.tq.fill(0); a.lift.fill(0); a.liftTgt.fill(0); }   // 履帶臂（腿）收回行走姿態
     veh.xi.fill(0); veh.pid.fill(0);
-    ctl.idx = Math.round(s / STEP); ctl.v = 0; ctl.lastS = s; ctl.lastT = st.t; ctl.phase = 'go'; ctl.tries = 0;
+    ctl.idx = Math.round(s / STEP); ctl.v = 0; ctl.lastS = s; ctl.lastT = st.t; ctl.phase = 'go'; ctl.tries = 0; ctl.gait = 'roll';
     st.s = s;
     tick = 0;
     origin();                                              // 車換了位置：原點與附近的地形候選都要跟著更新
@@ -313,7 +315,7 @@ export function createDyn(P, def, D, route, opts = {}) {
   function reset() {
     setup();
     initProps();
-    ctl = { idx: 0, v: 0, lastS: 0, lastT: 0, phase: 'go', tries: 0, backS: 0, boost: false, upT: 0 };
+    ctl = { idx: 0, v: 0, lastS: 0, lastT: 0, phase: 'go', tries: 0, backS: 0, boost: false, upT: 0, gait: 'roll', wp: 0, hi: [0, 0, 0, 0] };
     Object.assign(st, {
       s: 0.5, v: 0, t: 0, pitch: 0, roll: 0, tilt: 0, slip: 0, g: 1, run: false, done: false, mode: '待命', contact: BELT,
       pos: [0, 0, 0], quat: [0, 0, 0, 1], travel: [0, 0], force: [0, 0], torque: [0, 0], power: 0, energy: 0, arms: null, surface: '',
@@ -345,7 +347,7 @@ export function createDyn(P, def, D, route, opts = {}) {
     let slipMax = 0;
     for (const tr of veh.tracks) { tr.Q = 0; tr.load = 0; tr.slide = 0; }
     const arm = veh.arm;
-    if (arm) { arm.acc[0] = 0; arm.acc[1] = 0; }
+    if (arm) arm.acc.fill(0);
     for (let li = 0; li < loops.length; li++) {
       const lp = loops[li];
       const ls = veh.loops[li];
@@ -368,6 +370,8 @@ export function createDyn(P, def, D, route, opts = {}) {
           const dx = bx - px;
           const dy = by - py;
           bx = px + ca * dx - sa * dy; by = py + sa * dx + ca * dy;
+          const lf = arm.lift[am.end];                    // 抬腳：整個輪子沿著腿往髖關節收
+          if (lf) { bx -= sa * lf; by += ca * lf; }
           const t0 = tx;
           tx = ca * t0 - sa * ty; ty = sa * t0 + ca * ty;
         }
@@ -441,7 +445,7 @@ export function createDyn(P, def, D, route, opts = {}) {
             if (am) {
               const a = am.sign * arm.th[am.end];
               ca = Math.cos(a); sa = Math.sin(a); px = am.pivot[0]; py = am.pivot[1]; wa = am.sign * arm.w[am.end];
-              qx = px + ca * (bx - px) + sa * (by - py); qy = py - sa * (bx - px) + ca * (by - py);
+              qx = px + ca * (bx - px) + sa * (by - py); qy = py - sa * (bx - px) + ca * (by - py) - arm.lift[am.end];
             }
             if (qx < lp.box[0] || qx > lp.box[1] || qy < lp.box[2] || qy > lp.box[3]) continue;
             const pl = lp.planes;
@@ -496,7 +500,8 @@ export function createDyn(P, def, D, route, opts = {}) {
     for (const tr of veh.tracks) tr.slip = tr.load > 1 ? Math.min(1, tr.slide / tr.load / Math.max(Math.abs(tr.u), 0.1)) : 0;
     // 履帶臂：以固定角速度追目標角；蝸輪自鎖，外力推不動它，但負載超過致動器上限時它也轉不過去
     if (arm) {
-      for (let e = 0; e < 2; e++) {
+      for (let e = 0; e < arm.th.length; e++) {
+        arm.lift[e] += clamp(arm.liftTgt[e] - arm.lift[e], -0.4 * DT, 0.4 * DT);
         arm.tq[e] += 0.05 * (arm.acc[e] - arm.tq[e]);
         let w = clamp((clamp(arm.tgt[e], -arm.max, arm.max) - arm.th[e]) / DT, -arm.rate, arm.rate);
         if (arm.tq[e] * w < 0 && Math.abs(arm.tq[e]) > arm.tqMax) { w = 0; arm.stall = (arm.stall ?? 0) + DT; }
@@ -686,7 +691,7 @@ export function createDyn(P, def, D, route, opts = {}) {
     const up = R[4];
     const v = b.v[0] * fwd[0] + b.v[1] * fwd[1] + b.v[2] * fwd[2];
     const cur = st.res.find((r) => r.status === '測試中');
-    if (!drive || st.done) { for (const tr of veh.tracks) tr.uRef = 0; if (veh.arm) veh.arm.tgt[0] = veh.arm.tgt[1] = veh.arm.rest; return; }
+    if (!drive || st.done) { for (const tr of veh.tracks) tr.uRef = 0; if (veh.arm) { veh.arm.tgt.fill(veh.arm.rest); veh.arm.liftTgt.fill(0); } return; }
 
     // 前方 1.6 m 是否平坦，決定車速
     const p = routeAt(route, st.s);
@@ -708,7 +713,7 @@ export function createDyn(P, def, D, route, opts = {}) {
     // 等障礙進到臂搆得到的範圍就往下壓在上面，把車頭撐起來；後臂貼著後方地面，車往後仰時撐住車尾。
     // 轉速、角度範圍與扭矩上限取自 KY ROVER-01 頁面；那一頁的規則是讓臂懸在障礙上方 3°，
     // 在沒有碰撞的幾何模擬裡可行，這裡有真的碰撞，臂不壓上去車鼻就會先撞到，所以改成下壓。
-    if (veh.arm) {
+    if (veh.arm && !A.legs) {
       const arm = veh.arm;
       const s0 = A.a * MM;
       const r = A.F * MM;
@@ -761,14 +766,18 @@ export function createDyn(P, def, D, route, opts = {}) {
     if (ctl.phase === 'go') {
       if (st.s > ctl.lastS + 0.08) { ctl.lastS = st.s; ctl.lastT = st.t; }
       else if (st.t - ctl.lastT > 6) {
+        if (ctl.gait === 'walk') return fail(cur, '卡住：輪子推不過去，改用四足步行也走不過去');
         if (ctl.tries === 0) { ctl.phase = 'back'; ctl.backS = st.s; ctl.lastT = st.t; ctl.tries = 1; if (cur) cur.retried = true; }
+        else if (A?.legs && cur) { ctl.gait = 'walk'; ctl.wp = 0; ctl.lastS = st.s; ctl.lastT = st.t + 6; cur.walked = true; }   // M4：輪子過不去，改用四足步行再試（步行慢，多給一點時間）
         else return fail(cur, `卡住：${BELT}推不過去`);
       }
     } else if (st.s < ctl.backS - 0.5 || st.t - ctl.lastT > 5) { ctl.phase = 'go'; ctl.boost = true; ctl.lastS = st.s; ctl.lastT = st.t; }
     if (up < 0.34) { ctl.upT += dtc; if (ctl.upT > 1) return fail(cur, '翻覆'); } else ctl.upT = 0;
     // 傾角保護（IMU）：仰角接近後翻角就不再硬爬，倒車退開；第二次還是這樣就放棄這一關
     if (ctl.phase === 'go' && pitch > Math.min(0.85 * limits.tipBack, 55 * DEG)) {
+      if (ctl.gait === 'walk') return fail(cur, '仰角過大，改用四足步行也上不去');
       if (ctl.tries === 0) { ctl.phase = 'back'; ctl.backS = st.s; ctl.lastT = st.t; ctl.tries = 1; if (cur) cur.retried = true; }
+      else if (A?.legs && cur) { ctl.gait = 'walk'; ctl.wp = 0; ctl.lastS = st.s; ctl.lastT = st.t + 6; cur.walked = true; }
       else return fail(cur, '仰角過大，放棄攀爬');
     }
     if (lat > 1.0) return fail(cur, '偏離車道');
@@ -782,7 +791,48 @@ export function createDyn(P, def, D, route, opts = {}) {
     const m = Math.max(Math.abs(uL), Math.abs(uR), cfg.vMax) / cfg.vMax;
     veh.tracks[0].uRef = uL / m; veh.tracks[1].uRef = uR / m;
 
-    st.mode = back ? '倒車重試' : flat ? '巡航' : cur?.n === 2 ? '泥地慢行' : pitch > 8 * DEG ? '攀爬' : pitch < -8 * DEG ? '下行' : '越野';
+    // 四足步行（M4）：輪子鎖住當腳，四條腿輪流往前跨（左前 → 右後 → 右前 → 左後），其餘三條腿同時往後撥把機體往前送。
+    // 跨步的那條腿靠外展抬離地面；前方有比腳下高 3 cm 以上的東西時，那一步跨大一點、抬高一點，把輪子放到障礙上面。
+    // 轉向靠左右步幅不同。離開這一關、回到平地後換回輪子。
+    if (A?.legs) {
+      const arm = veh.arm;
+      if (opts.walk) ctl.gait = 'walk';                      // 測試用：全程步行
+      else if (ctl.gait === 'walk' && (!cur || back)) ctl.gait = 'roll';
+      if (ctl.gait === 'walk') {
+        veh.tracks[0].uRef = 0; veh.tracks[1].uRef = 0;
+        const prev = ctl.wp;
+        ctl.wp = (ctl.wp + dtc / A.cycle) % 1;
+        const turn = clamp(1.6 * gauge * kap, -0.7, 0.7);
+        for (let i = 0; i < 4; i++) {
+          const lp = loops[i].arm;
+          const off = [0, 0.75, 0.5, 0.25][i];
+          const ph = (ctl.wp + off) % 1;
+          if ((prev + off) % 1 > ph || ctl.hi[i] === 0) {     // 這條腿要開始跨步：看落腳處前方有沒有高起來的東西
+            const hx = lp.pivot[0];
+            const hz = loops[i].z;
+            const at = (d) => height(org[0] + R[0] * (hx + d) + R[2] * hz, org[2] + R[6] * (hx + d) + R[8] * hz);
+            const base = at(0);
+            let rise = 0;
+            for (let d = 0.06; d <= 0.34; d += 0.04) rise = Math.max(rise, at(d) - base);
+            ctl.hi[i] = rise > 0.03 ? 2 : 1;
+          }
+          const big = ctl.hi[i] === 2;
+          const side = i < 2 ? 1 + turn : 1 - turn;         // 目標在右邊：左邊跨大步
+          const fwdA = (big ? A.stepHigh : A.stride * side) * DEG;
+          const backA = -A.stride * side * DEG;
+          if (ph < 0.25) {
+            const k = ph / 0.25;
+            arm.tgt[i] = backA + (fwdA - backA) * (k * k * (3 - 2 * k));
+            arm.liftTgt[i] = A.liftMax * MM * (k < 0.8 ? 1 : (1 - k) / 0.2);
+          } else {
+            arm.tgt[i] = fwdA - (fwdA - backA) * ((ph - 0.25) / 0.75);
+            arm.liftTgt[i] = 0;
+          }
+        }
+      } else { arm.tgt.fill(0); arm.liftTgt.fill(0); ctl.hi.fill(0); }
+    }
+
+    st.mode = ctl.gait === 'walk' ? '四足步行' : back ? '倒車重試' : flat ? '巡航' : cur?.n === 2 ? '泥地慢行' : pitch > 8 * DEG ? '攀爬' : pitch < -8 * DEG ? '下行' : '越野';
     judge(dtc, pitch, R, up);
     if (st.s >= route.total - 0.6) {
       st.mode = '抵達終點';
@@ -794,7 +844,7 @@ export function createDyn(P, def, D, route, opts = {}) {
     const roll = Math.asin(clamp(-R[5], -1, 1));
     const tilt = Math.acos(clamp(up, -1, 1));
     for (const r of st.res) {
-      if (r.status === '未到' && st.s >= r.a) { r.status = '測試中'; r.tIn = st.t; props.hitAt = -1; ctl.boost = false; ctl.tries = 0; ctl.touch = -1; }
+      if (r.status === '未到' && st.s >= r.a) { r.status = '測試中'; r.tIn = st.t; props.hitAt = -1; ctl.boost = false; ctl.tries = 0; ctl.touch = -1; ctl.gait = 'roll'; }
       if (r.status !== '測試中') continue;
       r.maxPitch = Math.max(r.maxPitch, Math.abs(pitch));
       r.maxRoll = Math.max(r.maxRoll, Math.abs(roll));
@@ -814,8 +864,9 @@ export function createDyn(P, def, D, route, opts = {}) {
   function finish(r) {
     if (r.slipT > 1.5) note(r.warns, `${BELT}打滑（最多 ${(r.maxSlip * 100).toFixed(0)}%）`);
     if (r.satT > 0.5) note(r.warns, '馬達出力頂到短時上限');
-    if ((r.armT ?? 0) > 0.5) note(r.warns, '履帶臂扭矩頂到上限');
+    if ((r.armT ?? 0) > 0.5) note(r.warns, A?.legs ? '髖伺服扭矩頂到上限' : '履帶臂扭矩頂到上限');
     if (r.retried && !r.fails.length) note(r.warns, '第一次沒過，倒車再衝才過');
+    if (r.walked && !r.fails.length) note(r.warns, '輪子過不去，改用四足步行才過');
     r.status = r.fails.length ? '不通過' : r.warns.length ? '有風險' : '通過';
     r.tOut = st.t;
   }
@@ -848,6 +899,8 @@ export function createDyn(P, def, D, route, opts = {}) {
     st.g = veh.accF ?? 1;
     st.arms = veh.arm ? veh.arm.th : null;
     st.armTq = veh.arm ? veh.arm.tq : null;
+    st.legLift = veh.arm ? veh.arm.lift : null;
+    st.gait = ctl.gait;
     let best = -1;                                          // 這一格履帶主要壓在哪種路面上
     for (let i = 0; i < MAT.length; i++) if (veh.matLoad[i] > (best < 0 ? 0 : veh.matLoad[best])) best = i;
     if (best >= 0) st.surface = MAT[best].name;

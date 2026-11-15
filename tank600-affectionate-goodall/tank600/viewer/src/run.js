@@ -45,7 +45,8 @@ export function createRun({ scene, camera, controls, root, key, floor, stage }) 
     root.position.copy(R.pos);
     root.quaternion.set(st.quat[0], st.quat[1], st.quat[2], st.quat[3]);
     car.setTravel(st.travel[0], st.travel[1]);
-    if (st.arms) car.setArms(st.arms[0], st.arms[1]);
+    if (st.arms?.length === 4) car.setLegs(st.arms, st.legLift);   // M4：四條腿
+    else if (st.arms) car.setArms(st.arms[0], st.arms[1]);
     propsView.update(sim.props);
     key.position.copy(R.pos).add(keyRun);
     key.target.position.copy(R.pos);
@@ -72,7 +73,7 @@ export function createRun({ scene, camera, controls, root, key, floor, stage }) 
     const D = car.info.drive;
     const n = car.info.lim;
     const wheeled = !!car.info.wheeled;                                          // M4：四個輪子，沒有履帶的接地面積可算
-    const area = 2 * L.contactLen * car.loops.find((l) => !l.arm).w;              // 兩條（主）履帶的接地面積
+    const area = 2 * L.contactLen * (car.loops.find((l) => !l.arm) ?? car.loops[0]).w;              // 兩條（主）履帶的接地面積
     const kpa = (P.mass_kg * 9.81) / area / 1000;
     const rows = [
       [car.hasArms ? '履帶臂可抬到的高度' : '可攀越垂直高度（幾何）', `${(L.stepMax * 100).toFixed(1)} cm`, n.step],
@@ -84,7 +85,8 @@ export function createRun({ scene, camera, controls, root, key, floor, stage }) 
     if (wheeled) rows.push(['軸距／輪徑', `${(L.contactLen * 1000).toFixed(0)}／250 mm`, '四輪差速轉向']);
     else rows.push(['接地壓力', `${kpa.toFixed(1)} kPa`, `${P.mass_kg} kg ÷ 接地面積 ${area.toFixed(3)} m²`]);
     if (P.tilt_limit_deg) rows.push(['引擎允許傾角', `${P.tilt_limit_deg}°`, '飛濺潤滑，假設值']);
-    if (P.arms) rows.push(['履帶臂', `±${P.arms.max}°、${P.arms.rate}°/s、≤ ${P.arms.torque} N·m`, '蝸輪自鎖；超過扭矩上限就轉不動']);
+    if (P.arms?.legs) rows.push(['四足步行（輪子過不去時）', `髖伺服 ≤ ${P.arms.torque} N·m、步幅 ±${P.arms.stride}°`, '輪子鎖住當腳，四條腿輪流跨；擺速與步幅是假設值']);
+    else if (P.arms) rows.push(['履帶臂', `±${P.arms.max}°、${P.arms.rate}°/s、≤ ${P.arms.torque} N·m`, '蝸輪自鎖；超過扭矩上限就轉不動']);
     $('#limits').innerHTML = rows.map(([k, v, s]) => `<div><span>${k}</span><b>${v}</b><small>${s}</small></div>`).join('');
   }
   function table() {
