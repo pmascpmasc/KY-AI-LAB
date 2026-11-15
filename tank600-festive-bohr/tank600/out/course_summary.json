@@ -435,19 +435,19 @@
    "id": "M4",
    "name": "M4 變形",
    "full": "M4 變形機器人（車行）",
-   "time": 466,
+   "time": 492,
    "energyWh": 0.9,
    "stations": [
     {
      "n": 1,
      "name": "跨越障礙",
      "status": "不通過",
-     "why": "卡住：輪子推不過去；起落架托底；輪子打滑（最多 99%）",
+     "why": "卡住：輪子推不過去，改用四足步行也走不過去；起落架托底；輪子打滑（最多 99%）；髖伺服扭矩頂到上限",
      "maxPitch": 19.5,
-     "maxRoll": 0.3,
+     "maxRoll": 4.2,
      "maxSlip": 0.99,
      "maxTorque": 4,
-     "time": 45
+     "time": 57
     },
     {
      "n": 2,
@@ -455,7 +455,7 @@
      "status": "通過",
      "why": "",
      "maxPitch": 6,
-     "maxRoll": 1.5,
+     "maxRoll": 1.4,
      "maxSlip": 0.05,
      "maxTorque": 1,
      "time": 65
@@ -464,12 +464,12 @@
      "n": 3,
      "name": "樓梯上行與平台",
      "status": "不通過",
-     "why": "卡住：輪子推不過去；輪子打滑（最多 91%）",
-     "maxPitch": 2,
-     "maxRoll": 0.3,
-     "maxSlip": 0.91,
+     "why": "卡住：輪子推不過去，改用四足步行也走不過去；輪子打滑（最多 100%）；髖伺服扭矩頂到上限",
+     "maxPitch": 5.3,
+     "maxRoll": 12.7,
+     "maxSlip": 1,
      "maxTorque": 4,
-     "time": 18
+     "time": 30
     },
     {
      "n": 4,
@@ -477,9 +477,9 @@
      "status": "通過",
      "why": "",
      "maxPitch": 20.1,
-     "maxRoll": 0.2,
-     "maxSlip": 0.86,
-     "maxTorque": 2,
+     "maxRoll": 0.1,
+     "maxSlip": 0.95,
+     "maxTorque": 1,
      "time": 18
     },
     {
@@ -487,7 +487,7 @@
      "name": "固定障礙繞行",
      "status": "通過",
      "why": "",
-     "maxPitch": 0.1,
+     "maxPitch": 0,
      "maxRoll": 0.1,
      "maxSlip": 0.25,
      "maxTorque": 3,
@@ -498,9 +498,9 @@
      "name": "交叉俯仰側傾坡道",
      "status": "不通過",
      "why": "翻覆；起落架托底",
-     "maxPitch": 55.3,
-     "maxRoll": 88.7,
-     "maxSlip": 0.78,
+     "maxPitch": 59,
+     "maxRoll": 89.8,
+     "maxSlip": 0.75,
      "maxTorque": 3,
      "time": 16
     },
@@ -508,12 +508,12 @@
      "n": 7,
      "name": "礫石堆坡面",
      "status": "不通過",
-     "why": "卡住：輪子推不過去；輪子打滑（最多 100%）",
-     "maxPitch": 27.6,
-     "maxRoll": 22.9,
+     "why": "仰角過大，改用四足步行也上不去；輪子打滑（最多 100%）；髖伺服扭矩頂到上限",
+     "maxPitch": 38.9,
+     "maxRoll": 31.5,
      "maxSlip": 1,
-     "maxTorque": 4,
-     "time": 62
+     "maxTorque": 3,
+     "time": 64
     }
    ]
   }
