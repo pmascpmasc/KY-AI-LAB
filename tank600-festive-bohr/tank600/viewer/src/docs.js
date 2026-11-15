@@ -8,7 +8,7 @@ const $ = (s) => document.querySelector(s);
 const mb = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const BASE = 'files/';
-const CAR_OF = { std: 'std', RD: 'RD', RE: 'RE', KYC: 'KYC', KYS: 'KYS' };   // 3D 檔的包 → 組裝頁的車款
+const CAR_OF = { std: 'std', RD: 'RD', RE: 'RE', KYC: 'KYC', KYS: 'KYS', M4: 'M4' };   // 3D 檔的包 → 組裝頁的車款
 
 const HOSTED = !!window.claude?.use;      // 發佈在 claude.ai 上（有平台的下載功能）；否則是離線版
 // 存檔：發佈版要經過平台的下載功能（會先問使用者）；離線版讓瀏覽器直接下載。

@@ -22,7 +22,7 @@
 | `parts.json` | 零件清單（名稱、組裝層、材質、分解位移、邊界框） |
 | `web_models.bin`、`web_models.json` | 展示頁用的 TANK 三台車模型包（逐零件、含零件表、履帶可動，約 22 萬個三角形） |
 | `web_kyrover.bin`、`web_kyrover.json` | KY ROVER-01 兩個版本的模型包（擷取自 KY ROVER-01 SnapFit 頁面，約 16 萬個三角形） |
-| `web_m4.bin`、`web_m4.json` | M4 變形機器人的參考模型包（`viewer/tools/build_m4.mjs` 用程式組出來，63 個組件、約 1.9 萬個三角形） |
+| `web_m4.*`、`m4_prims.json`、`m4_drawings.pdf`、`m4_morphobot.step`／`.glb` | M4 變形機器人的模型包、設計圖冊與 3D 檔（見下方「M4 變形機器人」） |
 | `ground.jpg` | 沙崙場地空拍圖原圖（取自 KY ROVER-01 SnapFit 頁面） |
 | `ground_site.jpg` | 修掉照片上原有 3 輛車之後的空拍圖，賽道的地面（`viewer/tools/ground_retouch.py`） |
 | `course_summary.json` | 六台車跑沙崙賽道的七關判定（動力學模擬） |
@@ -51,24 +51,38 @@
 
 ### M4 變形機器人
 
-M4（Multi-Modal Mobility Morphobot）由 Caltech、Northeastern 大學與 JPL 開發，2023 年 6 月發表於 Nature Communications（14, 3323）：
-四條腿各有兩個髖關節，腿末端的螺旋槳導罩同時是輪圈，所以同一組零件可以當輪子、推進器或腳。
+M4（Multi-Modal Mobility Morphobot）由 Caltech、Northeastern 大學與 JPL 開發：四條腿各有兩個髖關節，腿末端的螺旋槳導罩同時是輪圈，
+所以同一組零件可以當輪子、推進器或腳。模型依論文重建：
+Sihite, Kalantari, Nemovi, Ramezani, Gharib, *Multi-Modal Mobility Morphobot (M4) with appendage repurposing for locomotion plasticity enhancement*,
+Nature Communications 14, 3323 (2023)。
 
-- **取自公開資料**：車行姿態長 0.7 m、寬高 0.35 m、輪徑 0.25 m、總質量約 6.0 kg；髖伺服 8 顆（55 kg·cm，合計 560 g）；
-  輪由 25D 齒輪馬達（9.7:1，12 V）經輪緣齒圈驅動；槳是 T-Motor C7.5×4.6 三葉，單顆最大推力約 2.2 kgf（四顆約 9 kgf，推重比約 1.5）；
-  電池 6S 4000 mAh（590 g）；Jetson Nano 加兩顆微控制器。
-- **推定**：腿長 150 mm、髖關節位置、車架與電控的配置、輪圈的支承方式、相機，以及電池與伺服以外各零件的質量。
-- **資料不一致**：槳馬達型號一份寫 V2812、一份寫 2514 1500KV；飛行姿態的槳軸距一份寫 0.45 m、一份寫 0.3 m（模型是前後 0.45 m）。
-- 這些數字來自搜尋結果的摘要，論文原文在製作時連不上，沒有逐項對過原文。
+- **取自論文**：車行姿態長 0.7 m、寬高 0.35 m；輪徑 0.25 m；腿含輪 0.3 m；站立（MIP）高 1.0 m；飛行形態高 0.3 m、槳心最遠相距 0.45 m；
+  含全部元件約 6.0 kg，Table 1 的各組件質量（合計 5.6 kg）；髖伺服 ×8（55 kg·cm，7.4 V）；輪馬達 25D 9.7:1（12 V 1–3 A）經輪緣齒圈驅動；
+  槳馬達 2514 1500KV（24 V 20–40 A），單顆推力約 2.2 kgf；電池 6S 40C 4000 mAh；SAM3X8E、STM32H743、TB67H420FTG、APD 80F3、
+  ESP-WROOM-32、915 MHz 數傳、R7008SB、Jetson Nano、Intel RealSense；機架與導罩是碳纖維與 Onyx 3D 列印。
+- **推定**（論文沒有給）：機架外形 400×140×100、髖關節的確切位置（由腿長與槳心距反推）、腿板與支架的形狀、輪寬 70、齒圈齒比 105:8、
+  輪圈的支承方式、起落架（底面離地 125，由飛行形態高 0.3 m 反推）、電控的擺放，以及 Table 1 以外四項（槳、電調、Jetson Nano、相機）的質量。
+- 逐項出處列在設計圖冊的 M4-DATA-01。
 
-組裝頁選「M4 變形」後，原本的「割高」鈕變成「MORPH」，依序切換車行（UGV）、飛行（UAS）、匍匐、站立（MIP）四種形態；
-這些是依影片與論文描述擺出來的示意姿態，不是實機的關節角。
+| 檔案（`out/`） | 內容 | 產生方式 |
+|---|---|---|
+| `web_m4.bin`、`web_m4.json` | 展示頁用的模型包（71 個組件、8 個組裝層、零件表） | `node viewer/tools/build_m4.mjs` |
+| `m4_prims.json` | 每個零件由哪些方塊／圓柱／圓環組成（mm） | 同上 |
+| `m4_drawings.pdf` | 設計圖冊 A3 ×9：封面、總組立三視圖、飛行形態、形態總覽、腿與導罩輪、分解圖、零件表、電氣架構、資料來源對照 | `node viewer/tools/m4_drawings.mjs` |
+| `m4_morphobot.glb` | 網格檔（glTF 2.0） | 同上（從建好的展示頁轉出） |
+| `m4_morphobot.step` | CAD 組立檔，71 個具名、帶顏色的零件 | `python3 cad/m4_step.py`（需要 CadQuery） |
 
-賽道模擬裡 M4 只跑**車行姿態**（四輪差速轉向），不飛、不變形、不用推進器輔助；實機靠飛行或翻滾能過的關卡，這裡照輪式車的能力判定。
+設計圖的線圖是把展示頁同一份模型用正交投影畫出來的，尺寸標註的數字直接取自模型參數，所以圖、3D 檔、展示頁是同一份幾何。
+STEP 裡每個零件是幾個基本實體的組合（沒有做布林聯集、沒有倒角與孔位），適合拿來看配置與量尺寸，不是可加工的零件圖。
+
+組裝頁選「M4 變形」後，原本的「割高」鈕變成「MORPH」，依序切換車行（UGV）、飛行（UAS）、匍匐、站立（MIP）四種形態。
+站立與飛行的外形尺寸與論文相符；匍匐的擺角與飛行的懸停高度是示意。
+
+賽道模擬裡 M4 只跑**車行姿態**（四輪差速轉向），不飛、不變形、不用推進器輔助；實機靠飛行、翻滾或推力輔助能過的關卡，這裡照輪式車的能力判定。
 做法：每個輪子當成一圈只有一個輪的「履帶」（`src/track.js` 的路徑支援單一圓），胎面每 30 mm 一個接觸點，接觸與摩擦和履帶車同一套；
 接觸剛性與阻尼依車重比例調低（100 kg 以上的車不變），稜邊的等效摩擦係數用 0.8（履帶車是 1.2）。
-輪馬達的出力取 25D 9.7:1 12 V 同級市售品的典型值（假設），經輪緣齒圈 104:6（模型的齒比，推定）：每側兩輪推力額定 37 N、短時 75 N，平地 0.6 m/s。
-結果：泥水坑、斜坡下行、繞錐通過；礫石堆有風險；20 cm 橫桿與樓梯卡住，交叉坡道翻覆。
+輪馬達的堵轉扭矩取 25D 9.7:1 12 V 同級市售品的典型值（假設），經齒圈 105:8：每側兩輪推力額定 28 N、短時 57 N，平地 0.8 m/s。
+結果：泥水坑、斜坡下行、繞錐通過；20 cm 橫桿、樓梯與礫石堆卡住，交叉坡道翻覆。
 
 KY ROVER-01 的模型在原頁面是用程式在瀏覽器裡組出來的。`viewer/tools/extract_kyrover.cjs` 在無頭瀏覽器開啟那個頁面的存檔、
 執行它的模型建構函式，把每個零件的網格、材質、零件表（名稱、規格、來源、估計質量）與履帶尺寸讀回來，
@@ -196,7 +210,10 @@ python3 cad/check.py          # 驗證：外形、刀片迴轉、升降行程、
 python3 cad/drawings.py       # 設計圖 SVG（隱藏線消除投影）
 node cad/render_drawings.cjs  # SVG → PDF / PNG（需要 playwright + Chromium）
 python3 ../tank600r/cad/web_mesh.py   # TANK 三台車的網頁模型包 → out/web_models.bin / .json（需先跑過 ../tank600r/cad/machine.py）
-node viewer/tools/build_m4.mjs   # M4 變形機器人的模型包 → out/web_m4.*
+node viewer/tools/build_m4.mjs   # M4 變形機器人的模型包 → out/web_m4.*、out/m4_prims.json
+node viewer/tools/m4_drawings.mjs   # M4 設計圖冊與 GLB（要先 node viewer/build.mjs）→ out/m4_drawings.pdf、out/m4_morphobot.glb
+python3 cad/m4_step.py   # M4 的 STEP → out/m4_morphobot.step
+python3 viewer/tools/collect_files.py --only=M4   # 只重做 M4 的圖檔與 3D 包，更新清單
 node viewer/tools/extract_kyrover.cjs <KY ROVER 頁面存檔.html>   # KY ROVER-01 模型包與空拍圖 → out/web_kyrover.*、out/ground.jpg
 python3 viewer/tools/ground_retouch.py   # 修掉空拍圖上原有的車 → out/ground_site.jpg
 python3 viewer/tools/ground_surface.py   # 修過的空拍圖 → 路面種類格網 viewer/src/surface_data.js

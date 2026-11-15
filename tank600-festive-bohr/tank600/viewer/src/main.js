@@ -274,7 +274,7 @@ function setCar(id, byUser) {
   LAYERS = car.layers;
   AXIS = car.axis;
   root.add(car.root);
-  Object.assign(S, { variant: 'std', mode: 'built', spin: null, cutT0: -1e9, pose: 0 });
+  Object.assign(S, { variant: 'std', mode: 'built', spin: null, cutT0: -1e9, pose: 0, camName: 'hero' });   // 換車後是組裝完成的姿態，鏡頭也回到全機（導覽到散落時換車，原本會沿用俯視的遠鏡頭）
   Object.assign(poseNow, POSES[0]);
   for (const p of parts) { p.tw = null; p.dest = 'home'; p.mesh.position.copy(p.home); p.mesh.quaternion.identity(); p.mesh.visible = p.variant === 'std'; }
   car.setTravel(0, 0);
@@ -314,7 +314,7 @@ function shot(name) {
     const tgt = new THREE.Vector3(0, 0.1, 0); // 斜上方俯視：地上的零件與正在長出來的機體都在畫面裡
     return { pos: tgt.clone().addScaledVector(dir(-0.3, 0.8, 0.52), fitDist(Math.max(1.5 * L, flatBox.w), Math.max(1.3 * L, flatBox.d * 0.82))), tgt };
   }
-  const tgt = new THREE.Vector3(0, 0.45 * H, 0);
+  const tgt = new THREE.Vector3((ps?.cx ?? 0) * MM, 0.45 * H, 0);
   // 全機：寬度用這個視角下車身實際投影的寬（長、寬各佔多少），不再一律抓 1.52 倍車長，長車才不會被縮得太小
   return { pos: tgt.clone().addScaledVector(dir(-0.6, 0.4, 0.69), fitDist((0.755 * L + 0.656 * W) * 1.06, 1.82 * H)), tgt };
 }
@@ -511,7 +511,7 @@ function frame() {
   if (car.poses) {
     const to = car.poses[S.mode === 'built' ? S.pose : 0];
     const k = 1 - Math.exp(-4.5 * Math.min(0.1, t - (S.poseT ?? t)));
-    for (const f of ['ab', 'sw', 'lift', 'pitch', 'thrust']) poseNow[f] += (to[f] - poseNow[f]) * k;
+    for (const f of ['ab', 'sw', 'lift', 'pitch', 'thrust', 'thrustF']) poseNow[f] += (to[f] - poseNow[f]) * k;
     car.setPose(poseNow, t);
   }
   S.poseT = t;
