@@ -8,7 +8,7 @@ const TAU = 2 * Math.PI;
 export function makePath(circles, ds = 0.001) {
   const n = circles.length;
   const tg = [];
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < n && n > 1; i++) {
     const [x1, y1, r1] = circles[i];
     const [x2, y2, r2] = circles[(i + 1) % n];
     let ux = x2 - x1;
@@ -22,7 +22,8 @@ export function makePath(circles, ds = 0.001) {
     tg.push({ ang: Math.atan2(ny, nx), p: [x1 + r1 * nx, y1 + r1 * ny], q: [x2 + r2 * nx, y2 + r2 * ny] });
   }
   const segs = [];
-  for (let i = 0; i < n; i++) {
+  if (n === 1) segs.push({ arc: true, x: circles[0][0], y: circles[0][1], r: circles[0][2], a0: -Math.PI / 2, len: TAU * circles[0][2] });   // 單一個輪子：整圈圓，從底部往前
+  for (let i = 0; i < n && n > 1; i++) {
     const [x, y, r] = circles[i];
     const a0 = tg[(i + n - 1) % n].ang;
     const a1 = a0 + ((((tg[i].ang - a0) % TAU) + TAU) % TAU);

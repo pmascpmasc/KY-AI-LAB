@@ -133,10 +133,10 @@ for (const sx of [1, -1]) {
       .box('carbon', 24, 176, 4, hx, 200, sz * 121).box('carbon', 104, 22, 4, hx - sx * 50, R, sz * 121).cyl('alu', 8, 6, hx, R, sz * 126);
     part(`gearm_${leg}`, 'gearm', { leg, joint: 'sw' })
       .cyl('alu', 12.5, 48, hx - sx * 98, R, sz * 95).cyl('brass', 6, 7, hx - sx * 98, R, sz * 127.5, 'z', 14);
-    part(`shroud_${leg}`, 'shroud', { leg, joint: 'sw' }).ring('carbon', 119.5, 110, WW - 4, hx, R, sz * WZ);
-    part(`tire_${leg}`, 'tire', { leg, joint: 'sw' }).ring('rubber', R, 119.5, WW, hx, R, sz * WZ);
-    part(`ring_${leg}`, 'ring', { leg, joint: 'sw' }).ring('alu', 110, 104, 6, hx, R, sz * (WZ - WW / 2 + 5));
-    const spoke = part(`spoke_${leg}`, 'spoke', { leg, joint: 'sw' }).ring('print', 16, 9, 6, hx, R, sz * (WZ + WW / 2 - 5));
+    part(`shroud_${leg}`, 'shroud', { leg, joint: 'sw', roll: true }).ring('carbon', 119.5, 110, WW - 4, hx, R, sz * WZ);
+    part(`tire_${leg}`, 'tire', { leg, joint: 'sw', roll: true }).ring('rubber', R, 119.5, WW, hx, R, sz * WZ);
+    part(`ring_${leg}`, 'ring', { leg, joint: 'sw', roll: true }).ring('alu', 110, 104, 6, hx, R, sz * (WZ - WW / 2 + 5));
+    const spoke = part(`spoke_${leg}`, 'spoke', { leg, joint: 'sw', roll: true }).ring('print', 16, 9, 6, hx, R, sz * (WZ + WW / 2 - 5));
     for (let k = 0; k < 3; k++) {
       const a = (k * 2 * Math.PI) / 3 + Math.PI / 2;
       spoke.box('print', 96, 9, 5, hx + 63 * Math.cos(a), R + 63 * Math.sin(a), sz * (WZ + WW / 2 - 5), a);
@@ -217,7 +217,14 @@ const bom = BOM.map(({ key, ...b }) => { const qty = outParts.filter((p) => p.b 
 const car = {
   label: 'Morphobot', mass: TOTAL, cg: cgOut,
   size: { L: 2 * (AX + R), W: 2 * (WZ + WW / 2), H: 350 },
-  hip: HIP, legs: LEGS, layers: LAYERS, parts: outParts, bom, mats: MATS,
+  hip: HIP, legs: LEGS,
+  // 賽道模擬用：每個輪子當成一圈只有一個輪的「履帶」，胎面上每 30 mm 一個接觸點；hull 是同側前後輪外緣圍成的外形
+  tracks: [['l', 1], ['l', -1], ['r', 1], ['r', -1]].map(([side, sx]) => ({
+    part: null, side, arm: null, pivot: null, circles: [[sx * AX, R, R - 5]], t: 3, lug: 2, w: WW, y: WZ, lug_pitch: 30,
+    grouser: { poly: [[-6, 0], [6, 0], [5, 2], [-5, 2]], half: WW / 2 },
+  })),
+  hull: { circles: [[-AX, R, R], [AX, R, R]], t: 0, lug: 0 },
+  layers: LAYERS, parts: outParts, bom, mats: MATS,
 };
 writeFileSync(new URL('web_m4.bin', OUT), Buffer.concat(blob));
 writeFileSync(new URL('web_m4.json', OUT), JSON.stringify({ quant: Q, cars: { M4: car } }));

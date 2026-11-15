@@ -1,4 +1,4 @@
-// 預先讓五台車（TANK600 原機、RD、RE、KY ROVER-01 兩個版本）各跑一趟沙崙賽道，把七關判定存起來，給展示頁的「五台車總表」用。
+// 預先讓六台車（TANK600 原機、RD、RE、KY ROVER-01 兩個版本、M4 車行姿態）各跑一趟沙崙賽道，把七關判定存起來，給展示頁的「五台車總表」用。
 // 用的是和展示頁同一套動力學模擬（src/dyn.js）、同樣的參數與固定步長。
 // node viewer/summary.mjs  ->  ../out/course_summary.json
 import { writeFileSync } from 'node:fs';

@@ -1,6 +1,6 @@
 # TANK600 履帶式遙控割草機 — 3D 參考模型
 
-> 展示頁現在叫「沙崙賽道 x KY ROVER」（`out/shalun_ky_rover.html`），放了六台車：TANK600 原機、TANK600-RD／RE、KY ROVER-01 兩個版本，以及 Caltech 的 M4 變形機器人（只在組裝頁）。
+> 展示頁現在叫「沙崙賽道 x KY ROVER」（`out/shalun_ky_rover.html`），放了六台車：TANK600 原機、TANK600-RD／RE、KY ROVER-01 兩個版本，以及 Caltech 的 M4 變形機器人。
 
 依產品照片與 MAX-POWER TANK600 規格書反推的參數化 3D 模型，並以
 [Kaivenofficial/snapfit](https://github.com/Kaivenofficial/snapfit) 的概念呈現：
@@ -25,7 +25,7 @@
 | `web_m4.bin`、`web_m4.json` | M4 變形機器人的參考模型包（`viewer/tools/build_m4.mjs` 用程式組出來，63 個組件、約 1.9 萬個三角形） |
 | `ground.jpg` | 沙崙場地空拍圖原圖（取自 KY ROVER-01 SnapFit 頁面） |
 | `ground_site.jpg` | 修掉照片上原有 3 輛車之後的空拍圖，賽道的地面（`viewer/tools/ground_retouch.py`） |
-| `course_summary.json` | 五台車跑沙崙賽道的七關判定（動力學模擬） |
+| `course_summary.json` | 六台車跑沙崙賽道的七關判定（動力學模擬） |
 
 座標：X = 前進方向、Y = 左、Z = 上，原點在地面的機體中心，單位 mm（GLB 為公尺）。
 
@@ -38,15 +38,16 @@
 - 照片看不到的零件（驅動馬達、電池、控制器的位置，離合桿的功能）為推定，零件表備註欄有標示。
 - 標準配置為前保險桿（規格書與主照片）；照片 2~5 的推雪鏟做成選配。
 
-## 五台車
+## 六台車
 
-展示頁可以切換五台車，組裝頁與賽道模式都一樣：
+展示頁可以切換六台車，組裝頁與賽道模式都一樣：
 
 | 車 | 來源 |
 |---|---|
 | TANK600 原機 | 本資料夾的 CAD（`cad/tank600.py`） |
 | TANK600-RD 柴油款、TANK600-RE 電動款 | `../tank600r/` 的越障改款 |
 | KY ROVER-01 原始概念（臂長 340／軸距 620）、掃描建議（440／500） | 擷取自 [KY ROVER-01 SnapFit 頁面](https://claude.ai/artifact/2ndRaGV9rs9pq8fznZpNai)：有前後履帶臂的越障車 |
+| M4 變形機器人 | `viewer/tools/build_m4.mjs`：依 Caltech M4 的公開資料組出來的參考模型（見下） |
 
 ### M4 變形機器人
 
@@ -61,7 +62,13 @@ M4（Multi-Modal Mobility Morphobot）由 Caltech、Northeastern 大學與 JPL �
 - 這些數字來自搜尋結果的摘要，論文原文在製作時連不上，沒有逐項對過原文。
 
 組裝頁選「M4 變形」後，原本的「割高」鈕變成「MORPH」，依序切換車行（UGV）、飛行（UAS）、匍匐、站立（MIP）四種形態；
-這些是依影片與論文描述擺出來的示意姿態，不是實機的關節角。賽道的動力學模擬是履帶車的模型，M4 沒有放進去。
+這些是依影片與論文描述擺出來的示意姿態，不是實機的關節角。
+
+賽道模擬裡 M4 只跑**車行姿態**（四輪差速轉向），不飛、不變形、不用推進器輔助；實機靠飛行或翻滾能過的關卡，這裡照輪式車的能力判定。
+做法：每個輪子當成一圈只有一個輪的「履帶」（`src/track.js` 的路徑支援單一圓），胎面每 30 mm 一個接觸點，接觸與摩擦和履帶車同一套；
+接觸剛性與阻尼依車重比例調低（100 kg 以上的車不變），稜邊的等效摩擦係數用 0.8（履帶車是 1.2）。
+輪馬達的出力取 25D 9.7:1 12 V 同級市售品的典型值（假設），經輪緣齒圈 104:6（模型的齒比，推定）：每側兩輪推力額定 37 N、短時 75 N，平地 0.6 m/s。
+結果：泥水坑、斜坡下行、繞錐通過；礫石堆有風險；20 cm 橫桿與樓梯卡住，交叉坡道翻覆。
 
 KY ROVER-01 的模型在原頁面是用程式在瀏覽器裡組出來的。`viewer/tools/extract_kyrover.cjs` 在無頭瀏覽器開啟那個頁面的存檔、
 執行它的模型建構函式，把每個零件的網格、材質、零件表（名稱、規格、來源、估計質量）與履帶尺寸讀回來，
@@ -85,7 +92,7 @@ TANK600 原機的規格書沒有零件層級的資料，所以它的零件表只
 
 展示頁叫「沙崙賽道 x KY ROVER」，上方有四個分頁（網址加 `#run`、`#draw`、`#files` 可以直接開到那一頁）：
 
-- **組裝**：五台車的逐層組裝、分解、組件說明。
+- **組裝**：六台車的逐層組裝、分解、組件說明。
 - **沙崙賽道**：動力學模擬（下一節）。
 - **設計圖**：四本圖冊共 240 張，逐張看、拖曳與縮放，可下載整本 PDF。TANK600 原機 2 張、TANK600-RD／RE 84 張（`../tank600r/out/`）、
   KY ROVER-01 原始概念與掃描建議各 77 張（在同一個 repo 的 `claude/zealous-bohr-vtbhw4` 分支）。圖名取自各圖冊封面的目錄。
@@ -175,7 +182,7 @@ TANK600 原機的規格書沒有零件層級的資料，所以它的零件表只
 - 馬達的短時出力上限：原機與 KY ROVER-01 是假設值（原機規格書只有 24 V 350 W ×2；KY 取連續扭矩的 2.5 倍）。
 - 履帶臂的質量沒有隨臂角移動重心；臂被當成轉速固定、推不動就停的機構。
 - 重心與質量都是估算。
-- 「五台車總表」是預先算好的；不同瀏覽器的浮點運算若有細微差異，現場重跑的數字可能略有不同。
+- 「六台車總表」是預先算好的；不同瀏覽器的浮點運算若有細微差異，現場重跑的數字可能略有不同。
 
 `viewer/src/sim.js` 是先前的準靜態幾何分析，展示頁已不再使用，
 但 `viewer/test_sim.mjs` 與 `../tank600r/sim/run_course.mjs` 仍用它做設計階段的幾何檢查。
@@ -193,9 +200,9 @@ node viewer/tools/build_m4.mjs   # M4 變形機器人的模型包 → out/web_m4
 node viewer/tools/extract_kyrover.cjs <KY ROVER 頁面存檔.html>   # KY ROVER-01 模型包與空拍圖 → out/web_kyrover.*、out/ground.jpg
 python3 viewer/tools/ground_retouch.py   # 修掉空拍圖上原有的車 → out/ground_site.jpg
 python3 viewer/tools/ground_surface.py   # 修過的空拍圖 → 路面種類格網 viewer/src/surface_data.js
-node viewer/test_dyn.mjs      # 動力學模擬的檢查與五台車七關結果
+node viewer/test_dyn.mjs      # 動力學模擬的檢查與六台車七關結果
 (cd viewer && node probe.mjs 7 RE KYS)   # 只測某一關（這裡是第 7 關、兩台車），調關卡時用
-node viewer/summary.mjs       # 五台車的七關總表 → out/course_summary.json
+node viewer/summary.mjs       # 六台車的七關總表 → out/course_summary.json
 git fetch origin claude/zealous-bohr-vtbhw4 && python3 viewer/tools/collect_files.py   # 設計圖與 3D 檔 → out/files/、viewer/src/files_manifest.json（需 poppler）
 cd viewer && npm install && node build.mjs   # 展示頁 → out/shalun_ky_rover.html
 node viewer/test_sim.mjs 150  # 先前的準靜態幾何分析（無頭）
