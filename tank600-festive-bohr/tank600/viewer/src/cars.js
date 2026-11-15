@@ -32,6 +32,9 @@ export function m4Params(c) {
       { name: '機架', pts: [[-200, 250], [200, 250]], y: 70, rides: false },
     ],
     grade_spec_deg: 45, v_max: 0.8, cut_h_model: 80, tilt_limit_deg: null, size_h: c.size.H, size_w: c.size.W,
+    // 四足步行：四條腿各自前後擺（髖伺服 55 kg·cm ≈ 5.4 N·m，論文）；擺速、步幅、抬腳高度是假設值。
+    // 擺動中的腿靠外展把輪子抬離地面，模擬裡簡化成把那個輪子往髖關節收 liftMax（外展約 40° 時輪心升高的量）。
+    arms: { legs: 4, rest: 0, max: 80, rate: 150, torque: 5.4, L: c.dims.LEG, stride: 25, stepHigh: 70, liftMax: 41, cycle: 1.6 },
   };
 }
 

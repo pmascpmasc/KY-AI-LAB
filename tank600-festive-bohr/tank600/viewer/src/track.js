@@ -88,7 +88,9 @@ export function trackLoops(def) {
     return {
       part: t.part, side: t.side === 'l' ? 0 : 1, z: (t.side === 'l' ? -1 : 1) * t.y * MM, w: t.w * MM, path, n, pitch: path.L / n,
       offBand: t.t * MM, offTip: (t.t + t.lug) * MM, tipPhase: t.grouser_phase ?? 0, grouser: t.grouser, guide: t.guide || null,
-      arm: t.arm ? { end: t.arm === 'F' ? 0 : 1, sign: t.arm === 'F' ? 1 : -1, pivot: [t.pivot[0] * MM, t.pivot[1] * MM] } : null,
+      // M4 的腿：t.leg = 第幾條腿（各自一個角度），角度往前擺為正
+      arm: t.arm ? { end: t.arm === 'F' ? 0 : 1, sign: t.arm === 'F' ? 1 : -1, pivot: [t.pivot[0] * MM, t.pivot[1] * MM] }
+        : t.leg != null ? { end: t.leg, sign: 1, pivot: [t.pivot[0] * MM, t.pivot[1] * MM] } : null,
     };
   });
 }

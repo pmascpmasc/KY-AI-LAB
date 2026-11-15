@@ -52,6 +52,19 @@ for (const id of ids.length ? ids : FLEET.map((c) => c.id)) {
   if (st.done) check('石塊都還在場上（沒有穿地或飛走）', rk.every((r) => Number.isFinite(r.p[1]) && r.p[1] > -0.1 && r.p[1] < 1.5), `被壓動 ${rk.filter((r) => r.touched).length} 顆`);
   console.log(`  模擬 ${st.t.toFixed(0)} 秒（${steps} 步），計算 ${dt.toFixed(1)} 秒，${(st.t / dt).toFixed(1)}× 即時；耗能 ${(st.energy / 3600).toFixed(1)} Wh；${st.done ? st.mode : '未跑完'}`);
 }
+// M4 的四足步行：平地上全程用腿走，要能前進、不翻、機身不撞地
+if (!ids.length || ids.includes('M4')) {
+  const c = CARS.M4;
+  const sim = createDyn(c.P, c.def, c.drive, route, { cutH: 150, startS: 2, walk: true });
+  sim.st.run = true;
+  const s0 = sim.st.s;
+  let roll = 0;
+  let belly = false;
+  for (let i = 0; i < 5000; i++) { sim.step(0.004); roll = Math.max(roll, Math.abs(sim.st.roll)); if (sim.st.contact !== '輪子') belly = true; }
+  const v = (sim.st.s - s0) / sim.st.t;
+  console.log('\nM4 四足步行');
+  check('平地步行會前進（0.1–0.3 m/s）、側傾不超過 15°、機腹不著地', v > 0.1 && v < 0.3 && roll < 15 * DEG && !belly, `v=${v.toFixed(3)} m/s 側傾最大 ${(roll / DEG).toFixed(1)}° ${belly ? '機腹著地' : ''}`);
+}
 // 判定結果鎖定：改了模擬或參數，結果有變就會在這裡看到
 const EXPECT = { std: '不通過,通過,不通過,通過,通過,不通過,有風險', RD: '通過,通過,有風險,通過,通過,有風險,有風險', RE: '通過,通過,通過,通過,通過,有風險,有風險',
   KYC: '通過,通過,有風險,通過,通過,不通過,不通過', KYS: '有風險,通過,有風險,通過,通過,有風險,不通過',

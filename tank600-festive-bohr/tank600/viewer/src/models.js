@@ -269,6 +269,8 @@ export function buildCar(id, materialFor) {
   const T = new THREE.Matrix4();
   const rad = Math.PI / 180;
   const roll = [0, 0];
+  let legs = null;                                           // 賽道上四足步行時每條腿的擺角與抬腳量（setLegs）
+  const LEG_OF = { FL: 0, RL: 1, FR: 2, RR: 3 };
   let lastQ = POSES[0];
   let lastT = 0;
   function setPose(q, t = 0) {
@@ -282,8 +284,11 @@ export function buildCar(id, materialFor) {
       const m = inner.matrix.makeTranslation(-part.home.x, -part.home.y, -part.home.z).multiply(G);
       if (leg) {
         const [px, py, pz] = leg.pivot.map((v) => v * MM);
-        Lm.makeTranslation(px, py, pz).multiply(T.makeRotationX(-leg.sz * q.ab * rad));
-        if (part.meta.joint === 'sw') Lm.multiply(T.makeRotationZ(leg.sx * q.sw * rad));
+        // 步行：擺角直接用模擬給的值（往前為正）；抬腳畫成外展，角度由抬高量反推
+        const li = legs ? LEG_OF[part.meta.leg] : -1;
+        const ab = li < 0 ? q.ab * rad : Math.acos(Math.max(0, 1 - legs.lift[li] / (def.dims.LEG * MM)));
+        Lm.makeTranslation(px, py, pz).multiply(T.makeRotationX(-leg.sz * ab));
+        if (part.meta.joint === 'sw') Lm.multiply(T.makeRotationZ(li < 0 ? leg.sx * q.sw * rad : legs.th[li]));
         m.multiply(Lm.multiply(T.makeTranslation(-px, -py, -pz)));
       }
       m.multiply(T.makeTranslation(part.home.x, part.home.y, part.home.z));
@@ -292,7 +297,9 @@ export function buildCar(id, materialFor) {
       if (th) m.multiply(T.makeRotationZ((leg.sx * leg.sz > 0 ? 1 : -1) * 38 * t * th));
     }
   }
+  // th：四條腿的擺角（弧度，順序 左前、左後、右前、右後）；lift：抬腳量（公尺）。傳 null 回到形態自己的角度
+  function setLegs(th, lift) { legs = th ? { th, lift } : null; setPose(lastQ, lastT); }
   setPose(POSES[0]);
   setTravel(0, 0);
-  return { id, def, root, parts, loops, setTravel, setArms, setPose, poses: posed.length ? POSES : null, hasArms: arms.length > 0, size: { L: def.size.L * MM, W: def.size.W * MM, H: def.size.H * MM } };
+  return { id, def, root, parts, loops, setTravel, setArms, setPose, setLegs, poses: posed.length ? POSES : null, hasArms: arms.length > 0, size: { L: def.size.L * MM, W: def.size.W * MM, H: def.size.H * MM } };
 }

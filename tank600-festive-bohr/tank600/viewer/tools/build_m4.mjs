@@ -283,8 +283,9 @@ const car = {
   size: { L: 2 * (AX + R), W: 2 * (WZ + WW / 2), H: CH.y1 },
   dims, hip: HIP, legs: LEGS,
   // 賽道模擬用：每個輪子當成一圈只有一個輪的「履帶」，胎面上每 30 mm 一個接觸點；hull 是同側前後輪外緣圍成的外形
-  tracks: [['l', 1], ['l', -1], ['r', 1], ['r', -1]].map(([side, sx]) => ({
-    part: null, side, arm: null, pivot: null, circles: [[sx * AX, R, R - 5]], t: 3, lug: 2, w: WW, y: WZ, lug_pitch: 30,
+  // leg／pivot：這個輪子掛在第幾條腿上（0 左前、1 左後、2 右前、3 右後）與髖關節的位置，四足步行時整個輪子繞髖關節擺
+  tracks: [['l', 1], ['l', -1], ['r', 1], ['r', -1]].map(([side, sx], leg) => ({
+    part: null, side, arm: null, leg, pivot: [sx * AX, HIP.y], circles: [[sx * AX, R, R - 5]], t: 3, lug: 2, w: WW, y: WZ, lug_pitch: 30,
     grouser: { poly: [[-6, 0], [6, 0], [5, 2], [-5, 2]], half: WW / 2 },
   })),
   hull: { circles: [[-AX, R, R], [AX, R, R]], t: 0, lug: 0 },
