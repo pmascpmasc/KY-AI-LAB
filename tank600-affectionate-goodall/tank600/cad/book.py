@@ -142,7 +142,7 @@ def bom_pages():
             rows.append([f"#{LIDX[cur]}  {LZH[cur]}  {LEN[cur]}"])
         sp = it["spec"]
         rows.append([it["no"], it["bom"] + ("" if not it["opt"] else ""), str(it["qty"]), f"{it['mass']:.2f}", "採購" if it["buy"] else "自製", sp.get("mat", "—")[:30], (sp.get("proc", "") if not it["buy"] else (sp.get("rows") or [("", "")])[0][1])[:44], it["dwg"]])
-    per = 44
+    per = 34                                             # 字放大後一頁放得下的列數（列高 4.9 × 1.25）
     chunks = [rows[i:i + per] for i in range(0, len(rows), per)]
     for i, ch in enumerate(chunks):
         S = Sheet()
@@ -210,7 +210,8 @@ def e_power():
     RAIL, SW, GND = 44, 60, 232
     bt1 = K.blk(18, 96, 34, 26, "BT1", "12 V 20 Ah\nAGM", "#eef4fb")
     bt2 = K.blk(18, 150, 34, 26, "BT2", "12 V 20 Ah\nAGM", "#eef4fb")
-    K.wire([(35, 122), (35, 150)], RED, 0.9, "串聯", at=0, dy=0, anchor="start")
+    K.wire([(35, 122), (35, 150)], RED, 0.9)
+    S.text(12, 128, "串聯", 2.1, col=RED)
     K.wire([(35, 96), (35, RAIL), (64, RAIL)], RED, 0.9, "+24 V（常時）", at=1)
     f1 = K.blk(64, RAIL - 6, 26, 12, "F1 60 A", "主保險絲")
     k1 = K.blk(104, RAIL - 8, 34, 16, "K1 主接觸器", "24 V 線圈，100 A")
