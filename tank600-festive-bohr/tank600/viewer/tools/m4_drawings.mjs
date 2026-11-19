@@ -38,7 +38,8 @@ function place(r, X, Y, scale) {
   const h = r.h * r.mmPerPx * scale;
   return { svg: `<image href="${r.url}" x="${X}" y="${Y}" width="${w}" height="${h}" preserveAspectRatio="none"/>`, w, h, X, Y, r, x: (u) => X + (u - r.u0) * scale, y: (v) => Y + h - (v - r.v0) * scale };
 }
-const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs ?? 2.6}" text-anchor="${o.a ?? 'start'}" font-weight="${o.w ?? 400}" fill="${o.c ?? '#111'}"${o.rot ? ` transform="rotate(${o.rot} ${x} ${y})"` : ''}>${esc(s)}</text>`;
+const FS = 1.22;                                      // 字級倍率：圖上所有文字放大
+const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${((o.fs ?? 2.6) * FS).toFixed(2)}" text-anchor="${o.a ?? 'start'}" font-weight="${o.w ?? 400}" fill="${o.c ?? '#111'}"${o.rot ? ` transform="rotate(${o.rot} ${x} ${y})"` : ''}>${esc(s)}</text>`;
 const L = (x1, y1, x2, y2, o = {}) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${o.c ?? '#111'}" stroke-width="${o.w ?? 0.18}"${o.dash ? ` stroke-dasharray="${o.dash}"` : ''}/>`;
 const arrow = (x, y, dx, dy, c = '#1a4fa0') => { const n = Math.hypot(dx, dy); const ux = dx / n; const uy = dy / n; return `<path d="M${x} ${y} L${x + ux * 2.2 - uy * 0.5} ${y + uy * 2.2 + ux * 0.5} L${x + ux * 2.2 + uy * 0.5} ${y + uy * 2.2 - ux * 0.5}Z" fill="${c}"/>`; };
 const DC = '#1a4fa0';
@@ -64,7 +65,7 @@ const ground = (V, a, b) => L(V.x(a), V.y(0), V.x(b), V.y(0), { w: 0.35 }) + Arr
 const cap = (V, text, sub = '', dy = 5) => T(V.X + V.w / 2, V.Y + V.h + dy, text, { a: 'middle', fs: 3, w: 700 }) + (sub ? T(V.X + V.w / 2, V.Y + V.h + dy + 3.6, sub, { a: 'middle', fs: 2.3, c: '#555' }) : '');
 // 表格：cols = 欄寬，rows[0] 是表頭
 function table(x, y, cols, rows, o = {}) {
-  const rh = o.rh ?? 5; const fs = o.fs ?? 2.4; const W = cols.reduce((a, b) => a + b, 0);
+  const rh = (o.rh ?? 5) * (o.tight ? 1 : FS); const fs = o.fs ?? 2.4; const W = cols.reduce((a, b) => a + b, 0);
   let s = `<rect x="${x}" y="${y}" width="${W}" height="${rh}" fill="#e8edf2"/>`;
   rows.forEach((r, i) => {
     let cx = x;
@@ -75,7 +76,17 @@ function table(x, y, cols, rows, o = {}) {
   for (const c of [...cols, 0]) { s += L(cx, y, cx, y + rows.length * rh, { w: 0.1 }); cx += c; }
   return s + `<rect x="${x}" y="${y}" width="${W}" height="${rows.length * rh}" fill="none" stroke="#111" stroke-width="0.25"/>`;
 }
-const para = (x, y, lines, o = {}) => lines.map((t, i) => T(x, y + i * (o.lh ?? 4.2), t, o)).join('');
+// 依寬度折行（中文每字算 1、英數算 0.55 個字寬）
+function wrapText(lines, width, fs = 2.6) {
+  const out = [];
+  for (const t of lines) {
+    let cur = ''; let w = 0;
+    for (const ch of t) { const cw = fs * FS * (ch.charCodeAt(0) > 0x2e7f ? 1 : 0.55); if (w + cw > width && cur) { out.push(cur); cur = ''; w = 0; } cur += ch; w += cw; }
+    out.push(cur);
+  }
+  return out;
+}
+const para = (x, y, lines, o = {}) => (o.width ? wrapText(lines, o.width, o.fs) : lines).map((t, i) => T(x, y + i * (o.lh ?? 4.2) * FS, t, o)).join('');
 
 const SHEETS = [];
 function sheet(no, title, scale, body) { SHEETS.push({ no, title, scale, body }); }
@@ -181,7 +192,7 @@ const wz = D.WZ; const ww = D.WW; const hy = D.HIP.y; const hz = D.HIP.z; const 
   const rows = [['項', '名稱', '組裝層', '數量', '單件 g', '合計 g', '來源', '論文 Table 1', '規格與說明']];
   M.bom.forEach((b, i) => rows.push([i + 1, b.name, M.layers.find((l) => l.id === b.layer).zh, b.qty, (b.mass * 1000).toFixed(0), (b.mass * b.qty * 1000).toFixed(0), b.src, b.t1 || '表外（推定）', b.spec]));
   rows.push(['', '合計', '', M.bom.reduce((a, b) => a + (b.name === '線材與扣件' ? 0 : b.qty), 0), '', (M.bom.reduce((a, b) => a + b.mass * b.qty, 0) * 1000).toFixed(0), '', 'Table 1 合計 5602 g', '表外四項（槳、電調、Jetson Nano、立體相機）共 402 g → 6.0 kg']);
-  sheet('M4-BOM-01', '零件表', '—', table(14, 16, [8, 40, 22, 11, 14, 14, 12, 38, 233], rows, { rh: 8.1, fs: 2.5, right: [3, 4, 5], color: (i, j, c) => (j === 7 && String(c).startsWith('表外') ? '#b03020' : undefined) }));
+  sheet('M4-BOM-01', '零件表', '—', table(14, 16, [8, 40, 22, 11, 14, 14, 12, 38, 233], rows, { rh: 8.1, fs: 2.35, tight: true, right: [3, 4, 5], color: (i, j, c) => (j === 7 && String(c).startsWith('表外') ? '#b03020' : undefined) }));
 }
 // 電氣架構
 {
@@ -226,21 +237,21 @@ const wz = D.WZ; const ww = D.WW; const hy = D.HIP.y; const hz = D.HIP.z; const 
     ['機架外形', `${2 * ch.x}×${2 * ch.z}×${ch.y1 - ch.y0} mm 桁架盒`, '推定（Fig. 4b 外觀）'], ['髖關節位置', `軸高 ${hy}、離中心線 ${hz}（由腿長與槳心距反推）`, '推定'], ['輪寬', `${ww} mm`, '推定'],
     ['齒圈齒比', `${D.GEAR.ring}:${D.GEAR.pinion}`, '推定'], ['輪圈支承', '外側三支輪輻', '推定'], ['起落架', `底面離地 ${D.SKID}（由飛行形態高 0.3 m 反推）`, '推定'], ['電控擺放、表外四項質量', '見零件表', '推定']];
   const t1 = [['論文 Table 1', 'g'], ['電池（6S 4Ah）', 590], ['機架組件', 940], ['微控制器', 115], ['通訊', 120], ['電力電子', 80], ['線材、扣件等', 440], ['腿組件 ×4', 400], ['髖伺服 ×8', 560], ['槳馬達 ×4', 270], ['輪馬達 ×4', 380], ['輪胎組件 ×4', 1600], ['馬達驅動 ×4', 107], ['合計', 5602]];
-  const sim = [['關', '項目', '判定', '說明']].concat(SUM.stations.map((s) => [s.n, s.name, s.status, s.why || '—']));
+  const sim = [['關', '項目', '判定', '說明']].concat(SUM.stations.map((s) => [s.n, s.name, s.status, (s.why || '—').split('；').slice(0, 2).join('；')]));
   sheet('M4-DATA-01', '資料來源對照與賽道模擬', '—', [
-    T(14, 20, '一、尺寸與規格的出處', { fs: 3.2, w: 700 }), table(14, 23, [44, 100, 46], src, { rh: 5.6, fs: 2.5, color: (i, j, c) => (j === 2 && String(c).startsWith('推定') ? '#b03020' : undefined) }),
-    T(214, 20, '二、組件質量（論文 Table 1）', { fs: 3.2, w: 700 }), table(214, 23, [50, 20], t1, { rh: 5.6, fs: 2.5, right: [1] }),
-    T(294, 20, '三、模型的質量與重心', { fs: 3.2, w: 700 }),
-    para(294, 27, [`零件表合計 ${M.mass.toFixed(1)} kg（Table 1 的 5.6 kg ＋ 表外四項 0.4 kg）。`, `重心：前後 ${M.cg[0]} mm、離地 ${M.cg[1]} mm（車行姿態）。`, '算法：每一項的質量平均分給它在模型裡的組件，', '取組件中心加權；線材與扣件放在機架中心。'], { fs: 2.6 }),
-    T(214, 116, '四、沙崙賽道模擬（車行，過不去時改四足步行；不飛、不用推進器）', { fs: 3.2, w: 700 }), table(214, 119, [8, 40, 16, 124], sim, { rh: 5.6, fs: 2.5, color: (i, j, c) => (j === 2 ? ({ 通過: '#1f7a4d', 有風險: '#9a5f00', 不通過: '#c4101a' })[c] : undefined) }),
-    para(214, 172, ['模擬把每個輪子的胎面當成一圈接觸點，和履帶車用同一套接觸與摩擦模型；接觸剛性依車重調低。',
+    T(14, 20, '一、尺寸與規格的出處', { fs: 3.2, w: 700 }), table(14, 23, [40, 112, 40], src, { rh: 5.9, fs: 2.3, tight: true, color: (i, j, c) => (j === 2 && String(c).startsWith('推定') ? '#b03020' : undefined) }),
+    T(214, 20, '二、組件質量（論文 Table 1）', { fs: 3.2, w: 700 }), table(214, 23, [44, 18], t1, { rh: 5.9, fs: 2.3, tight: true, right: [1] }),
+    T(288, 20, '三、模型的質量與重心', { fs: 3.2, w: 700 }),
+    para(288, 27, [`零件表合計 ${M.mass.toFixed(1)} kg（Table 1 的 5.6 kg ＋ 表外四項 0.4 kg）。`, `重心：前後 ${M.cg[0]} mm、離地 ${M.cg[1]} mm（車行姿態）。`, '算法：每一項的質量平均分給它在模型裡的組件，', '取組件中心加權；線材與扣件放在機架中心。'], { fs: 2.4, width: 118 }),
+    T(214, 118, '四、沙崙賽道模擬（車行，過不去時改四足步行；不飛、不用推進器）', { fs: 3.2, w: 700 }), table(214, 121, [8, 38, 16, 130], sim, { rh: 5.9, fs: 2.3, tight: true, color: (i, j, c) => (j === 2 ? ({ 通過: '#1f7a4d', 有風險: '#9a5f00', 不通過: '#c4101a' })[c] : undefined) }),
+    para(214, 176, ['模擬把每個輪子的胎面當成一圈接觸點，和履帶車用同一套接觸與摩擦模型；接觸剛性依車重調低。',
       '輪馬達堵轉扭矩取 25D 9.7:1 同級市售品的典型值（假設），經齒圈 105:8：每側兩輪推力額定 28 N、短時 57 N，平地 0.8 m/s。',
       '輪子卡住或仰角過大、倒車重試也過不去時，改用四足步行再試：輪子鎖住當腳，四條腿輪流往前跨（步幅 ±25°，有障礙時前跨到 70°），',
       '跨步的腿靠外展抬離地面。平地步行約 0.18 m/s。髖伺服扭矩上限 5.4 N·m（55 kg·cm）；擺速與步幅是假設值。',
       '步行沒有多過任何一關：15 cm 橫桿高過起落架底面（125 mm），機腹架在橫桿上，腿伸直也搆不到地；20 cm 的階梯與礫石堆的陡坡同樣上不去。',
-      '實機遇到這些障礙會改用飛行、翻滾或推力輔助，這個模擬沒有包含。'], { fs: 2.5 }),
-    para(14, 148, ['出處欄的「論文」＝ Sihite, Kalantari, Nemovi, Ramezani, Gharib, "Multi-Modal Mobility Morphobot (M4) with appendage repurposing',
-      'for locomotion plasticity enhancement", Nature Communications 14, 3323 (2023)。紅字是這個參考模型自己補的，不能當成實機尺寸。'], { fs: 2.5, c: '#555' }),
+      '實機遇到這些障礙會改用飛行、翻滾或推力輔助，這個模擬沒有包含。'], { fs: 2.3, width: 190, lh: 3.6 }),
+    para(14, 156, ['出處欄的「論文」＝ Sihite, Kalantari, Nemovi, Ramezani, Gharib, "Multi-Modal Mobility Morphobot (M4) with appendage repurposing',
+      'for locomotion plasticity enhancement", Nature Communications 14, 3323 (2023)。', '紅字是這個參考模型自己補的，不能當成實機尺寸。'], { fs: 2.3, c: '#555' }),
   ].join(''));
 }
 // 封面

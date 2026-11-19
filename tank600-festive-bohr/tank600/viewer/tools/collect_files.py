@@ -9,7 +9,8 @@ python3 viewer/tools/collect_files.py [--skip-images] [--only=M4]
 - 3D 檔：每台車的 STEP／GLB／Blender 檔打包成 zip，給離線版下載。發佈平台不收 zip，
   發佈版改由頁面把內嵌的模型現場轉成 GLB，原始檔只列出在 repo 裡的路徑。
 
-KY ROVER-01 的圖冊與 Blender 檔在同一個 repo 的 claude/zealous-bohr-vtbhw4 分支，
+KY ROVER-01 的圖冊是 out/ky-rover-01-*-drawings.pdf（由 claude/zealous-bohr-vtbhw4 分支的產生器出圖，字級放大 1.2 倍，見 tools/ky_drawings_font.patch）；
+Blender 檔仍在那個分支，
 要先 git fetch origin claude/zealous-bohr-vtbhw4。需要 poppler（pdftoppm、pdftotext）與 Pillow。
 out/files/ 不進版控（約 100 MB，都能由這支程式重新產生）。
 """
@@ -61,14 +62,15 @@ def titles_ky(pdf):      # 圖號 名稱 頁（四欄並排）
 
 
 SETS = [
-    dict(id="std", name="TANK600 原機", note="概念參考圖：總組立三視圖與分解圖。", src=ROOT / "out" / "tank600_drawings.pdf", pdf="tank600_drawings.pdf",
-         titles=lambda p: {1: ("TANK600-GA-01", "總組立三視圖"), 2: ("TANK600-EX-02", "分解圖與零件表")}),
+    dict(id="std", name="TANK600 原機", note="參考設計圖冊：設計說明、總組立、分解、零件表、九層組立圖、55 種零件各一張零件圖（座標尺寸、倒角、圓角、公差）、電路圖 3 張、接線表與元件表。",
+         src=ROOT / "out" / "tank600_drawings.pdf", pdf="tank600_drawings.pdf",
+         titles=lambda p: {i + 1: tuple(t) for i, t in enumerate(json.loads((ROOT / "out" / "tank600_drawings_index.json").read_text()))}),
     dict(id="R", name="TANK600-RD／RE", note="柴油款與電動款共用一本：總組立、分解、零件圖、線束表、電路圖、油路圖、引擎圖、比較與賽道結果。",
          src=R_OUT / "TANK600R_drawings.pdf", pdf="TANK600R_drawings.pdf", titles=titles_r),
     dict(id="KYC", name="KY ROVER-01 原始概念", note="履帶臂 340 mm／軸距 620 mm。總組立、配置圖、每種零件一頁、電路圖、線束表、零件總表。",
-         git="drawings/ky-rover-01-concept-drawings.pdf", pdf="ky-rover-01-concept-drawings.pdf", titles=titles_ky),
+         src=ROOT / "out" / "ky-rover-01-concept-drawings.pdf", pdf="ky-rover-01-concept-drawings.pdf", titles=titles_ky),
     dict(id="KYS", name="KY ROVER-01 掃描建議", note="履帶臂 440 mm／軸距 500 mm。內容與原始概念版相同的編排。",
-         git="drawings/ky-rover-01-sweep-drawings.pdf", pdf="ky-rover-01-sweep-drawings.pdf", titles=titles_ky),
+         src=ROOT / "out" / "ky-rover-01-sweep-drawings.pdf", pdf="ky-rover-01-sweep-drawings.pdf", titles=titles_ky),
     dict(id="M4", name="M4 變形機器人", note="依 M4 論文重建的參考模型：總組立、飛行形態、形態總覽、腿與導罩輪、分解圖、零件表、電氣架構、資料來源對照。",
          src=ROOT / "out" / "m4_drawings.pdf", pdf="m4_drawings.pdf",
          titles=lambda p: {i + 1: tuple(t) for i, t in enumerate(json.loads((ROOT / "out" / "m4_drawings_index.json").read_text()))}),
