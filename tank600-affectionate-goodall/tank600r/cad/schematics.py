@@ -21,7 +21,7 @@ class Sch:
         self.S.rect(x, y, w, h, 0.3, fill, rx=1)
         self.S.text(x + w / 2, y + (h / 2 + 1 if not sub else 4.2), title, 2.5, "middle", 700)
         for i, ln in enumerate(sub.split("\n") if sub else []):
-            self.S.text(x + w / 2, y + 7.6 + 3.1 * i, ln, 2.0, "middle", col="#333")
+            self.S.text(x + w / 2, y + 8.2 + 3.4 * i, ln, 2.2, "middle", col="#333")
         if tag:
             self.S.text(x + 1, y - 0.8, tag, 2.1, weight=700, col="#1557c0")
         return dict(x=x, y=y, w=w, h=h, l=x, r=x + w, t=y, b=y + h, cx=x + w / 2, cy=y + h / 2)
@@ -35,7 +35,7 @@ class Sch:
         self.S.poly(pts, w, col, dash=dash)
         if label:
             (x1, y1), (x2, y2) = pts[at], pts[at + 1]
-            self.S.text((x1 + x2) / 2, (y1 + y2) / 2 + dy, label, 1.9, anchor, col=col)
+            self.S.text((x1 + x2) / 2, (y1 + y2) / 2 + dy, label, 2.1, anchor, col=col)
 
     def gnd(self, x, y):
         """接地符號：表示接到共地匯流排。"""

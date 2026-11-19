@@ -5,6 +5,7 @@ A3 = (420, 297)
 FONT = "'Noto Sans TC','WenQuanYi Zen Hei','PingFang TC','Microsoft JhengHei',sans-serif"
 DATE = "2026-11-12"
 PROJECT = "TANK600-R 自主越障割草機"
+FS = 1.25          # 字級倍率：圖上所有文字放大（原本內文 2.3 mm，印成 A3 太小）。表格列高、折行寬度、引線長度跟著放大
 SCALES = [(5, "5 : 1"), (2, "2 : 1"), (1, "1 : 1"), (0.5, "1 : 2"), (0.2, "1 : 5"), (0.1, "1 : 10"), (0.05, "1 : 20")]
 
 
@@ -43,13 +44,15 @@ class Sheet:
 
     def text(self, x, y, s, size=2.6, anchor="start", weight=400, rot=0, col="#111"):
         tr = f' transform="rotate({rot} {x:.2f} {y:.2f})"' if rot else ""
+        size = round(size * FS, 2)
         self.add(f'<text x="{x:.2f}" y="{y:.2f}" font-size="{size}" text-anchor="{anchor}" font-weight="{weight}" fill="{col}"{tr}>{esc(s)}</text>')
 
     def wrap(self, x, y, s, width, size=2.4, lh=1.35, col="#111", weight=400):
         """依寬度折行（中文每字算 1、英數算 0.55 個字寬）；回傳用掉的高度。"""
         lines, cur, cw = [], "", 0.0
+        fs = size * FS
         for ch in str(s):
-            w = size * (1.0 if ord(ch) > 0x2E7F else 0.55)
+            w = fs * (1.0 if ord(ch) > 0x2E7F else 0.55)
             if cw + w > width and cur:
                 lines.append(cur)
                 cur, cw = "", 0.0
@@ -58,8 +61,8 @@ class Sheet:
         if cur:
             lines.append(cur)
         for i, ln in enumerate(lines):
-            self.text(x, y + i * size * lh, ln, size, col=col, weight=weight)
-        return len(lines) * size * lh
+            self.text(x, y + i * fs * lh, ln, size, col=col, weight=weight)
+        return len(lines) * fs * lh
 
     def view(self, lines, fx, fy, w=0.18, col="#111", dash=None):
         if not lines:
@@ -108,7 +111,7 @@ class Sheet:
     def leader(self, x, y, tx, ty, label, anchor="start", size=2.5):
         self.line(x, y, tx, ty)
         self.circle(x, y, 0.45, 0, "#111")
-        w = sum(size * (1.0 if ord(c) > 0x2E7F else 0.55) for c in str(label)) + 2
+        w = sum(size * FS * (1.0 if ord(c) > 0x2E7F else 0.55) for c in str(label)) + 2
         self.line(tx, ty, tx + (w if anchor == "start" else -w), ty)
         self.text(tx + (1 if anchor == "start" else -1), ty - 1, label, size, anchor)
 
@@ -117,11 +120,12 @@ class Sheet:
         self.line(x, y, bx - (bx - x) / d * r, by - (by - y) / d * r, 0.18)
         self.circle(x, y, 0.5, 0, "#111")
         self.circle(bx, by, r, 0.3, "#fff")
-        self.text(bx, by + r * 0.36, str(n), r * 0.95, "middle", 700)
+        self.text(bx, by + r * 0.36, str(n), r * 0.95 / FS, "middle", 700)
 
     def table(self, x, y, widths, rows, rh=4.6, size=2.3, head=None, aligns=None, zebra=True):
         """rows = [[cell, ...], ...]；以 '#' 開頭的列當分組標題。回傳表格底端 y。"""
         tw = sum(widths)
+        rh *= FS
         xs = [x]
         for w in widths:
             xs.append(xs[-1] + w)
@@ -129,18 +133,18 @@ class Sheet:
         if head:
             self.rect(x, y, tw, rh + 0.6, 0.3, "#e9e9e9")
             for i, h in enumerate(head):
-                self.text(xs[i] + 1.2, y + rh - 0.9, h, size, weight=700)
+                self.text(xs[i] + 1.2, y + rh - 0.9 * FS, h, size, weight=700)
             y += rh + 0.6
         for k, row in enumerate(rows):
             if row and str(row[0]).startswith("#"):
                 self.rect(x, y, tw, rh, 0.12, "#f1f1f1")
-                self.text(x + 1.2, y + rh - 1.3, str(row[0])[1:], size, weight=700)
+                self.text(x + 1.2, y + rh - 1.3 * FS, str(row[0])[1:], size, weight=700)
             else:
                 if zebra and k % 2:
                     self.rect(x, y, tw, rh, 0, "#fafafa", "none")
                 for i, c in enumerate(row):
                     al = (aligns or [])[i] if aligns and i < len(aligns) else "start"
-                    self.text(xs[i + 1] - 1.2 if al == "end" else xs[i] + 1.2, y + rh - 1.3, c, size, al)
+                    self.text(xs[i + 1] - 1.2 if al == "end" else xs[i] + 1.2, y + rh - 1.3 * FS, c, size, al)
                 self.line(x, y + rh, x + tw, y + rh, 0.07, col="#aaa")
             y += rh
         self.rect(x, y0, tw, y - y0, 0.3)
@@ -162,17 +166,17 @@ class Sheet:
         for xx in (42.5, 85, 127.5):
             self.line(x0 + xx, y0 + 14, x0 + xx, y0 + th, 0.2)
         self.text(x0 + 3, y0 + 4.0, f"專案 {PROJECT}", 2.1, col="#555")
-        self.text(x0 + 3, y0 + 10.6, title, 4.4 if len(title) < 22 else 3.4, weight=700)
+        self.text(x0 + 3, y0 + 11.4, title, (4.4 if len(title) < 16 else 3.4 if len(title) < 22 else 2.8) / FS * 1.15, weight=700)
         if sub:
             self.text(x0 + tw - 3, y0 + 4.0, sub, 2.1, "end", col="#555")
         cells = [("圖號 DWG NO.", dwg_no), ("比例 SCALE", scale), ("單位 UNIT", "mm"), ("投影法", "第三角法"),
                  ("日期 DATE", DATE), ("版次 REV", "A"), ("繪製", "AI 參考設計"), ("頁次 SHEET", f"{page[0]} / {page[1]}")]
         for i, (k, v) in enumerate(cells):
             cx, cy = x0 + 42.5 * (i % 4), y0 + 14 + 10 * (i // 4)
-            self.text(cx + 2, cy + 3.2, k, 1.9, col="#555")
-            self.text(cx + 2, cy + 8.0, v, 2.9, weight=600)
+            self.text(cx + 2, cy + 3.4, k, 1.9, col="#555")
+            self.text(cx + 2, cy + 8.4, v, 2.9 / FS * 1.1, weight=600)
         for i, s in enumerate(notes):
-            self.text(14, h - 10 - 4 - (len(notes) - 1 - i) * 4.0, s, 2.35, col="#333")
+            self.text(14, h - 10 - 4 - (len(notes) - 1 - i) * 4.0 * FS, s, 2.35, col="#333")
 
     def svg(self):
         w, h = A3

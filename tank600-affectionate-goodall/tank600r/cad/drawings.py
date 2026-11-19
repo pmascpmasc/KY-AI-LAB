@@ -152,7 +152,7 @@ def bom_pages(cats, order, num):
         q = [str(cats[v][bom]["qty"]) if bom in cats[v] else "—" for v in "DE"]
         spec = c["spec"] if len(c["spec"]) <= 74 else c["spec"][:73] + "…"
         rows.append([num[bom], bom, q[0], q[1], f"{c['mass']:.2f}" if c["mass"] else "—", c["src"], spec])
-    per = 46
+    per = 36                                             # 字放大後每頁放得下的列數
     chunks = [rows[i:i + per] for i in range(0, len(rows), per)]
     for i, ch in enumerate(chunks):
         S = Sheet()
@@ -215,7 +215,7 @@ def harness_page(asms):
         for w in asms[v].wires:
             seen.setdefault(w["key"], dict(w, vs=""))["vs"] += v
     rows = [[k, w["bom"], COLOR_ZH[w["mat"]], f"Ø{w['d']}", f"{w['length']:.2f}", {"DE": "共用", "D": "柴油款", "E": "電動款"}[w["vs"]], w["ends"]] for k, w in seen.items()]
-    per = 47
+    per = 37
     for i in range(0, len(rows), per):
         S = Sheet()
         S.text(14, 19, "線束表  WIRE LIST", 3.4, weight=700)
