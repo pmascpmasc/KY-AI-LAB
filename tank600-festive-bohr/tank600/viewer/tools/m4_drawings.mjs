@@ -171,7 +171,7 @@ const wz = D.WZ; const ww = D.WW; const hy = D.HIP.y; const hz = D.HIP.z; const 
     note(S, D.AX + 74, D.R + 74, 20, -26, `輪緣齒圈，節圓 R${D.GEAR.ring}`), note(S, D.AX, my, -34, -4, `小齒輪 R${D.GEAR.pinion}`), note(S, D.AX + 50, D.R + 4, 30, 30, '三葉槳 ⌀190'), note(S, D.AX - 45, D.R - 78, -20, 14, '輪輻（支承為推定）'), note(S, D.AX, hy, -30, -8, '擺動軸（sagittal）'),
     L(F.x(0), F.Y - 4, F.x(0), F.y(0) + 4, { c: '#b03020', w: 0.1, dash: '3 0.8 0.4 0.8' }), T(F.x(0) + 1, F.y(0) + 4, '機體中心線', { fs: 2.2, c: '#b03020' }),
     dimH(F, wz - ww / 2, wz + ww / 2, 0, 8, `輪寬 ${ww}`), dimH(F, 0, hz, hy + 26, -5, `${hz}`), dimH(F, hz, wz, hy + 26, -5, `${wz - hz}`), dimV(F, D.R, hy, wz + ww / 2, 9, `${D.LEG}`),
-    note(F, hz, hy, -10, 14, '外展軸（frontal）', { fs: 2.3 }), note(F, wz - 10, D.R, 26, 44, '槳馬達 2514 1500KV'), note(F, 60, my, -20, 16, '輪馬達 25D 9.7:1'), note(F, 96, 190, -30, 26, '腿板 碳纖維 t4'), note(F, hz + 22, hy + 8, 30, -12, '擺動伺服'), note(F, hz - 6, hy - 20, -22, 52, '外展伺服'),
+    note(F, hz, hy, -14, 26, '外展軸（frontal）', { fs: 2.3 }), note(F, wz - 10, D.R, 26, 44, '槳馬達 2514 1500KV'), note(F, 60, my, -20, 16, '輪馬達 25D 9.7:1'), note(F, 96, 190, -30, 26, '腿板 碳纖維 t4'), note(F, hz + 22, hy + 8, 30, -12, '擺動伺服'), note(F, hz - 6, hy - 20, -22, 52, '外展伺服'),
     cap(S, '外側視圖', '', 16), cap(F, '後視圖', '由車尾往前看', 16), cap(X, '分解等角圖', '1:3.4'),
     para(40, 206, ['一條腿的自由度：外展（frontal，把腿往外翻）、擺動（sagittal，腿前後擺）、輪圈轉動（rolling）、螺旋槳轉動。',
       '四條腿共 8 顆髖伺服（55 kg·cm，7.4 V）、4 顆輪馬達、4 顆槳馬達，合計 16 個致動器。',
@@ -263,8 +263,8 @@ const wz = D.WZ; const ww = D.WW; const hy = D.HIP.y; const hz = D.HIP.z; const 
     T(22, 28, 'M4 MORPHOBOT', { fs: 9, w: 800 }), T(22, 37, 'Multi-Modal Mobility Morphobot ・ 多模態變形機器人 ・ 參考模型設計圖', { fs: 4.2 }),
     T(250, 28, '圖紙目錄', { fs: 3.6, w: 700 }), table(250, 31, [10, 30, 86, 20], list, { rh: 6, fs: 2.7 }),
     T(250, 104, '規格摘要', { fs: 3.6, w: 700 }), table(250, 107, [44, 102], [['項目', '數值'], ['外形（車行）', `${M.size.L}×${M.size.W}×${M.size.H} mm`], ['質量', '約 6.0 kg'], ['輪', '⌀250 導罩輪 ×4，輪馬達經輪緣齒圈驅動'], ['推進', '三葉槳 ×4，各約 2.2 kgf，合計約 9 kgf'], ['關節', '髖伺服 ×8（每條腿外展＋擺動）'], ['電池', '6S 40C 4000 mAh（24 V）'], ['運算', 'SAM3X8E、STM32H743、Jetson Nano'], ['形態', '車行、匍匐、站立、飛行、行走、翻滾等']], { rh: 6, fs: 2.7 }),
-    para(250, 172, ['這是依公開論文重建的參考模型，不是原廠圖面：', '外形、輪徑、腿長、各組件質量與電控型號取自論文；', '機架與腿的細部形狀、齒比、輪圈支承、起落架是推定。', '逐項出處見 M4-DATA-01。不可直接作為製造依據。'], { fs: 2.8 }),
-    para(250, 198, ['M4 由 Caltech、Northeastern 大學與 JPL 的研究人員開發，', '論文：Nature Communications 14, 3323（2023 年 6 月）。', '3D 檔：out/m4_morphobot.step、out/m4_morphobot.glb。'], { fs: 2.6, c: '#555' }),
+    para(250, 184, ['這是依公開論文重建的參考模型，不是原廠圖面：', '外形、輪徑、腿長、各組件質量與電控型號取自論文；', '機架與腿的細部形狀、齒比、輪圈支承、起落架是推定。', '逐項出處見 M4-DATA-01。不可直接作為製造依據。'], { fs: 2.8 }),
+    para(250, 212, ['M4 由 Caltech、Northeastern 大學與 JPL 的研究人員開發，', '論文：Nature Communications 14, 3323（2023 年 6 月）。', '3D 檔：out/m4_morphobot.step、out/m4_morphobot.glb。'], { fs: 2.6, c: '#555' }),
   ].join('') });
 }
 
