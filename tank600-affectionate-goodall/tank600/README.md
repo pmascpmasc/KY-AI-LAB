@@ -98,15 +98,33 @@ RD／RE 與 KY ROVER-01 另有「直接接線表」（不經端子台的電纜�
 
 - **顏色**：五本圖冊的尺寸線與尺寸數字是藍色，件號圈、引線與引線文字是橘色（比照 KY ROVER-01 圖冊）。
 - **件號圈與清單**：畫了多個零件的頁都有編號和清單——總組立圖（圈號＝組裝層）、各層組立圖、引擎外形圖、M4 的三視圖與腿組件。
-  TANK600-R 補了各層組立圖 R-L01～L09，以及每個多零件組件一張的「組成圖」R-Pxx-yyA（分解等角＋件號圈＋組成零件清單）。
+  TANK600-R 另有各層組立圖 R-L01～L09。
+- **組成圖**：五本圖冊裡，由多個零件組成的採購件各有一張「組成圖」，接在它的零件圖後面：把內部零件拉開畫成分解等角圖，
+  每種零件一個件號圈，右邊列清單（名稱、數量、規格）與對應型號。TANK600 原機 10 張（T-PxxA）、TANK600-R 42 張（R-Pxx-yyA）、
+  KY ROVER-01 各 29 張（圖號加 A）、M4 14 張（M4-CP-01～14）。
+  內部零件由 `../tank600r/cad/inside.py` 產生（行星／蝸輪／直角減速機、無刷馬達、煞車、編碼器、電動推桿、引擎、鉛酸與鋰電池、
+  軸承、包膠輪、鎖緊套、驅動器與 DC-DC、面板開關、接觸器、保險絲座、安全繼電器、IMU、光達、相機、天線、燈、伺服機、小型馬達、電路板模組），
+  版面在 `../tank600r/cad/compo.py`。**這是「這一類產品的一般構造」，不是原廠內部圖**：外形尺寸照圖冊，內部零件的大小是照比例畫的，
+  齒數、極數、電路板上的零件位置只是示意；用途是說明組成、拆裝順序與備品名稱。
 - **出框檢查**：`check_drawings.py` 會把每頁轉成影像，檢查圖形有沒有超出圖框、有沒有線條伸進標題欄被蓋住；TANK600 與 TANK600-R 兩本
-  再讀 SVG 檢查投影圖有沒有畫進表格裡。這次修掉的出框：T-A01、R-G01、M4-GA-01、M4-GA-03。
-- **市售型號**：TANK600-RD／RE 的採購件有一張「採購件對應型號表」（`../tank600r/cad/models.py`）。上網核對過的只有這幾項：
-  Hatz 1B30V（直立軸柴油機，347 cm³，約 429×370×364）、NVIDIA Jetson Orin Nano Developer Kit（100×79×21）、Pilz PNOZ s4 750104（22.5×98×120）、
-  TE EV200AAANA（500 A，線圈 9–36 V）、明緯 SD-350C-24（215×115×50）與 SD-150C-12、GS Yuasa YTX9-BS（152×87×107，8 Ah）、EVE LF105（130.3×36.7×200.5，1.98 kg）。
-  其餘是「未查證」或「未選定」。其中柴油引擎和兩顆 DC-DC 的實物外形和圖面不同（圖面還是概念外形），要在下一版改模型。
-- **還沒做**：TANK600 原機、KY ROVER-01、M4 三本的採購件還沒有組成圖與對應型號；TANK600-R 的組成圖多數只到外觀可見的零件，
-  畫了內部零件的是行星減速機、伺服馬達、電動推桿、IMU 四項。
+  再讀 SVG 檢查投影圖有沒有畫進表格裡。修掉的出框：T-A01、R-G01、M4-GA-01、M4-GA-03。
+- **市售型號**：每本圖冊有一張「採購件對應型號表」（原機 T-B03、TANK600-R R-B09、KY ROVER-01 B05、M4 M4-BOM-02），
+  資料在 `cad/book.py` 的 `MODELS`、`../tank600r/cad/models.py`、`cad/compo_books.py`。查證欄分五種：已查證（2026-11 上網核對過型號存在、
+  主要規格相符）、未查證、未選定（只有規格）、標準件、訂製。已查證的項目：
+  - TANK600-R：Hatz 1B30V（直立軸柴油機，347 cm³，約 429×370×364）、NVIDIA Jetson Orin Nano Developer Kit（100×79×21）、Pilz PNOZ s4 750104（22.5×98×120）、
+    TE EV200AAANA（500 A，線圈 9–36 V）、明緯 SD-350C-24（215×115×50）與 SD-150C-12、GS Yuasa YTX9-BS（152×87×107，8 Ah）、EVE LF105（130.3×36.7×200.5，1.98 kg）、
+    Schneider XB5AS8444（Ø40 急停，2 常閉）、Futaba R7008SB（47.3×24.9×14.3）、Velodyne VLP-16（Ø103×72，830 g）、Stereolabs ZED 2（174.9×29.8×31.9，164 g）。
+  - TANK600 原機：12 V 20 Ah AGM 電池（Panasonic LC-P1220P 181×76×167，或同尺寸品）、Schneider XB5AS8444；Loncin LC1P75F（224 cm³、7.5 HP 級）只查到經銷商資料。
+  - KY ROVER-01：Motovario NMRV-P063 80:1（孔 Ø25）、Jetson Orin Nano Developer Kit、TE EV200AAANA、Pilz PNOZ s4、VLP-16、ZED 2。
+  - M4：Pololu #3202（9.7:1 25D HP 12 V 減速馬達）、Pololu #2999（TB67H420FTG 驅動板，30.5×25.4）、APD 80F3[x]（8S 80 A）、Jetson Nano Developer Kit（100×80×29）、
+    Futaba R7008SB、Intel RealSense D435（90×25×25）。
+- **查證時發現、圖面還沒改的地方**：
+  - TANK600 原機：LC1P75F 的出力軸刊登為 7/8″（Ø22.2），圖面畫 Ø25；20 Ah AGM 電池實物高 167，圖面 140；鑰匙開關選 Ø22 系列的話面板孔要從 Ø19.2 改 Ø22.3。
+  - TANK600-R：柴油引擎（概念機 DV360 對應 Hatz 1B30V）與兩顆 DC-DC 的實物外形比圖面大；Jetson 套件全高 21（圖面 30）；遙控接收機實物比圖面小。
+  - KY ROVER-01：NMRV-P063 80:1 刊登的最大輸出扭矩 151 N·m，低於圖面設定的 180 N·m；三種軸肩螺栓的長度或直徑不是標準尺寸；ZED 2 已由 ZED 2i 取代。
+  - M4：輪馬達堵轉 5.0 A 高於 TB67H420FTG 驅動板的連續 3.4 A；APD 80F3 多家通路標示停產或缺貨；R7008SB 已由 R7208SB 取代。
+- **還沒做**：多數採購件還是「未選定」（只有規格）；上面列的不符處還沒有回頭改 3D 模型與圖面；TANK600-R 與 KY ROVER-01 的加工件還沒有
+  補到 TANK600 原機那樣的倒角、圓角、公差；引擎的附件（消音器、手拉啟動器、空氣濾清器等）與線束沒有組成圖。
 
 ## 六台車
 
@@ -138,7 +156,7 @@ Nature Communications 14, 3323 (2023)。
 |---|---|---|
 | `web_m4.bin`、`web_m4.json` | 展示頁用的模型包（71 個組件、8 個組裝層、零件表） | `node viewer/tools/build_m4.mjs` |
 | `m4_prims.json` | 每個零件由哪些方塊／圓柱／圓環組成（mm） | 同上 |
-| `m4_drawings.pdf` | 設計圖冊 A3 ×15：封面、總組立三視圖、飛行形態、形態總覽、腿與導罩輪、分解圖、零件表、電氣架構、展開圖 3 張、接點配線表、電氣元件表、資料來源對照 | `python3 cad/elec_m4.py && node viewer/tools/m4_drawings.mjs` |
+| `m4_drawings.pdf` | 設計圖冊 A3 ×30：封面、總組立三視圖、飛行形態、形態總覽、腿與導罩輪、分解圖、零件表、採購件對應型號表、組成圖 14 張、電氣架構、展開圖 3 張、接點配線表、電氣元件表、資料來源對照 | `python3 cad/compo_books.py m4 && python3 cad/elec_m4.py && node viewer/tools/m4_drawings.mjs` |
 | `m4_morphobot.glb` | 網格檔（glTF 2.0） | 同上（從建好的展示頁轉出） |
 | `m4_morphobot.step` | CAD 組立檔，71 個具名、帶顏色的零件 | `python3 cad/m4_step.py`（需要 CadQuery） |
 
@@ -289,8 +307,9 @@ python3 ../tank600r/cad/web_mesh.py   # TANK 三台車的網頁模型包 → out
 node viewer/tools/build_m4.mjs   # M4 變形機器人的模型包 → out/web_m4.*、out/m4_prims.json
 python3 cad/book.py && node cad/render_book.cjs   # TANK600 原機圖冊（含展開圖與各表）→ out/tank600_drawings.pdf
 python3 ../tank600r/cad/test_elec.py   # 各車展開圖的動作驗證（上電、急停、升降…）
-python3 cad/elec_m4.py && node viewer/tools/m4_drawings.mjs   # M4 設計圖冊與 GLB（要先 node viewer/build.mjs）→ out/m4_drawings.pdf、out/m4_morphobot.glb
-python3 cad/elec_ky.py && node viewer/tools/ky_drawings.cjs   # KY ROVER-01 兩本圖冊（需要 origin/claude/zealous-bohr-vtbhw4）→ out/ky-rover-01-*-drawings.pdf
+python3 cad/compo_books.py                                     # KY ROVER-01 與 M4 的組成圖、採購件對應型號表（SVG 片段）→ out/sheets/compo_ky.json、compo_m4.json
+python3 cad/elec_m4.py && node viewer/tools/m4_drawings.mjs   # M4 設計圖冊與 GLB（要先 node viewer/build.mjs 與上一行）→ out/m4_drawings.pdf、out/m4_morphobot.glb
+python3 cad/elec_ky.py && node viewer/tools/ky_drawings.cjs   # KY ROVER-01 兩本圖冊（需要 origin/claude/zealous-bohr-vtbhw4 與 compo_books.py 的產物）→ out/ky-rover-01-*-drawings.pdf
 python3 cad/m4_step.py   # M4 的 STEP → out/m4_morphobot.step
 python3 viewer/tools/collect_files.py --only=M4   # 只重做 M4 的圖檔與 3D 包，更新清單
 node viewer/tools/extract_kyrover.cjs <KY ROVER 頁面存檔.html>   # KY ROVER-01 模型包與空拍圖 → out/web_kyrover.*、out/ground.jpg

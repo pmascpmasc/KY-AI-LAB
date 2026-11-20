@@ -59,22 +59,22 @@ def titles_ky(pdf):      # 圖號 名稱 頁（四欄並排）
     out = {1: ("000", "封面與圖紙目錄")}
     for row in cells(pdf):
         for i in range(len(row) - 2):
-            if re.fullmatch(r"\d{3,4}|[A-Z]\d{2}", row[i]) and row[i + 2].isdigit() and not row[i + 1].isdigit():
+            if re.fullmatch(r"\d{3,4}A?|[A-Z]\d{2}", row[i]) and row[i + 2].isdigit() and not row[i + 1].isdigit():
                 out[int(row[i + 2])] = (row[i], row[i + 1])
     return out
 
 
 SETS = [
-    dict(id="std", name="TANK600 原機", note="參考設計圖冊：設計說明、總組立、分解、零件表、九層組立圖、55 種零件各一張零件圖（座標尺寸、倒角、圓角、公差）、電路圖 3 張、IEC 展開圖 3 張、端子台配線表、接線表與元件表。",
+    dict(id="std", name="TANK600 原機", note="參考設計圖冊：設計說明、總組立、分解、零件表、採購件對應型號表、九層組立圖、55 種零件各一張零件圖（座標尺寸、倒角、圓角、公差）、採購件的組成圖（分解圖＋件號圈＋清單）、電路圖 3 張、IEC 展開圖 3 張、端子台配線表、接線表與元件表。",
          src=ROOT / "out" / "tank600_drawings.pdf", pdf="tank600_drawings.pdf",
          titles=lambda p: {i + 1: tuple(t) for i, t in enumerate(json.loads((ROOT / "out" / "tank600_drawings_index.json").read_text()))}),
-    dict(id="R", name="TANK600-RD／RE", note="柴油款與電動款共用一本：總組立、分解、零件圖、線束表、電路圖、兩款各自的 IEC 展開圖與端子台配線表、油路圖、引擎圖、比較與賽道結果。",
+    dict(id="R", name="TANK600-RD／RE", note="柴油款與電動款共用一本：總組立、分解、零件表、採購件對應型號表、各層組立圖、零件圖與組成圖（分解圖＋件號圈＋清單）、線束表、電路圖、兩款各自的 IEC 展開圖與端子台配線表、油路圖、引擎圖、比較與賽道結果。",
          src=R_OUT / "TANK600R_drawings.pdf", pdf="TANK600R_drawings.pdf", titles=titles_r),
-    dict(id="KYC", name="KY ROVER-01 原始概念", note="履帶臂 340 mm／軸距 620 mm。總組立、配置圖、每種零件一頁、電路圖、線束表、IEC 展開圖與端子台配線表、零件總表。",
+    dict(id="KYC", name="KY ROVER-01 原始概念", note="履帶臂 340 mm／軸距 620 mm。總組立、配置圖、每種零件一頁、採購件的組成圖（分解圖＋件號圈＋清單）、電路圖、線束表、IEC 展開圖與端子台配線表、零件總表、採購件對應型號表。",
          src=ROOT / "out" / "ky-rover-01-concept-drawings.pdf", pdf="ky-rover-01-concept-drawings.pdf", titles=titles_ky),
     dict(id="KYS", name="KY ROVER-01 掃描建議", note="履帶臂 440 mm／軸距 500 mm。內容與原始概念版相同的編排。",
          src=ROOT / "out" / "ky-rover-01-sweep-drawings.pdf", pdf="ky-rover-01-sweep-drawings.pdf", titles=titles_ky),
-    dict(id="M4", name="M4 變形機器人", note="依 M4 論文重建的參考模型：總組立、飛行形態、形態總覽、腿與導罩輪、分解圖、零件表、電氣架構、展開圖與接點配線表、資料來源對照。",
+    dict(id="M4", name="M4 變形機器人", note="依 M4 論文重建的參考模型：總組立、飛行形態、形態總覽、腿與導罩輪、分解圖、零件表、採購件對應型號表、採購件的組成圖 14 張、電氣架構、展開圖與接點配線表、資料來源對照。",
          src=ROOT / "out" / "m4_drawings.pdf", pdf="m4_drawings.pdf",
          titles=lambda p: {i + 1: tuple(t) for i, t in enumerate(json.loads((ROOT / "out" / "m4_drawings_index.json").read_text()))}),
 ]

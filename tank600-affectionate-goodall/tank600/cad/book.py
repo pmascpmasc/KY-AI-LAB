@@ -7,7 +7,7 @@
 
 執行：python3 tank600/cad/book.py [--quick]   ->  out/sheets/*.svg
       node tank600/cad/render_book.cjs          ->  out/tank600_drawings.pdf
---quick：只出封面、說明、零件圖前 6 張與電路圖（改版面時用）。
+--quick：只出封面、說明、零件表、前 3 張零件圖、有組成圖的採購件與電路圖（改版面時用）。
 
 零件圖由 detail.py（零件細部）與 autodim.py（自動標註）產生。尺寸與公差是參考設計，不是原廠圖面。
 """
@@ -23,6 +23,8 @@ import elec_std
 import tank600 as T
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tank600r" / "cad"))
+import compo  # noqa: E402
+import inside as I  # noqa: E402
 import sheet  # noqa: E402
 from draw import VIEWS, bounds, hlr, proj  # noqa: E402
 from schematics import BLK, BLU, GRN, GRY, ORG, PUR, RED, Sch  # noqa: E402
@@ -59,6 +61,46 @@ for layer, bom, shape, spec in DET:
     buy = not spec.get("ordinates", True) or spec.get("proc", "").startswith(("採購", "引擎"))
     NUM[(layer, bom)] = no
     ITEMS.append(dict(no=no, layer=layer, bom=bom, shape=shape, spec=spec, qty=qty, mass=m, group=group, opt=opt, buy=buy, dwg=f"T-P{len(ITEMS) + 1:02d}"))
+
+
+# ------------------------------------------------------------------ 採購件：對應的市售型號與內部組成
+# 零件表名稱 -> (廠牌, 型號／規格, 查證, 與圖面外形)。查證欄：已查證 ＝ 2026-11 上網核對過型號存在、主要規格相符；
+# 未查證 ＝ 依手邊資料填的，下單前要對型錄；未選定 ＝ 只有規格；標準件 ＝ 依標準規格向螺絲行購買。
+ENG_ACC = ("Loncin 隆鑫", "LC1P75F 的附件，隨引擎一起來", "未查證", "隨引擎；外形由照片推定")
+MODELS = {
+    "橡膠履帶": ("—", f"農機用橡膠履帶：寬 {T.BELT_W}、節距約 40 × 38 節（內周長約 1520），向履帶廠依輪徑確認", "未選定", "—"),
+    "輪軸螺栓": ("標準件", "凸緣六角螺栓 M12×1.75×25（ISO 4162／DIN 6921），8.8 級鍍鋅，配 Ø26 平墊圈", "標準件", "相符"),
+    "無刷減速馬達": ("—", "24 V 350 W 無刷直流（霍爾）＋行星減速機，外徑約 90、長約 155、出力軸 Ø24", "未選定", "安裝孔位依選定機型在側板配鑽"),
+    "出力軸": ("Loncin 隆鑫", "LC1P75F 曲軸的出力端（引擎的一部分，不另購）", "部分查證", "不符：刊登軸徑 7/8″（Ø22.2），圖面 Ø25；刀座轂孔要改"),
+    "電動推桿 24V": ("—", "24 V DC 電動推桿：行程 100、推力 1500 N、IP65、內建極限開關，收合孔距約 262", "未選定", "孔距依選定型號調整推桿座位置"),
+    "引擎本體 LONCIN 7.5HP": ("Loncin 隆鑫", "LC1P75F：直立軸單缸四行程汽油引擎，224 cm³、7.5 HP 級；要訂電啟動的版本", "部分查證（經銷商資料）", "外形由照片推定；安裝孔、出力軸以原廠圖為準"),
+    "電啟動馬達": ENG_ACC, "消音器": ENG_ACC, "導風罩": ENG_ACC, "手拉啟動器": ENG_ACC, "啟動器飾蓋": ENG_ACC, "手拉把手": ENG_ACC, "汽油箱 1.4L": ENG_ACC, "油箱蓋": ENG_ACC, "空氣濾清器": ENG_ACC,
+    "12V 電池（串聯 24V）": ("Panasonic／CSB／RS PRO", "12 V 20 Ah AGM：LC-P1220P（181×76×167，M5），或同尺寸的 EVX12200、RS PRO 727-0391", "已查證",
+                       "不符：圖面 180×72×140、M6；實物高 167、M5，箱內高要核對"),
+    "控制器": ("—", "24 V 雙路無刷驅動器（每路連續 20 A，霍爾）＋2.4 GHz 遙控接收機，約 100×70×60", "未選定", "—"),
+    "啟動按鈕": ("Schneider Electric", "Harmony XB5AA31（Ø22 綠色平頭按鈕，自復，1 常開）", "未查證", "待核對"),
+    "電壓錶": ("—", "Ø28 圓形數位電壓錶，DC 8–30 V，面板孔 Ø28.5", "未選定", "—"),
+    "急停開關": ("Schneider Electric", "Harmony XB5AS8444（Ø40 紅色蘑菇頭急停，旋轉釋放，2 常閉，面板孔 Ø22）；Ø60 黃色警示牌另購", "已查證", "相符（蘑菇頭 Ø40、警示牌 Ø60）；全深約 82"),
+    "鑰匙開關": ("Schneider Electric", "Harmony XB5AG21（Ø22 兩段鑰匙選擇開關，1 常開）", "未查證", "不符：圖面開孔 Ø19.2，Ø22 系列要 Ø22.3，箱體要改"),
+    "警告標籤": ("—", "PVC 耐候貼紙，依圖面尺寸印製", "訂製", "—"),
+    "警示燈": ("—", "24 V 琥珀色 LED 閃光警示燈，底座 Ø52", "未選定", "—"),
+    "星形旋鈕": ("標準件", "星形旋鈕 M8×25（DIN 6336 外形），酚醛樹脂頭、鋼螺桿", "標準件", "頭徑以實物為準（圖面 Ø34）"),
+    "上蓋螺栓 M8": ("標準件", "凸緣六角螺栓 M8×1.25×16（ISO 4162／DIN 6921），8.8 級鍍鋅", "標準件", "相符"),
+}
+SHAPE = {p["id"]: p["shape"] for p in PARTS}
+INSIDE = {   # 零件表名稱 -> 內部組成零件（給組成圖）
+    "無刷減速馬達": lambda: I.gearmotor(90, 155, 24, 40, 60, 2),
+    "電動推桿 24V": lambda: I.actuator(100),
+    "引擎本體 LONCIN 7.5HP": lambda: I.engine_v(SHAPE["crankcase"], SHAPE["cylinder"], SHAPE["cyl_head"]),
+    "12V 電池（串聯 24V）": lambda: I.battery_agm(72, 180, 140),
+    "控制器": lambda: I.power_box(100, 70, 60, fets=12, caps=4, coil=False, term=8, conns=[("霍爾訊號接頭", "6 針，左右馬達各 1", 2, 14, 8)], mcu="微控制器",
+                              extra=[("遙控接收模組", "2.4 GHz，附天線", 1, [(16, 12, 28, 14, 8)])]),
+    "啟動按鈕": lambda: I.panel_device([(17, 3), (13, 11)], 22, (("常開接點塊", "1 NO，螺絲端子"),), "按鈕操作頭", "綠色平頭，自復"),
+    "電壓錶": lambda: I.voltmeter(16),
+    "急停開關": lambda: I.panel_device([(30, 3), (12, 14), (20, 12)], 22, (("常閉接點塊", "1 NC，強制斷開；兩顆分接兩個迴路"), ("常閉接點塊", "")), "急停操作頭", "Ø40 紅色蘑菇頭，旋轉釋放；含 Ø60 黃色警示牌"),
+    "鑰匙開關": lambda: I.panel_device([(13, 10), (5, 8)], 19, (("常開接點塊", "1 NO"),), "鎖芯與鑰匙", "兩段，鑰匙可在「關」的位置拔出"),
+    "警示燈": lambda: I.beacon_led(26, 12, 22, 44),
+}
 
 
 def compound(parts, moved=False):
@@ -159,6 +201,20 @@ def bom_pages():
         S.text(14, 19, f"零件表  BILL OF MATERIALS（{i + 1}／{len(chunks)}）", 3.4, weight=700)
         S.table(14, 23, [15, 58, 11, 16, 12, 92, 168, 20], ch, 4.9, 2.3, head=["件號", "名稱", "數量", "單重 kg", "來源", "材質", "製程／規格", "零件圖"], aligns=["start", "start", "end", "end"])
         add_page(S, "零件表", f"T-B{i + 1:02d}", notes=["註：件號 = 組裝層-流水號。單重是把機重依假設分配後的估計值，不是實秤值。「自製」的零件依零件圖加工；「採購」的零件圖是外形圖，尺寸以型錄為準。"])
+
+
+def models_page():
+    rows = []
+    for it in ITEMS:
+        if it["buy"] and not it["opt"]:
+            mk, mm, st, fit_ = MODELS.get(it["bom"], ("—", "—", "未選定", "—"))
+            rows.append([it["no"], it["bom"], mk, mm, st, fit_, it["dwg"] + ("、" + it["dwg"] + "A" if it["bom"] in INSIDE else "")])
+    S = Sheet()
+    S.text(14, 19, "採購件對應型號表  PURCHASED PARTS", 3.4, weight=700)
+    S.table(14, 23, [14, 44, 36, 128, 46, 96, 28], rows, 4.75, 2.1, head=["件號", "名稱", "廠牌", "對應型號／規格", "查證", "與圖面外形", "零件圖／組成圖"])
+    add_page(S, "採購件對應型號表", f"T-B{len([p for p in PAGES if p['no'].startswith('T-B')]) + 1:02d}", notes=[
+        "註：「已查證」＝上網核對過型號存在且主要規格相符；「未查證」＝依手邊資料，下單前要對型錄；「未選定」＝只有規格；「標準件」＝依標準規格向螺絲行購買。",
+        "　　原機的元件型號沒有公開資料，這裡列的是「買得到、規格對得上」的對應品，不是原廠用料。「不符」的項目，圖面還是原本推定的外形，選定後要改圖。"])
 
 
 # ------------------------------------------------------------------ 各層組立圖
@@ -451,12 +507,16 @@ def notes_page():
     add_page(S, "設計說明", "T-N01")
 
 
-def part_pages(limit=None):
-    for i, it in enumerate(ITEMS[:limit]):
+def part_pages(quick=False):
+    for i, it in enumerate([x for k, x in enumerate(ITEMS) if not quick or k < 3 or x["bom"] in INSIDE]):
         sp = dict(it["spec"], qty=f"{it['qty']} 件／每件約 {it['mass']:.2f} kg" + ("（選配）" if it["opt"] else ""), layer=f"{LIDX[it['layer']]}  {LZH[it['layer']]}")
         S, sc = autodim.part_page(it["shape"], sp, it["no"], it["bom"])
         add_page(S, it["bom"], it["dwg"], sc, ["註：參考設計，不是原廠圖面。" + ("採購件：外形圖，尺寸以型錄為準。" if it["buy"] else "尺寸、公差與材質依一般機械設計慣例訂定，開工前請對照實機確認。")])
         print(f"  {it['dwg']} {it['bom']}", flush=True)
+        if it["bom"] in INSIDE:                              # 由多個零件組成的採購件：再出一張組成圖（分解圖＋件號圈＋清單）
+            mk, mm, st, _ = MODELS.get(it["bom"], ("—", "", "未選定", "—"))
+            S, _sc = compo.sheet(INSIDE[it["bom"]](), f"{it['bom']} 組成圖", [["件號", it["no"]], ["廠牌", mk], ["查證", st]], mm, "　".join(f"{k}：{v}" for k, v in it["spec"].get("rows", [])))
+            add_page(S, f"{it['bom']} 組成圖", it["dwg"] + "A", "NTS", ["註：" + compo.NOTE_BUY])
 
 
 def cover():
@@ -464,9 +524,9 @@ def cover():
     S.text(20, 30, "TANK600 履帶式遙控割草機", 8, weight=800)
     S.text(20, 40, "設計圖冊（參考設計）：總組立、分解、零件表、各層組立圖、全部零件圖、電路圖", 4.0)
     rows = [[str(i + 2), p["no"], p["title"], p["scale"]] for i, p in enumerate(PAGES)]
-    per = math.ceil(len(rows) / 3)
-    for c in range(3):
-        S.table(20 + c * 128, 50, [10, 20, 76, 16], rows[c * per:(c + 1) * per], 5.2, 2.3, head=["頁", "圖號", "圖名", "比例"])
+    per = math.ceil(len(rows) / 4)
+    for c in range(4):
+        S.table(20 + c * 97, 50, [9, 17, 58, 11], rows[c * per:(c + 1) * per], 4.6, 2.05, head=["頁", "圖號", "圖名", "比例"])
     PAGES.insert(0, dict(S=S, title="封面與圖紙目錄", no="T-000", scale="—", notes=(GEN,)))
 
 
@@ -477,11 +537,12 @@ def main():
         ga()
         exploded()
     bom_pages()
+    models_page()
     if not quick:
         for lid, _, _ in T.LAYERS:
             layer_page(lid)
             print(f"  組立圖 {lid}", flush=True)
-    part_pages(6 if quick else None)
+    part_pages(quick)
     e_power()
     e_drive()
     e_engine()

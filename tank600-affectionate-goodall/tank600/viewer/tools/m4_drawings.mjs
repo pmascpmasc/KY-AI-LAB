@@ -207,8 +207,16 @@ const wz = D.WZ; const ww = D.WW; const hy = D.HIP.y; const hz = D.HIP.z; const 
   const r = await render(1 / 4.4, { dir: [1, 0.62, 1.25], explode: 1.25, tint: true });
   const X = place(r, 30, 22, 1 / 4.4);
   const seen = new Set();
-  const balloons = r.parts.filter((p) => !seen.has(p.b) && seen.add(p.b)).map((p) => `<circle cx="${X.x(p.u)}" cy="${X.y(p.v)}" r="2.6" fill="#fff" stroke="${CC}" stroke-width="0.3"/>${T(X.x(p.u), X.y(p.v) + 0.95, p.b + 1, { a: 'middle', fs: 2.6, w: 700, c: CC })}`).join('');
-  sheet('M4-EX-01', '分解圖', '1:4.4', [X.svg, balloons, T(30, 20, '圓圈裡的號碼對應 M4-BOM-01 零件表的項次；相同的零件只標一處。', { fs: 2.6, c: '#555' })].join(''));
+  const spots = [];                                             // 件號圈互相疊到時往右挪開（導罩輪圈與胎皮的位置幾乎一樣）
+  const balloons = r.parts.filter((p) => !seen.has(p.b) && seen.add(p.b)).map((p) => {
+    let bx = X.x(p.u); const by = X.y(p.v);
+    while (spots.some(([qx, qy]) => Math.hypot(qx - bx, qy - by) < 5.6)) bx += 5.8;
+    spots.push([bx, by]);
+    return `<circle cx="${bx}" cy="${by}" r="2.6" fill="#fff" stroke="${CC}" stroke-width="0.3"/>${T(bx, by + 0.95, p.b + 1, { a: 'middle', fs: 2.6, w: 700, c: CC })}`;
+  }).join('');
+  const names = M.bom.map((b, i) => [i + 1, b.name]); const per = Math.ceil(names.length / 3);          // 同一頁就列出圈號對應的零件
+  const lst = [0, 1, 2].map((c) => table(14 + c * 49, 228, [8, 40], [['圈', '名稱']].concat(names.slice(c * per, (c + 1) * per)), { rh: 4.9, fs: 2.3, tight: true })).join('');
+  sheet('M4-EX-01', '分解圖', '1:4.4', [X.svg, balloons, lst, T(30, 20, '圓圈裡的號碼對應左下角的清單（同 M4-BOM-01 零件表的項次）；相同的零件只標一處。', { fs: 2.6, c: '#555' })].join(''));
 }
 // 零件表
 {
@@ -279,15 +287,24 @@ for (const p of JSON.parse(readFileSync(resolve(OUT, 'sheets/elec_m4.json'), 'ut
       'for locomotion plasticity enhancement", Nature Communications 14, 3323 (2023)。', '紅字是這個參考模型自己補的，不能當成實機尺寸。'], { fs: 2.3, c: '#555' }),
   ].join(''));
 }
+// 採購件對應型號表與組成圖：由 tank600/cad/compo_books.py 產生（先跑它，產物在 out/sheets/compo_m4.json），接在零件表後面
+{
+  const cp = JSON.parse(readFileSync(resolve(OUT, 'sheets/compo_m4.json'), 'utf8'));
+  const at = SHEETS.findIndex((s) => s.no === 'M4-BOM-01') + 1;
+  SHEETS.splice(at, 0, ...cp.filter((p) => !p.no.includes('-CP-')).concat(cp.filter((p) => p.no.includes('-CP-'))).map((p) => ({ no: p.no, title: p.title, scale: p.no.includes('-CP-') ? 'NTS' : '—', body: p.svg })));
+}
 // 封面
 {
   const r = await render(1 / 4.3, { ...ISO, mode: 'shade' });
   const I = place(r, 20, 52, 1 / 4.3);
   const list = [['張', '圖號', '圖名', '比例'], ['1', 'M4-000', '封面與圖紙目錄', '—']].concat(SHEETS.map((s, i) => [i + 2, s.no, s.title, s.scale]));
-  const y1 = 31 + list.length * 5.6, y2 = y1 + 11 + 9 * 5.6;      // 目錄表、規格表的底端：圖變多時下面的內容跟著往下排
+  const two = list.length > 20, hf = Math.ceil((list.length - 1) / 2);          // 圖多的時候目錄排兩欄（不列比例）
+  const y1 = 31 + (two ? hf + 1 : list.length) * 5.6, y2 = y1 + 11 + 9 * 5.6;      // 目錄表、規格表的底端：圖變多時下面的內容跟著往下排
+  const idx = two ? [0, 1].map((c) => table(250 + c * 79, 31, [8, 25, 45], [list[0].slice(0, 3)].concat(list.slice(1 + c * hf, 1 + (c + 1) * hf).map((r) => r.slice(0, 3))), { rh: 5.6, fs: 2.45, tight: true })).join('')
+    : table(250, 31, [10, 30, 86, 20], list, { rh: 5.6, fs: 2.7, tight: true });
   SHEETS.unshift({ no: 'M4-000', title: '封面與圖紙目錄', scale: '—', body: [I.svg,
     T(22, 28, 'M4 MORPHOBOT', { fs: 9, w: 800 }), T(22, 37, 'Multi-Modal Mobility Morphobot ・ 多模態變形機器人 ・ 參考模型設計圖', { fs: 4.2 }),
-    T(250, 28, '圖紙目錄', { fs: 3.6, w: 700 }), table(250, 31, [10, 30, 86, 20], list, { rh: 5.6, fs: 2.7, tight: true }),
+    T(250, 28, '圖紙目錄', { fs: 3.6, w: 700 }), idx,
     T(250, y1 + 8, '規格摘要', { fs: 3.6, w: 700 }), table(250, y1 + 11, [44, 102], [['項目', '數值'], ['外形（車行）', `${M.size.L}×${M.size.W}×${M.size.H} mm`], ['質量', '約 6.0 kg'], ['輪', '⌀250 導罩輪 ×4，輪馬達經輪緣齒圈驅動'], ['推進', '三葉槳 ×4，各約 2.2 kgf，合計約 9 kgf'], ['關節', '髖伺服 ×8（每條腿外展＋擺動）'], ['電池', '6S 40C 4000 mAh（24 V）'], ['運算', 'SAM3X8E、STM32H743、Jetson Nano'], ['形態', '車行、匍匐、站立、飛行、行走、翻滾等']], { rh: 5.6, fs: 2.7, tight: true }),
     para(250, y2 + 8, ['這是依公開論文重建的參考模型，不是原廠圖面：', '外形、輪徑、腿長、各組件質量與電控型號取自論文；', '機架與腿的細部形狀、齒比、輪圈支承、起落架是推定。', '逐項出處見 M4-DATA-01。不可直接作為製造依據。'], { fs: 2.8 }),
     para(250, y2 + 35, ['M4 由 Caltech、Northeastern 大學與 JPL 的研究人員開發，', '論文：Nature Communications 14, 3323（2023 年 6 月）。', '3D 檔：out/m4_morphobot.step、out/m4_morphobot.glb。'], { fs: 2.6, c: '#555' }),

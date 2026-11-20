@@ -120,7 +120,7 @@ def view_on_table(pdf):
 def title_block(pdf):
     """標題欄（右下角）裡的字數比同一本的其他頁多很多 = 有表格或文字闖進標題欄。回傳 [(頁, 字數, 一般字數)]。"""
     cnt = [sum(1 for w in ws if w[0] > 255 * MM and w[1] > 262 * MM) for ws in words(pdf)]
-    med = sorted(cnt)[len(cnt) // 2]
+    med = sorted(cnt)[min(len(cnt) - 1, int(len(cnt) * 0.9))]          # 取第 90 百分位當「一般」：標題欄裡的規格文字本來就有長有短
     return [(i + 1, c, med) for i, c in enumerate(cnt) if c > med + 5]
 
 

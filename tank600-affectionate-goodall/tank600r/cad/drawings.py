@@ -17,6 +17,8 @@ from pathlib import Path
 from cadquery import Vector as V
 
 import chassis as C
+import compo
+import inside as I
 import machine as M
 from models import MODELS
 from draw import VIEWS, bounds, hlr, proj
@@ -279,47 +281,39 @@ def part_page(c, no, qty):
 
 
 # ------------------------------------------------------------------ 組成圖（分解等角＋件號圈＋清單）
+# 內部組成另外畫的採購件（電路板、線圈、接點…）：零件表名稱 -> 組成零件。沒列在這裡的用 3D 模型裡已命名的零件（geo.named）。
+INSIDE = {
+    "行走伺服驅動器": lambda: I.power_box(120, 77, 38, fets=6, caps=3, coil=False, term=5, conns=[("CAN 接頭", "RJ45，兩個串接", 2, 15, 13), ("編碼器／STO 接頭", "D-sub", 1, 22, 9)], mcu="控制晶片（DSP）"),
+    "主接觸器": lambda: I.contactor(54, 68),
+    "主保險絲座": lambda: I.anl_holder(110, 44, 24, 100),
+    "配電保險絲盒": lambda: I.fuse_box(85, 50, 32, 6),
+    "無線模組": lambda: I.power_box(100, 64, 24, fets=0, caps=2, coil=False, fins=False, term=2, conns=[("RJ45 網路埠", "", 1, 16, 13), ("SMA 天線座", "", 2, 8, 8)],
+                                extra=[("無線模組", "2.4／5 GHz，含屏蔽罩", 1, [(-8, 12, 30, 20, 4)])], mcu="處理器與記憶體", base="機殼（下）", lid="機殼（上）"),
+    "預充電模組": lambda: I.precharge(),
+    "DC-DC 轉換器 48→24 V": lambda: I.power_box(100, 60, 32, fets=4, caps=3, coil=True, term=4, mcu="PWM 控制晶片"),
+    "DC-DC 轉換器 48→12 V": lambda: I.power_box(80, 55, 28, fets=2, caps=3, coil=True, term=4, mcu="PWM 控制晶片"),
+    "遙控接收機": lambda: I.power_box(47.3, 24.9, 14.3, fets=0, caps=0, coil=False, fins=False, term=0, base="下殼", lid="上殼", mcu="微控制器", screws=False,
+                                 extra=[("接收晶片與屏蔽罩", "2.4 GHz", 1, [(2, -2, 12, 10, 2.5)]), ("通道排針", "8 通道＋S.BUS，3 針一組", 1, [(15, 0, 7, 15, 7)]), ("天線同軸線", "雙天線分集", 2, [(-17, 5, 0.9, 10), (-17, -6, 0.9, 10)])]),
+    "3D 光達 VLP-16": lambda: I.lidar16(103.3, 71.7),
+    "雙目深度相機 ZED 2": lambda: I.stereo_cam(175, 33, 30, 120),
+    "無線天線": lambda: I.antenna(195, "SMA "),
+    "LED 燈條": lambda: I.led_bar(300, 22, 22),
+    "12 V 啟動電池": lambda: I.battery_agm(87, 150, 105),
+    "刀盤馬達控制器": lambda: I.power_box(150, 100, 50, fets=12, caps=4, coil=False, term=5, conns=[("CAN／訊號接頭", "", 1, 20, 10)], mcu="控制晶片"),
+    "刀盤無刷馬達": lambda: I.turn(I.bldc(170, 150, 25, 60, round_=True, hall=True), "y", 90),
+}
+
+
 def sub_page(c, no):
-    """由多個零件組成的組件各一張：把組成零件拉開畫成分解等角圖，每種零件一個件號圈，右邊列清單。"""
-    subs = c["sub"]
-    S = Sheet()
-    N, X = VIEWS["iso"]
-    ctr = compound(*[u["shape"] for u in subs]).Center()
-    moved = []
-    for u in subs:
-        ex = u["ex"]
-        if ex is None:                                      # 沒指定位移：由組件中心往外推開
-            cu = u["shape"].Center()
-            ex = ((cu.x - ctr.x) * 0.9, (cu.y - ctr.y) * 0.9, (cu.z - ctr.z) * 0.9)
-        moved.append(u["shape"].translate(V(*ex)))
-    lines = hlr(compound(*moved), N, X)[0]
-    b = bounds(lines)
-    ax, ay, aw, ah = 34, 30, 206, 208
-    s = min(aw / (b[2] - b[0]), ah / (b[3] - b[1]), 2.0) * 0.92
-    cx, cy = ax + aw / 2, ay + ah / 2
-    fx = lambda x: cx + (x - (b[0] + b[2]) / 2) * s
-    fy = lambda y: cy - (y - (b[1] + b[3]) / 2) * s
-    S.view(lines, fx, fy, 0.16)
-    pts, rows = [], []
-    for i, (u, m) in enumerate(zip(subs, moved)):
-        cu = m.Center()
-        px, py = proj((cu.x, cu.y, cu.z), N, X)
-        pts.append((fx(px), fy(py), f"{i + 1:02d}"))
-        rows.append([f"{i + 1:02d}", u["name"], str(u["qty"]), u["spec"]])
-    S.balloons(pts, (ax, ay + 2, ax + aw, ay + ah - 2), 3.3, pitch=8.6)
-    S.text(cx, 20, f"{c['bom']} 組成圖（分解等角，約 {'1 : ' + fmt(1 / s) if s < 1 else fmt(s) + ' : 1'}）", 3.2, "middle", 700)
-    px0, pw = 266, 140
-    y = 16
+    """由多個零件組成的組件各一張：分解等角圖＋件號圈＋清單（版面在 compo.py，四本圖冊共用）。"""
+    subs = INSIDE[c["bom"]]() if c["bom"] in INSIDE else c["sub"]
     if c.get("model"):
         mk, mm, st = c["model"]
-        y = S.table(px0, y, [28, pw - 28], [["件號", no], ["廠牌", mk], ["查證", st]], 4.6, 2.3)
-        S.text(px0, y + 6, "對應型號／規格", 2.4, weight=700)
-        y += 9.5 + S.wrap(px0, y + 10.5, mm, pw, 2.3) - 3
+        head, model = [["件號", no], ["廠牌", mk], ["查證", st]], mm
     else:
-        y = S.table(px0, y, [28, pw - 28], [["件號", no], ["來源", c["src"]]], 4.6, 2.3)
-    y = S.table(px0, y + 5, [9, 50, 11, pw - 70], rows, 4.5, 2.25, head=["圈", "組成零件", "數量", "規格"], aligns=["start", "start", "end"])
-    S.wrap(px0, y + 7, c["spec"] or "", pw, 2.3, col="#333")
-    add_page(S, f"{c['bom']} 組成圖", f"R-P{no}A", "NTS", notes=["註：" + ("採購件。內部構造依這類產品的一般做法繪製，用來說明組成與維修時的拆裝順序，不是原廠內部圖；外形與安裝尺寸以選定型號的型錄為準。" if c["src"] == "採購" else "圈號對應右表；各零件的尺寸見零件圖。")])
+        head, model = [["件號", no], ["來源", c["src"]]], ""
+    S, _sc = compo.sheet(subs, f"{c['bom']} 組成圖", head, model, c["spec"] or "")
+    add_page(S, f"{c['bom']} 組成圖", f"R-P{no}A", "NTS", notes=["註：" + (compo.NOTE_BUY if c["src"] == "採購" else compo.NOTE_MAKE)])
 
 
 # ------------------------------------------------------------------ 線束表
@@ -445,11 +439,11 @@ def main():
             c["model"] = MODELS.get(bom, ("", "", "", ""))[:3] if bom in MODELS else None
     layer_pages(asms, cats, num)
     plist = [b for b in order if next(c[b] for c in cats.values() if b in c)["layer"] != "harness"]
-    pick = plist[:3] + [b for b in plist if any(k in b for k in ("Jetson", "慣性", "行星", "伺服馬達", "電動推桿", "後面板"))]     # --quick：前幾件＋幾個有組成圖的
+    pick = plist[:3] + [b for b in plist if any(k in b for k in ("Jetson", "慣性", "行星", "伺服馬達", "電動推桿", "後面板")) or b in INSIDE]     # --quick：前幾件＋幾個有組成圖的
     for b in (pick if quick else plist):
         c = next(cat[b] for cat in cats.values() if b in cat)
         part_page(c, num[b], [cats[v][b]["qty"] if b in cats[v] else "—" for v in "DE"])
-        if c.get("sub") and len(c["sub"]) > 1:
+        if b in INSIDE or (c.get("sub") and len(c["sub"]) > 1):
             sub_page(c, num[b])
     harness_page(asms)
     import schematics
