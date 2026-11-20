@@ -96,8 +96,8 @@ def circuit(v):
         S.rect(240, 56, 92, 80, 0.2, "none", "#888", 2)
         S.text(242, 60, "引擎電系（12 V）", 2.2, col="#555", weight=700)
         chg = K.blk(244, 64, 40, 20, "升壓充電器", "12 V → 58.4 V 3 A", "#fff7ec", "U3")
-        K.wire([(254, BUS), (254, 64)], RED, 0.6, "12 AWG 充電", dy=0, anchor="start")
-        K.dot(254, BUS, RED)
+        K.wire([(254, 33), (254, 64)], RED, 0.6, "12 AWG 充電（經 FB-3）", dy=6, anchor="start")
+        K.dot(254, 33, RED)
         b12 = K.blk(292, 64, 36, 20, "BT2 啟動電池", "12 V 9 Ah AGM", "#eef4fb")
         reg = K.blk(244, 92, 40, 14, "整流調壓器", "12 V 15 A")
         K.motor(262, 121, 6, "G", "飛輪發電線圈")
@@ -110,9 +110,9 @@ def circuit(v):
         K.gnd(322, 126)
         S.text(300, 132.5, "引擎搭鐵 6 AWG", 1.9, "end")
     # --- 配電
-    fb = K.blk(344, 60, 58, 22, "FB 保險絲盒", "F1 10 A → 24 V 轉換器\nF4 5 A → 12 V 轉換器\nF2 15／F3 20／F5 30／F6 7.5 A 備用")
-    K.wire([(350, BUS), (350, 60)], RED, 0.6, "14 AWG", dy=0, anchor="start")
-    K.dot(350, BUS, RED)
+    fb = K.blk(344, 60, 58, 22, "FB 保險絲盒", "F1 10 A → 24 V、F4 5 A → 12 V\nF6 1 A → 電量錶" + ("\nF3 20 A ← 升壓充電器；F2、F5 備用" if v == "D" else "\nF2、F3、F5 備用"))
+    K.wire([(102, 33), (350, 33), (350, 60)], RED, 0.6, "14 AWG（接在 K1 之前）", at=0, dy=-1.0)       # 先有控制電源，安全繼電器才能吸合 K1
+    K.dot(102, 33, RED)
     d24 = K.blk(344, 90, 26, 18, "DC-DC", "48→24 V\n300 W", "#f3f9f0", "PS1")
     d12 = K.blk(376, 90, 26, 18, "DC-DC", "48→12 V\n150 W", "#f3f9f0", "PS2")
     K.wire([(357, 82), (357, 90)], RED, 0.5)
@@ -141,7 +141,7 @@ def circuit(v):
         K.wire([(x, 154), (x, 76), (x + 4, 76)], YEL, 0.5)
     K.wire([(36, 160), (36, 156), (104, 156), (104, 48), (108, 48)], YEL, 0.5, "K1 線圈", at=2, dy=0, anchor="start")
     # --- 推桿
-    rl = K.blk(60, 160, 36, 24, "K2–K4 推桿繼電器", "換向 + 互鎖")
+    rl = K.blk(60, 160, 36, 24, "K2–K4 推桿繼電器", "K2、K3 換向\nK4 電源")
     drop(66, 160, R24, V24)
     for i, x in enumerate((60, 80)):
         K.blk(x, 198, 16, 12, f"A{i + 1}", "推桿")
@@ -192,7 +192,8 @@ def circuit(v):
     K.gnd(196, 256)
     S.text(200, 260, "接共地匯流排", 2.1)
     notes = ["註：1. 急停或遙控急停動作 → 安全繼電器同時切斷驅動器 STO 與主接觸器 K1 線圈；復歸需按面板復歸鈕。上電時先經 R1 預充電再吸合 K1。",
-             "　　2. 線徑與保險絲為依額定電流的初選值，須依實際線長與環境溫度複核。" + ("刀盤馬達線需留升降行程 120 mm 的活動彎。" if v == "E" else "引擎啟動與熄火由 Jetson 經繼電器控制啟動馬達電磁開關與 Y1。")]
+             "　　2. 線徑與保險絲為依額定電流的初選值，須依實際線長與環境溫度複核。" + ("刀盤馬達線需留升降行程 120 mm 的活動彎。" if v == "E" else "引擎啟動與熄火由 Jetson 經繼電器控制啟動馬達電磁開關與 Y1。"),
+             "　　3. 本圖是方塊層級的總覽。保險絲盒 FB 接在 K1 之前（電池側），鑰匙開關 S0 接電池 BMS 的開關埠；接線以展開圖與端子台配線表為準。"]
     return S, notes
 
 
@@ -369,10 +370,34 @@ def engine_section(kind):
     return S, title, no, ["註：剖面線疏密與方向只用來區分相鄰零件，不代表材質。概念設計圖，未含軸承座、油封、墊片等細部與公差。"]
 
 
+def iec_pages(add_page, v, k):
+    """IEC 慣例展開圖、端子台配線表、直接接線表、電氣元件表（資料在 elec_r.py）。圖號 R-C1x 是柴油款、R-C2x 是電動款。"""
+    import elec_r
+    P = elec_r.build(v)
+    if not P.report():
+        raise SystemExit("展開圖檢查沒過")
+    n = 0
+    for S, d in P.pages():
+        n += 1
+        add_page(S, f"展開圖 {d.no}：{d.title}", f"R-C{k}{n}", sub=M.NAMES[v], notes=[elec_r.NOTE])
+    tabs = [("terminal", "端子台配線表", ["註：腳位欄留白，選定設備型號後填入。面板元件接 XT1、車上設備接 XT2；「跨接到」表示箱內用一條短線把兩個端子接在一起（面板元件直接連到車上設備時）。",
+                                           "　　端子依展開圖上的位置由左到右編號。3D 模型的 DIN 軌道只畫了 10 個端子，依本表需要的數量加長軌道（未回寫 3D 模型）。"]),
+            ("direct", "直接接線表", ["註：這些電纜用壓接端子或原廠接頭直接接在設備上，不經端子台（展開圖上的實心方塊記號）。馬達動力線的隔離層在電控箱入口以金屬固定頭 360° 接地。",
+                                         "　　線束表（R-W）的長度取自 3D 模型的示意走線：模型把保險絲盒電源畫在 K1 負載側、" + ("刀盤控制器電源畫成由電池直接拉" if v == "E" else "升壓充電器輸出畫成直接接電池") + "，接點以展開圖為準。"]),
+            ("device", "電氣元件表", ["註：標「新增」的是原電路圖沒有畫到線、為了把迴路接完整而補上的元件，還沒有放進 3D 模型與零件表。", "　　K2、K3、K4 在 A3 模組上" + ("。" if v == "E" else "；K6、K7 在 A4 模組上。")])]
+    for kind, title, notes in tabs:
+        pgs = P.table_pages(kind)
+        for i, S in enumerate(pgs):
+            n += 1
+            add_page(S, title + (f"（{i + 1}／{len(pgs)}）" if len(pgs) > 1 else ""), f"R-C{k}{n}", sub=M.NAMES[v], notes=notes)
+
+
 def pages(add_page, asms):
     for i, v in enumerate("DE"):
         S, notes = circuit(v)
         add_page(S, f"電路圖 {M.NAMES[v]}", f"R-C0{i + 1}", sub=M.NAMES[v], notes=notes)
+    for i, v in enumerate("DE"):
+        iec_pages(add_page, v, i + 1)
     S, notes = fuel()
     add_page(S, "油路圖（燃油與潤滑）", "R-F01", sub=M.NAMES["D"], notes=notes)
     S, notes = engine_outline()

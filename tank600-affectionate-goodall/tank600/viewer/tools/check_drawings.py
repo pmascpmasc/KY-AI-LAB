@@ -4,7 +4,7 @@ python3 viewer/tools/check_drawings.py [PDF ...]   （不給參數 = 五本圖�
 用 pdftotext -bbox 取出每個字詞在頁面上的位置（A3 橫式，1190.55 × 841.89 pt）：
   出框：字詞超出圖框（四邊各留 margin mm）
   重疊：兩個字詞的框（取中間一半的高度）互相蓋住，重疊面積超過較小者的 25%——表格文字擠出欄位、標註疊在一起都會被抓到
-抓不到的：文字壓在線條或圖形上、圖形本身出框。
+抓不到的：文字壓在線條或圖形上、圖形本身出框。標題欄字數的檢查對「圖名裡有很多空格」的頁會誤報。
 """
 import re
 import subprocess
@@ -41,6 +41,8 @@ def check(pdf, margin=8.0):
                     break
                 ix = min(a[2], b[2]) - max(a[0], b[0])
                 iy = min(a[3], b[3]) - max(a[1], b[1])
+                if a[4][-1:] in "）」" and b[4][:1] in "。，、：；" and ix < 1.5 * MM:
+                    continue                                   # 括號後面緊接標點：字型把兩個全形符號排得很近，字框會疊一點，不是真的重疊
                 if ix > 0.6 and iy > 0.6:
                     small = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
                     if small > 0 and ix * iy / small > 0.25:
