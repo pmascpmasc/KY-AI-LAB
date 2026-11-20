@@ -227,6 +227,8 @@ const wz = D.WZ; const ww = D.WW; const hy = D.HIP.y; const hz = D.HIP.z; const 
     para(24, 250, ['依論文 Fig. 4c 重畫。兩顆微控制器分工：主控制器管姿態（髖伺服）與輪速，飛行控制器管推進器；電池 24 V 直接供電調與槳馬達，', '另外降成 12 V 給輪馬達驅動、7.4 V 給髖伺服。論文的戶外自主測試再加上 Jetson Nano 與立體深度相機。'], { fs: 2.6 }),
   ].join(''));
 }
+// IEC 慣例展開圖、接點配線表、電氣元件表：由 tank600/cad/elec_m4.py 產生（先跑它，產物在 out/sheets/elec_m4.json）
+for (const p of JSON.parse(readFileSync(resolve(OUT, 'sheets/elec_m4.json'), 'utf8'))) sheet(p.no, p.title, '—', p.svg);
 // 資料與來源對照、賽道模擬
 {
   const src = [['項目', '數值', '出處'],
@@ -259,12 +261,13 @@ const wz = D.WZ; const ww = D.WW; const hy = D.HIP.y; const hz = D.HIP.z; const 
   const r = await render(1 / 4.3, { ...ISO, mode: 'shade' });
   const I = place(r, 20, 52, 1 / 4.3);
   const list = [['張', '圖號', '圖名', '比例'], ['1', 'M4-000', '封面與圖紙目錄', '—']].concat(SHEETS.map((s, i) => [i + 2, s.no, s.title, s.scale]));
+  const y1 = 31 + list.length * 5.6, y2 = y1 + 11 + 9 * 5.6;      // 目錄表、規格表的底端：圖變多時下面的內容跟著往下排
   SHEETS.unshift({ no: 'M4-000', title: '封面與圖紙目錄', scale: '—', body: [I.svg,
     T(22, 28, 'M4 MORPHOBOT', { fs: 9, w: 800 }), T(22, 37, 'Multi-Modal Mobility Morphobot ・ 多模態變形機器人 ・ 參考模型設計圖', { fs: 4.2 }),
-    T(250, 28, '圖紙目錄', { fs: 3.6, w: 700 }), table(250, 31, [10, 30, 86, 20], list, { rh: 6, fs: 2.7 }),
-    T(250, 104, '規格摘要', { fs: 3.6, w: 700 }), table(250, 107, [44, 102], [['項目', '數值'], ['外形（車行）', `${M.size.L}×${M.size.W}×${M.size.H} mm`], ['質量', '約 6.0 kg'], ['輪', '⌀250 導罩輪 ×4，輪馬達經輪緣齒圈驅動'], ['推進', '三葉槳 ×4，各約 2.2 kgf，合計約 9 kgf'], ['關節', '髖伺服 ×8（每條腿外展＋擺動）'], ['電池', '6S 40C 4000 mAh（24 V）'], ['運算', 'SAM3X8E、STM32H743、Jetson Nano'], ['形態', '車行、匍匐、站立、飛行、行走、翻滾等']], { rh: 6, fs: 2.7 }),
-    para(250, 184, ['這是依公開論文重建的參考模型，不是原廠圖面：', '外形、輪徑、腿長、各組件質量與電控型號取自論文；', '機架與腿的細部形狀、齒比、輪圈支承、起落架是推定。', '逐項出處見 M4-DATA-01。不可直接作為製造依據。'], { fs: 2.8 }),
-    para(250, 212, ['M4 由 Caltech、Northeastern 大學與 JPL 的研究人員開發，', '論文：Nature Communications 14, 3323（2023 年 6 月）。', '3D 檔：out/m4_morphobot.step、out/m4_morphobot.glb。'], { fs: 2.6, c: '#555' }),
+    T(250, 28, '圖紙目錄', { fs: 3.6, w: 700 }), table(250, 31, [10, 30, 86, 20], list, { rh: 5.6, fs: 2.7, tight: true }),
+    T(250, y1 + 8, '規格摘要', { fs: 3.6, w: 700 }), table(250, y1 + 11, [44, 102], [['項目', '數值'], ['外形（車行）', `${M.size.L}×${M.size.W}×${M.size.H} mm`], ['質量', '約 6.0 kg'], ['輪', '⌀250 導罩輪 ×4，輪馬達經輪緣齒圈驅動'], ['推進', '三葉槳 ×4，各約 2.2 kgf，合計約 9 kgf'], ['關節', '髖伺服 ×8（每條腿外展＋擺動）'], ['電池', '6S 40C 4000 mAh（24 V）'], ['運算', 'SAM3X8E、STM32H743、Jetson Nano'], ['形態', '車行、匍匐、站立、飛行、行走、翻滾等']], { rh: 5.6, fs: 2.7, tight: true }),
+    para(250, y2 + 8, ['這是依公開論文重建的參考模型，不是原廠圖面：', '外形、輪徑、腿長、各組件質量與電控型號取自論文；', '機架與腿的細部形狀、齒比、輪圈支承、起落架是推定。', '逐項出處見 M4-DATA-01。不可直接作為製造依據。'], { fs: 2.8 }),
+    para(250, y2 + 35, ['M4 由 Caltech、Northeastern 大學與 JPL 的研究人員開發，', '論文：Nature Communications 14, 3323（2023 年 6 月）。', '3D 檔：out/m4_morphobot.step、out/m4_morphobot.glb。'], { fs: 2.6, c: '#555' }),
   ].join('') });
 }
 

@@ -32,7 +32,7 @@
 |---|---|
 | `TANK600R_shalun.blend` | Blender 場景：兩款車 ＋ 沙崙越野賽道，依組裝層分集合、65 種材質、含燈光與攝影機（Blender 5.3 存檔） |
 | `render_1…8_*.png` | Cycles 彩現圖 8 張（兩款並列、各款外觀、電控箱、柴油引擎、上樓梯、過橫桿、賽道全景） |
-| `TANK600R_drawings.pdf` | 設計圖冊 A3 × 84 頁，一頁一張 |
+| `TANK600R_drawings.pdf` | 設計圖冊 A3 × 102 頁，一頁一張 |
 | `TANK600RD.step`、`TANK600RE.step` | CAD 組立檔（AP214，含零件名稱與顏色） |
 | `TANK600RD.glb`、`TANK600RE.glb` | 網格檔（glTF 2.0，公尺、Y 向上） |
 | `parts_D.json`、`parts_E.json` | 零件清單（名稱、層、材質、數量、質量、規格、尺寸） |
@@ -51,7 +51,8 @@
 | R-B01～B03 | 零件表 |
 | R-Pxx-yy | 零件圖，每個零件一頁：三視圖＋等角圖、外形尺寸、規格表 |
 | R-W01 | 線束表（線徑、顏色、起訖點） |
-| R-C01、R-C02 | 電路圖（柴油款、電動款） |
+| R-C01、R-C02 | 電路圖（柴油款、電動款；方塊層級的總覽） |
+| R-C11～C19、R-C21～C28 | 柴油款、電動款的 IEC 展開圖（5 張／4 張）、端子台配線表、直接接線表、電氣元件表；設備腳位留白待選型後填。說明見 `../tank600/README.md` 的「電氣圖面」 |
 | R-F01 | 燃油與潤滑油路圖 |
 | R-G01～G03 | 引擎設計圖：外形與規格、A–A 縱剖面、B–B 橫剖面 |
 | R-X01、R-X02 | 柴油／電動比較、賽道模擬結果 |
@@ -128,10 +129,12 @@ node sim/run_course.mjs                  # 賽道模擬 → course_result.json
 python3 cad/compare.py                   # 柴油／電動比較 → compare.json
 python3 cad/web_mesh.py                  # 三台車的網頁模型包 → ../tank600/out/web_models.*；之後到 ../tank600 跑 node viewer/summary.mjs 與 node viewer/build.mjs
 python3 blender/build_scene.py           # Blender 場景與彩現圖（--no-render 只存檔）
+python3 cad/test_elec.py                 # 展開圖的連線檢查與動作驗證（上電、急停、升降…）
 python3 cad/drawings.py                  # 圖冊各頁 SVG → out/sheets/
 node cad/render_pdf.cjs                  # 合併成 PDF（需 Playwright＋Chromium）
 ```
 
 程式結構：`cad/geo.py`（幾何與材質工具）、`chassis.py`（車架、履帶、驅動、刀盤、升降）、
 `electronics.py`（電控與感測零件）、`engine.py`（柴油引擎外部與內部）、`machine.py`（整車組立與輸出）、
-`draw.py`／`sheet.py`／`drawings.py`／`schematics.py`（投影、圖紙、零件圖、電路圖與油路圖）。
+`draw.py`／`sheet.py`／`drawings.py`／`schematics.py`（投影、圖紙、零件圖、電路圖與油路圖）、
+`iec.py`／`elec_r.py`／`iec_sim.py`（IEC 展開圖與端子台配線表的繪圖核心、兩款車的電氣資料、動作模擬；其他車的電氣資料在 `../tank600/cad/elec_*.py`）。

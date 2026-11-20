@@ -17,9 +17,9 @@
 | `tank600_option_plow.step` | 選配推雪鏟（與主檔同一座標系，可直接插入；安裝時取代前保險桿） |
 | `tank600.glb` | 網格檔（glTF 2.0，公尺、Y 向上，含推雪鏟），可用 Blender / Windows 3D 檢視器 / 網頁開啟 |
 | `shalun_ky_rover.html` | 展示頁「沙崙賽道 x KY ROVER」（單一檔案、離線可開；設計圖與 3D 檔兩個分頁要用旁邊的 `files/` 資料夾，見下） |
-| `tank600_drawings.pdf` | 設計圖冊 A3 ×75（一頁一張）：設計說明、總組立、分解、零件表、九層組立圖、55 種零件各一張零件圖、電路圖 3 張、接線表、電氣元件表（見下方「TANK600 設計圖冊」） |
+| `tank600_drawings.pdf` | 設計圖冊 A3 ×81（一頁一張）：設計說明、總組立、分解、零件表、九層組立圖、55 種零件各一張零件圖、方塊電路圖 3 張、IEC 展開圖 3 張、端子台配線表、接線表、電氣元件表（見下方「TANK600 設計圖冊」與「電氣圖面」） |
 | `tank600_drawing_1/2.svg`、`.png` | 舊版的兩張圖（`cad/drawings.py`），已由圖冊取代 |
-| `ky-rover-01-concept／sweep-drawings.pdf` | KY ROVER-01 兩本圖冊（字級放大版，見下） |
+| `ky-rover-01-concept／sweep-drawings.pdf` | KY ROVER-01 兩本圖冊各 85 張（字級放大版，加上 IEC 展開圖與端子台配線表，見下） |
 | `parts.json` | 零件清單（名稱、組裝層、材質、分解位移、邊界框） |
 | `web_models.bin`、`web_models.json` | 展示頁用的 TANK 三台車模型包（逐零件、含零件表、履帶可動，約 22 萬個三角形） |
 | `web_kyrover.bin`、`web_kyrover.json` | KY ROVER-01 兩個版本的模型包（擷取自 KY ROVER-01 SnapFit 頁面，約 16 萬個三角形） |
@@ -47,7 +47,8 @@
   倒角、圓角、階梯直徑、軸承座、扣環槽、鍵槽、螺孔、配合公差、材質、熱處理與表面處理。
 - `cad/autodim.py`：自動標註。從實體的 B-rep 找出孔、軸段、圓角、倒角與各平面的位置，畫出三視圖（含隱藏線與中心線）、
   座標尺寸（以零件左下後角為基準）、特徵引線，以及列出上下偏差的「尺寸與公差表」（配合依 ISO 286，其餘依 JIS B 0405 一般公差）。
-- `cad/book.py`：組頁。電路圖（主電源與保護、行走驅動與遙控、引擎啟動熄火與升降）、接線表與元件表也在這裡。
+- `cad/book.py`：組頁。方塊電路圖（主電源與保護、行走驅動與遙控、引擎啟動熄火與升降）也在這裡；展開圖、端子台配線表、接線表與元件表
+  由 `cad/elec_std.py` 的資料產生（見「電氣圖面」）。
 
 **這是參考設計，不是原廠圖面。** 規格書只有外形、割草寬度與高度、24 V、350 W、130 kg、遙控 500 m；零件細節、公差與整套電路
 是依一般機械與電機設計慣例補上的。零件圖與 3D 模型不一致的地方（側板下緣、升降臂大端、惰輪輪轂等）列在圖冊第 2 張「設計說明」，
@@ -55,7 +56,43 @@
 
 **字級**：五本圖冊的文字都放大了。TANK600 與 RD／RE 共用 `tank600r/cad/sheet.py` 的 `FS = 1.25`；M4 是 `viewer/tools/m4_drawings.mjs` 的 `FS = 1.22`；
 KY ROVER-01 兩本是用 `claude/zealous-bohr-vtbhw4` 分支的產生器、把樣式表的字級乘 1.2 後重出的（`viewer/tools/ky_drawings_font.patch`），
-PDF 放在 `out/`，產生器本身仍在那個分支。
+PDF 放在 `out/`，產生器本身仍在那個分支（重出的工具是 `viewer/tools/ky_drawings.cjs`）。
+
+## 電氣圖面：IEC 展開圖與端子台配線表
+
+五本圖冊都有一組正式的電氣圖：**展開圖**（IEC 慣例的分離表示法）、**端子台配線表**、**電氣元件表**，原機另有依線號的接線表，
+RD／RE 與 KY ROVER-01 另有「直接接線表」（不經端子台的電纜）。設備腳位一律留白，等選定型號後填在配線表的「腳位」欄與元件表的最後一欄。
+
+| 車 | 資料 | 展開圖 | 端子 | 圖號 |
+|---|---|---|---|---|
+| TANK600 原機 | `cad/elec_std.py` | 3 張：電源與主接觸器與升降／行走驅動與遙控／引擎啟動熄火充電 | XT1 動力 8 點、XT2 控制 21 點、XT3 訊號 10 點 | T-E04～T-E11 |
+| TANK600-RD | `../tank600r/cad/elec_r.py` | 5 張：主電源／控制電源與安全迴路／推桿與 12 V 負載／引擎電系／通訊 | XT1 面板 10 點、XT2 車上設備 15 點 | R-C11～R-C19 |
+| TANK600-RE | 同上 | 4 張（沒有引擎電系） | XT1 10 點、XT2 13 點 | R-C21～R-C28 |
+| KY ROVER-01（兩個版本相同） | `cad/elec_ky.py` | 4 張：主電源／控制電源與安全迴路／設備電源／通訊 | XT1 上蓋與車外元件 10 點 | E11～E18 |
+| M4 | `cad/elec_m4.py` | 3 張：電池與 24 V 推進／12 V 與 7.4 V 配電／控制與通訊 | 配電板焊點 XT1 14、XT2 10、XT3 18 點 | M4-EL-11～16 |
+
+**做法**（`../tank600r/cad/iec.py`）：圖面分成編號的欄，符號放在「欄 × 列」的格點上；程式由幾何求出網路（線端碰到線、線碰到接腳才算接上，
+交叉不相連），再推出線號（同電位同號，過端子不換號）、端子編號（每排依圖面位置由左到右）、線圈與接點互相對照的「張.欄」，
+以及端子台配線表、接線表、元件表——圖和表出自同一份資料，不會對不上。同時檢查：懸空的線頭、重疊的線、只接到一個點的網路、
+箱內元件與箱外元件直接相連卻沒有經端子台（或沒有標成直接插接）、接點找不到線圈、代號不在元件表。
+
+**動作驗證**（`python3 ../tank600r/cad/test_elec.py`，41 項）：`iec_sim.py` 照圖上的接線做通斷模擬，檢查上電順序、啟動、急停、遙控失訊、
+推桿升降與不短路。把急停接點改成常開、拿掉啟動互鎖接點之類的錯誤都會讓它失敗。只算通斷，不算電流、壓降與時序。
+
+**慣例**：電源母線在上（正）下（負），迴路由上往下；符號依 IEC 60617；代號沿用各圖冊原有的兩字母代號（BT、SA、SB、XT…），端子寫成 XT1-1，
+沒有改成 IEC 81346 的 -X1:1。原圖沒有代號的設備（KY ROVER-01 的電腦與感測器、M4 全部）是這次新編的，列在各自的元件表。
+
+**和原本的方塊電路圖不同的地方**（原圖有錯，已更正並在圖上註明）：
+- 原機、RD／RE、KY ROVER-01 的控制電源原本都接在主接觸器 K1 之後，但 K1 的線圈要靠這個控制電源才吸得上，兩者互等，開不了機。
+  現在控制電源接在 K1 之前：原機的 U1 接鑰匙開關後的 1L+（F2 因此由 5 A 改 7.5 A）；RD／RE 的保險絲盒接 L+，鑰匙開關改接電池 BMS 的開關埠；
+  KY 的 F5、F6 接 L+（KY 沒有電源開關，插上電池就通電，圖上有註明）。
+- 原機的升降繼電器是 A3 模組上的單刀雙擲接點，接成 H 橋，不需要互鎖（原本寫雙刀雙擲加互鎖）。
+- RD／RE 補上原圖沒畫到線的元件：KT1 延時繼電器、K8 遙控急停開關、A4 引擎繼電器模組（K6、K7，柴油款）、F9；這些還沒有放進 3D 模型與零件表。
+  3D 線束模型把保險絲盒電源畫在 K1 負載側、電動款的刀盤控制器電源與柴油款的升壓充電器輸出畫成直接接電池，接點以展開圖為準；
+  DIN 軌道在模型裡只有 10 個端子，要依配線表加長。
+- M4 沒有電控箱也沒有端子台，把配電板的焊點當成端子編號；論文只有方塊圖，接線、線徑與代號都是推定。
+
+排版檢查（`viewer/tools/check_drawings.py`）抓不到「文字壓在線上」；KY 兩本的 `）` 後面接標點會被誤報成重疊。
 
 ## 六台車
 
@@ -87,7 +124,7 @@ Nature Communications 14, 3323 (2023)。
 |---|---|---|
 | `web_m4.bin`、`web_m4.json` | 展示頁用的模型包（71 個組件、8 個組裝層、零件表） | `node viewer/tools/build_m4.mjs` |
 | `m4_prims.json` | 每個零件由哪些方塊／圓柱／圓環組成（mm） | 同上 |
-| `m4_drawings.pdf` | 設計圖冊 A3 ×9：封面、總組立三視圖、飛行形態、形態總覽、腿與導罩輪、分解圖、零件表、電氣架構、資料來源對照 | `node viewer/tools/m4_drawings.mjs` |
+| `m4_drawings.pdf` | 設計圖冊 A3 ×15：封面、總組立三視圖、飛行形態、形態總覽、腿與導罩輪、分解圖、零件表、電氣架構、展開圖 3 張、接點配線表、電氣元件表、資料來源對照 | `python3 cad/elec_m4.py && node viewer/tools/m4_drawings.mjs` |
 | `m4_morphobot.glb` | 網格檔（glTF 2.0） | 同上（從建好的展示頁轉出） |
 | `m4_morphobot.step` | CAD 組立檔，71 個具名、帶顏色的零件 | `python3 cad/m4_step.py`（需要 CadQuery） |
 
@@ -133,8 +170,8 @@ TANK600 原機的規格書沒有零件層級的資料，所以它的零件表只
 
 - **組裝**：六台車的逐層組裝、分解、組件說明。
 - **沙崙賽道**：動力學模擬（下一節）。
-- **設計圖**：四本圖冊共 240 張，逐張看、拖曳與縮放，可下載整本 PDF。TANK600 原機 2 張、TANK600-RD／RE 84 張（`../tank600r/out/`）、
-  KY ROVER-01 原始概念與掃描建議各 77 張（在同一個 repo 的 `claude/zealous-bohr-vtbhw4` 分支）。圖名取自各圖冊封面的目錄。
+- **設計圖**：五本圖冊共 368 張，逐張看、拖曳與縮放，可下載整本 PDF。TANK600 原機 81 張、TANK600-RD／RE 102 張（`../tank600r/out/`）、
+  KY ROVER-01 原始概念與掃描建議各 85 張（產生器在同一個 repo 的 `claude/zealous-bohr-vtbhw4` 分支）、M4 15 張。圖名取自各圖冊的目錄。
 - **3D 檔**：每台車可下載 GLB——由頁面內嵌的模型（組裝頁那一台，逐零件、含零件名稱與材質顏色）在瀏覽器裡現場轉出、包成 zip。
   原始的 STEP、GLB、Blender 場景列出檔名、大小與在 repo 裡的路徑。
 
@@ -236,7 +273,10 @@ python3 cad/drawings.py       # 設計圖 SVG（隱藏線消除投影）
 node cad/render_drawings.cjs  # SVG → PDF / PNG（需要 playwright + Chromium）
 python3 ../tank600r/cad/web_mesh.py   # TANK 三台車的網頁模型包 → out/web_models.bin / .json（需先跑過 ../tank600r/cad/machine.py）
 node viewer/tools/build_m4.mjs   # M4 變形機器人的模型包 → out/web_m4.*、out/m4_prims.json
-node viewer/tools/m4_drawings.mjs   # M4 設計圖冊與 GLB（要先 node viewer/build.mjs）→ out/m4_drawings.pdf、out/m4_morphobot.glb
+python3 cad/book.py && node cad/render_book.cjs   # TANK600 原機圖冊（含展開圖與各表）→ out/tank600_drawings.pdf
+python3 ../tank600r/cad/test_elec.py   # 各車展開圖的動作驗證（上電、急停、升降…）
+python3 cad/elec_m4.py && node viewer/tools/m4_drawings.mjs   # M4 設計圖冊與 GLB（要先 node viewer/build.mjs）→ out/m4_drawings.pdf、out/m4_morphobot.glb
+python3 cad/elec_ky.py && node viewer/tools/ky_drawings.cjs   # KY ROVER-01 兩本圖冊（需要 origin/claude/zealous-bohr-vtbhw4）→ out/ky-rover-01-*-drawings.pdf
 python3 cad/m4_step.py   # M4 的 STEP → out/m4_morphobot.step
 python3 viewer/tools/collect_files.py --only=M4   # 只重做 M4 的圖檔與 3D 包，更新清單
 node viewer/tools/extract_kyrover.cjs <KY ROVER 頁面存檔.html>   # KY ROVER-01 模型包與空拍圖 → out/web_kyrover.*、out/ground.jpg

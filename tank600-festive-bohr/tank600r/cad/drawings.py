@@ -220,7 +220,8 @@ def harness_page(asms):
         S = Sheet()
         S.text(14, 19, "線束表  WIRE LIST", 3.4, weight=700)
         S.table(14, 23, [26, 52, 12, 14, 18, 20, 250], rows[i:i + per], 4.6, 2.3, head=["編號", "名稱", "顏色", "外徑", "長度 m", "適用", "起點 → 終點"], aligns=["start", "start", "start", "start", "end"])
-        add_page(S, "線束表", f"R-W{i // per + 1:02d}", notes=["註：長度由模型中的示意走線量出，實際配線請留 10% 餘量並依現場固定點調整。電路連接關係見電路圖 R-C01、R-C02。"])
+        add_page(S, "線束表", f"R-W{i // per + 1:02d}", notes=["註：長度由模型中的示意走線量出，實際配線請留 10% 餘量並依現場固定點調整。電路連接關係見電路圖 R-C01、R-C02。",
+                                                           "　　接點以展開圖（R-C11 起、R-C21 起）與端子台配線表為準：出電控箱的控制線經端子台 XT1／XT2，表中的起訖只是走線的兩端。"])
 
 
 # ------------------------------------------------------------------ 比較與測試結果
@@ -293,9 +294,9 @@ def cover():
     S.wrap(20, 52, "由 TANK600 履帶式遙控割草機改為可自主巡航並跨越沙崙越野賽道七關的競賽版。本圖冊為概念設計的參考圖：尺寸、質量與零件選型為設計值或估計值，下單與製造前須以實際型錄與強度計算確認。", 250, 2.7, col="#333")
     embed(S, "1_both", 290, 14, 116)
     rows = [[str(i + 2), p["no"], p["title"]] for i, p in enumerate(PAGES)]
-    per = math.ceil(len(rows) / 3)
-    for k in range(3):
-        S.table(20 + 130 * k, 86, [12, 26, 88], rows[k * per:(k + 1) * per], 4.2, 2.1, head=["頁", "圖號", "圖名"], zebra=False)
+    per = math.ceil(len(rows) / 4)                       # 四欄：三欄排到 100 張以上會壓到標題欄
+    for k in range(4):
+        S.table(20 + 97 * k, 86, [10, 22, 63], rows[k * per:(k + 1) * per], 4.2, 2.1, head=["頁", "圖號", "圖名"], zebra=False)
     PAGES.insert(0, dict(S=S, title="封面與圖紙目錄", no="R-000", scale="—", notes=(), sub=""))
 
 
