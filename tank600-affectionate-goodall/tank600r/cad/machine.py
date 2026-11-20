@@ -48,7 +48,7 @@ def build_control(A, v):
     P = lambda x, y, rz=90: dict(pos=(x, y, z), rz=rz)
     # 三排：A 後排大電流（驅動器、接觸器、保險絲）、B 中排配電與通訊、C 前排主控電腦與電源轉換。Jetson 的 I/O 朝 -Y，留 50 mm 插線空間。
     put(A, "主控電腦 Jetson Orin Nano", L, E.jetson_orin_nano(), "jet", P(-386, 205, 0), mass=0.25, src="採購",
-        spec="NVIDIA Jetson Orin Nano 開發套件 8 GB，載板 100×79，12 V 供電；跑定位、建圖、避障與路徑追蹤", dims={"載板": "100×79", "高": 30, "安裝孔": "86×58 M2.5"})
+        spec="NVIDIA Jetson Orin Nano 開發套件 8 GB，載板 100×79，12 V 供電；跑定位、建圖、避障與路徑追蹤", dims={"載板": "100×79", "高": 21, "安裝孔": "92×71 M2.5"})
     for s, y in (("L", 196), ("R", -197)):
         put(A, "行走伺服驅動器", L, E.motor_driver(), f"drv{s}", P(-574, y), mass=0.45, src="採購",
             spec="48 V 30 A 無刷伺服驅動器，CAN 匯流排，STO 安全輸入", dims={"外形": "120×76×38", "安裝孔": "108×64"})

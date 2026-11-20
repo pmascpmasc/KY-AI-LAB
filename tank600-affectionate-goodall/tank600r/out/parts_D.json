@@ -933,8 +933,8 @@
    "spec": "NVIDIA Jetson Orin Nano 開發套件 8 GB，載板 100×79，12 V 供電；跑定位、建圖、避障與路徑追蹤",
    "dims": {
     "載板": "100×79",
-    "高": 30,
-    "安裝孔": "86×58 M2.5"
+    "高": 21,
+    "安裝孔": "92×71 M2.5"
    }
   },
   {
@@ -1385,14 +1385,14 @@
    "spec": "12 V 雙芯線 + 5.5×2.5 DC 插頭",
    "dims": {
     "線徑": 4,
-    "長": "約 0.30 m"
+    "長": "約 0.31 m"
    }
   },
   {
    "bom": "乙太網路線",
    "layer": "harness",
    "qty": 2,
-   "mass": 0.019,
+   "mass": 0.02,
    "src": "採購",
    "spec": "Cat.6 藍色",
    "dims": {
@@ -1529,7 +1529,7 @@
    "spec": "USB 3.0 Type-C 對 Type-A，黑色，長 2 m",
    "dims": {
     "線徑": 5,
-    "長": "約 1.63 m"
+    "長": "約 1.64 m"
    }
   },
   {
@@ -3478,7 +3478,7 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "pcbblack",
+   "mat": "brass",
    "ex": [
     -460,
     0,
@@ -3492,7 +3492,7 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "brass",
+   "mat": "pcbblack",
    "ex": [
     -460,
     0,
@@ -3506,7 +3506,7 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "pcb",
+   "mat": "plastic",
    "ex": [
     -460,
     0,
@@ -3520,7 +3520,7 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "plastic",
+   "mat": "stainless",
    "ex": [
     -460,
     0,
@@ -3534,7 +3534,7 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "anoblack",
+   "mat": "gold",
    "ex": [
     -460,
     0,
@@ -3548,7 +3548,7 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "plastic",
+   "mat": "wblue",
    "ex": [
     -460,
     0,
@@ -3562,7 +3562,7 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "stainless",
+   "mat": "wgreen",
    "ex": [
     -460,
     0,
@@ -3576,7 +3576,7 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "plastic",
+   "mat": "cream",
    "ex": [
     -460,
     0,
@@ -3590,7 +3590,7 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "gold",
+   "mat": "chip",
    "ex": [
     -460,
     0,
@@ -3604,7 +3604,35 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "cream",
+   "mat": "pcb",
+   "ex": [
+    -460,
+    0,
+    420
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "jet_10",
+   "inst": "jet",
+   "bom": "主控電腦 Jetson Orin Nano",
+   "layer": "ctrl",
+   "mat": "white",
+   "ex": [
+    -460,
+    0,
+    420
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "jet_11",
+   "inst": "jet",
+   "bom": "主控電腦 Jetson Orin Nano",
+   "layer": "ctrl",
+   "mat": "anoblack",
    "ex": [
     -460,
     0,
@@ -6064,7 +6092,7 @@
    "internal": null
   },
   {
-   "id": "engint_315",
+   "id": "engint_317",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6078,7 +6106,7 @@
    "internal": "曲軸"
   },
   {
-   "id": "engint_316",
+   "id": "engint_318",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6092,7 +6120,7 @@
    "internal": "連桿"
   },
   {
-   "id": "engint_317",
+   "id": "engint_319",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6106,7 +6134,7 @@
    "internal": "活塞"
   },
   {
-   "id": "engint_318",
+   "id": "engint_320",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6120,7 +6148,7 @@
    "internal": "活塞銷"
   },
   {
-   "id": "engint_319",
+   "id": "engint_321",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6134,7 +6162,7 @@
    "internal": "活塞環（氣環 ×2、油環 ×1）"
   },
   {
-   "id": "engint_320",
+   "id": "engint_322",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6148,7 +6176,7 @@
    "internal": "缸套"
   },
   {
-   "id": "engint_321",
+   "id": "engint_323",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6162,7 +6190,7 @@
    "internal": "汽缸墊片"
   },
   {
-   "id": "engint_322",
+   "id": "engint_324",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6176,7 +6204,7 @@
    "internal": "進氣門"
   },
   {
-   "id": "engint_323",
+   "id": "engint_325",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6190,7 +6218,7 @@
    "internal": "進氣門彈簧與彈簧座"
   },
   {
-   "id": "engint_324",
+   "id": "engint_326",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6204,7 +6232,7 @@
    "internal": "進氣門搖臂"
   },
   {
-   "id": "engint_325",
+   "id": "engint_327",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6218,7 +6246,7 @@
    "internal": "進氣門推桿與挺桿"
   },
   {
-   "id": "engint_326",
+   "id": "engint_328",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6232,7 +6260,7 @@
    "internal": "排氣門"
   },
   {
-   "id": "engint_327",
+   "id": "engint_329",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6246,7 +6274,7 @@
    "internal": "排氣門彈簧與彈簧座"
   },
   {
-   "id": "engint_328",
+   "id": "engint_330",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6260,7 +6288,7 @@
    "internal": "排氣門搖臂"
   },
   {
-   "id": "engint_329",
+   "id": "engint_331",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6274,7 +6302,7 @@
    "internal": "排氣門推桿與挺桿"
   },
   {
-   "id": "engint_330",
+   "id": "engint_332",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6288,7 +6316,7 @@
    "internal": "凸輪軸與正時齒輪"
   },
   {
-   "id": "engint_331",
+   "id": "engint_333",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6302,7 +6330,7 @@
    "internal": "曲軸正時齒輪"
   },
   {
-   "id": "engint_332",
+   "id": "engint_334",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6316,7 +6344,7 @@
    "internal": "下主軸承"
   },
   {
-   "id": "engint_333",
+   "id": "engint_335",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6330,7 +6358,7 @@
    "internal": "上主軸承"
   },
   {
-   "id": "engint_334",
+   "id": "engint_336",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6344,7 +6372,7 @@
    "internal": "飛輪（含風扇葉片、齒圈、磁鐵）"
   },
   {
-   "id": "engint_335",
+   "id": "engint_337",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6358,7 +6386,7 @@
    "internal": "發電線圈"
   },
   {
-   "id": "engint_336",
+   "id": "engint_338",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6372,7 +6400,7 @@
    "internal": "手拉啟動盤"
   },
   {
-   "id": "engint_337",
+   "id": "engint_339",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6386,7 +6414,7 @@
    "internal": "攪油齒輪（飛濺潤滑）"
   },
   {
-   "id": "engint_338",
+   "id": "engint_340",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",

@@ -9,7 +9,7 @@
 MODELS = {
     "電控箱": ("—", "聚碳酸酯防水箱，透明上蓋，IP66，約 300×544×156", "未選定", "—"),
     "後面板操作件": ("Schneider Electric", "Ø22 系列：急停 XB5AS8444（Ø40 蘑菇頭，2 常閉）、鑰匙開關 XB5AG21、綠色按鈕 XB5AA31；電量錶與充電座另選", "急停已查證，其餘未查證", "待核對"),
-    "主控電腦 Jetson Orin Nano": ("NVIDIA", "Jetson Orin Nano Developer Kit（8 GB）", "已查證", "載板 100×79 相符；套件全高 21，圖面畫 30，待改"),
+    "主控電腦 Jetson Orin Nano": ("NVIDIA", "Jetson Orin Nano Developer Kit（8 GB）", "已查證", "相符（載板 100×79、全高 21）"),
     "行走伺服驅動器": ("—", "48 V 30 A 低壓伺服驅動器，CANopen＋STO", "未選定", "—"),
     "主接觸器": ("TE Connectivity（Kilovac）", "EV200AAANA（500 A，線圈 9–36 V DC，M8 端子）", "已查證", "待核對（實物約 81×66）"),
     "主保險絲座": ("—", "ANL 保險絲座＋ANL 100 A 保險絲", "未選定", "—"),

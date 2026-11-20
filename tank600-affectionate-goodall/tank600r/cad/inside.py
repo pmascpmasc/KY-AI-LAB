@@ -11,6 +11,7 @@ import math
 import cadquery as cq
 from cadquery import Vector as V
 
+import dparts as D
 from geo import box, cbox, compound, cone, cut, cyl_x, cyl_y, cyl_z, fuse, hexprism, rbox, sphere
 
 O = V(0, 0, 0)
@@ -138,43 +139,57 @@ def planetary(D=60, L=70, sd=14, sl=30, stages=1, fl=None, gap=9, raw=False):
 
 
 def bldc(F=60, L=100, sd=14, sl=30, brake=False, hall=False, round_=False, conn=True, gap=9, raw=False, key=True):
-    """無刷馬達（伺服或霍爾式），軸向沿 X：安裝面在 x = 0，機身在 −X，出力軸朝 +X。F 框號（邊長或直徑）、L 機身長。"""
+    """無刷馬達（伺服或霍爾式），軸向沿 X：安裝面在 x = 0，機身在 −X，出力軸朝 +X。F 框號（邊長或直徑）、L 機身長。
+    定子畫出齒、槽與每一齒的線圈，轉子畫出表貼磁鐵，軸承畫出內外環、鋼珠與保持架。"""
     r = F / 2
     rl = (40 if brake else 26) if not hall else 16            # 後段（軸承座、煞車、編碼器）的長度
     xs0, xs1, xr = -L + rl, -8, -L
-    shell = (cyl_x(0, 0, r, xs0, xs1) if round_ else rbox(xs0, xs1, -r, r, -r, r, F * 0.12, "|X")).cut(cyl_x(0, 0, r * 0.86, xs0 - 1, xs1 + 1))
-    stator = cyl_x(0, 0, r * 0.85, xs0 + 4, xs1 - 4).cut(gear_x(xs0 + 3, xs1 - 3, r * 0.74, 12))
-    rotor = fuse(cyl_x(0, 0, r * 0.47, xs0 + 5, xs1 - 5), cyl_x(0, 0, sd / 2 + 1.5, xs0 - 8, 0), cyl_x(0, 0, sd / 2, 0, sl))
-    hs = [cyl_x(sy * F * 0.39, sz * F * 0.39, max(2.2, F * 0.045), -9, 1) for sy in (-1, 1) for sz in (-1, 1)]
-    front = (cyl_x(0, 0, r, -8, 0) if round_ else rbox(-8, 0, -r, r, -r, r, F * 0.12, "|X")).cut(cyl_x(0, 0, sd / 2 + 4, -9, 1))
-    front = fuse(cut(front, *([] if round_ else hs)), ring_x(0, 2.5, r * 0.7, sd / 2 + 4))
-    rear = (cyl_x(0, 0, r, xs0 - 10, xs0) if round_ else rbox(xs0 - 10, xs0, -r, r, -r, r, F * 0.12, "|X")).cut(cyl_x(0, 0, sd / 2 + 6, xs0 - 11, xs0 + 1))
-    parts = []
+    sec = lambda x0, x1: cyl_x(0, 0, r, x0, x1) if round_ else rbox(x0, x1, -r, r, -r, r, F * 0.12, "|X")
+    hs = lambda x0, x1, rr=None: [cyl_x(sy * F * 0.39, sz * F * 0.39, rr or max(2.2, F * 0.045), x0, x1) for sy in (-1, 1) for sz in (-1, 1)]
+    shell = cut(sec(xs0, xs1), cyl_x(0, 0, r * 0.86, xs0 - 1, xs1 + 1), *([] if round_ else hs(xs0 - 1, xs1 + 1, F * 0.03)))
+    if round_:
+        shell = fuse(shell, *[cut(cyl_x(0, 0, r + F * 0.035, x, x + 2.2), cyl_x(0, 0, r - 1, x - 1, x + 3)) for x in D.span(xs0 + 6, xs1 - 8, 7)])     # 散熱環
+    core, coils = D.stator_x(xs0 + 6, xs1 - 6, r * 0.85, r * 0.52, 12)
+    rcore, mags = D.rotor_x(xs0 + 8, xs1 - 8, r * 0.49, sd / 2 + 1.5, 8)
+    shaft = D.shaft_x(xs0 - 9, sl, sd / 2, key=(sl * 0.25, sl * 0.85, sd * 0.32) if key else None, steps=[(xs0 - 9, 0, sd / 2 + 1.5)])
+    front = fuse(cut(sec(-8, 0), cyl_x(0, 0, sd / 2 + 4, -9, 1), cyl_x(0, 0, sd / 2 + 7, -9, -1), *([] if round_ else hs(-9, 1))), cut(cyl_x(0, 0, r * 0.7, 0, 2.5), cyl_x(0, 0, sd / 2 + 4, -1, 3)))
+    rear = cut(sec(xs0 - 10, xs0), cyl_x(0, 0, sd / 2 + 6, xs0 - 9, xs0 + 1), cyl_x(0, 0, sd / 2 + 2, xs0 - 11, xs0), *([] if round_ else hs(xs0 - 11, xs0 + 1, F * 0.03)))
     x = xs0 - 10
     tail = []
     if brake:
-        tail.append(P("斷電煞車", "24 V，彈簧壓合", 1, ring_x(x - 15, x - 1, r * 0.74, sd / 2 + 2)))
+        tail.append(P("斷電煞車", "24 V，彈簧壓合；磁軛、線圈、銜鐵板、摩擦片", 1, compound(cut(cyl_x(0, 0, r * 0.74, x - 9, x - 1), cyl_x(0, 0, sd / 2 + 2, x - 10, x), cut(cyl_x(0, 0, r * 0.6, x - 8, x - 0.5), cyl_x(0, 0, r * 0.4, x - 9, x))),
+                                                                                           cut(cyl_x(0, 0, r * 0.58, x - 7.5, x - 1), cyl_x(0, 0, r * 0.42, x - 8, x)), cut(cyl_x(0, 0, r * 0.74, x - 12, x - 9.6), cyl_x(0, 0, sd / 2 + 2, x - 13, x - 9)),
+                                                                                           cut(cyl_x(0, 0, r * 0.66, x - 15, x - 12.6), D.solid([(hexprism(sd + 4, 4, "x").translate(V(x - 15.5, 0, 0)), "")])))))
         x -= 16
     if hall:
-        tail.append(P("霍爾感測板", "三相，120°", 1, compound(ring_x(x - 2.6, x - 1, r * 0.8, sd / 2 + 4), *[cbox(x - 3.6, 0, r * 0.62, 2, 4, 3).rotate(O, V(1, 0, 0), a) for a in (-30, 0, 30)])))
-        cap = cyl_x(0, 0, r, xr, xs0 - 10).cut(cyl_x(0, 0, r * 0.88, xr + 3, xs0 - 9)) if round_ else rbox(xr, xs0 - 10, -r, r, -r, r, F * 0.12, "|X").cut(box(xr + 3, xs0 - 9, -r + 3, r - 3, -r + 3, r - 3))
+        tail.append(P("霍爾感測板", "三顆霍爾元件，間隔 120° 電角", 1, compound(cut(cyl_x(0, 0, r * 0.8, x - 2.6, x - 1), cyl_x(0, 0, sd / 2 + 4, x - 3, x)), *[cbox(x - 3.6, 0, r * 0.62, 2, 4, 3).rotate(O, V(1, 0, 0), a) for a in (-30, 0, 30)],
+                                                                    cbox(x - 4, 0, -r * 0.6, 3, 10, 4))))
+        cap = cut(sec(xr, xs0 - 10), cyl_x(0, 0, r * 0.88, xr + 3, xs0 - 9)) if round_ else cut(sec(xr, xs0 - 10), box(xr + 3, xs0 - 9, -r + 3, r - 3, -r + 3, r - 3))
         capname, capspec = "後蓋", "出線口附護線環"
     else:
-        tail.append(P("編碼器", "碼盤＋讀頭電路板", 1, compound(cyl_x(0, 0, r * 0.5, x - 4, x - 2), cbox(x - 7, 0, 0, 1.6, F * 0.7, F * 0.7))))
-        cap = rbox(xr, xs0 - 10, -r, r, -r, r, F * 0.12, "|X").cut(box(xr + 3, xs0 - 9, -r + 3, r - 3, -r + 3, r - 3))
+        disc = cut(cyl_x(0, 0, r * 0.5, x - 4, x - 3), cyl_x(0, 0, sd / 2 - 1, x - 5, x - 2), *[cbox(x - 3.5, 0, r * 0.42, 2, 1.0, r * 0.1).rotate(O, V(1, 0, 0), 360 / 24 * k) for k in range(24)])
+        pcb = compound(cut(cbox(x - 7, 0, 0, 1.6, F * 0.7, F * 0.7), cyl_x(0, 0, sd / 2 + 1, x - 9, x - 5)), cbox(x - 8.4, 0, r * 0.42, 1.2, 6, 6), cbox(x - 9, r * 0.4, -r * 0.3, 2.4, 10, 5))
+        tail.append(P("編碼器", "光學碼盤（刻線）＋讀頭電路板", 1, compound(disc, pcb)))
+        cap = cut(sec(xr, xs0 - 10), box(xr + 3, xs0 - 9, -r + 3, r - 3, -r + 3, r - 3))
         capname, capspec = "後蓋（編碼器罩）", ""
     capg = [P(capname, capspec, 1, cap)]
     if conn:
         xc = (xr + xs0 - 10) / 2
         if hall:
-            capg.append(P("出線（動力＋霍爾）", "三相動力線、5 芯霍爾線", 1, compound(cyl_z(xc, -5, 3.2, r - 1, r + 16), cyl_z(xc, 5, 2.4, r - 1, r + 16)), (0, 0, 10)))
+            capg.append(P("出線（動力＋霍爾）", "三相動力線、5 芯霍爾線", 1, compound(cyl_z(xc, -5, 3.2, r - 1, r + 16), cyl_z(xc, 5, 2.4, r - 1, r + 16), cut(cyl_z(xc, 0, 9, r - 0.5, r + 3), cyl_z(xc, 0, 6.5, r - 1, r + 4))), (0, 0, 10)))
         else:
-            capg += [P("動力接頭", "圓形，U／V／W／PE", 1, cyl_z(xc - 5, -r * 0.4, 7, r - 1, r + 14), (0, 0, 10)), P("編碼器接頭", "圓形，含煞車線", 1, cyl_z(xc + 3, r * 0.4, 5.5, r - 1, r + 12), (0, 0, 10))]
-    parts = [capg] + tail[::-1] + [P("後端蓋（軸承座）", "", 1, rear), P("後軸承", "深溝滾珠軸承", 1, ring_x(xs0 - 8, xs0 - 1, sd / 2 + 6, sd / 2 + 1.5)),
-                                   P("轉子", "軸＋釹鐵硼磁鐵", 1, rotor), P("定子", "矽鋼片疊層＋三相繞組", 1, stator), P("機殼", "鋁擠型", 1, shell),
-                                   P("前軸承", "深溝滾珠軸承", 1, ring_x(-7, -1, sd / 2 + 7, sd / 2 + 1.5)), P("前端蓋（安裝法蘭）", "止口、安裝孔 ×4", 1, front)]
+            cc = lambda cx, cy, rr, n, h: fuse(cyl_z(cx, cy, rr, r - 1, r + h), cut(hexprism(rr * 2.5, 3).translate(V(cx, cy, r + 1)), cyl_z(cx, cy, rr, r, r + 5)),
+                                               *[cyl_z(cx + rr * 0.5 * math.cos(2 * math.pi * k / n), cy + rr * 0.5 * math.sin(2 * math.pi * k / n), 0.7, r + h, r + h + 2.5) for k in range(n)])
+            capg += [P("動力接頭", "圓形 4 針：U／V／W／PE", 1, cc(xc - 5, -r * 0.4, 7, 4, 14), (0, 0, 10)), P("編碼器接頭", "圓形多針，含煞車線", 1, cc(xc + 3, r * 0.4, 5.5, 8, 12), (0, 0, 10))]
+    bolts = P("貫穿螺栓", "鎖前後端蓋，夾住機殼", 4, compound(*[D.solid(D.at(D.screw(max(3, F * 0.06), -xs0 + 4, "cap"), 0, 0, 0)).rotate(O, V(0, 1, 0), -90).translate(V(xs0 - 10, sy * F * 0.39, sz * F * 0.39)) for sy in (-1, 1) for sz in (-1, 1)]))
+    parts = [capg] + tail[::-1] + ([] if round_ else [bolts]) + [
+        P("後端蓋（軸承座）", "", 1, rear), P("後軸承", "深溝滾珠軸承", 1, D.ball_bearing_x(xs0 - 8, sd + 3, sd + 14, 7)),
+        [P("軸", f"Ø{sd:g}，鍵槽", 1, shaft), P("轉子鐵芯", "矽鋼片疊層", 1, rcore), P("永久磁鐵", "釹鐵硼，表貼 8 極", 8, mags)],
+        [P("定子鐵芯", "矽鋼片疊層，12 槽", 1, core), P("三相繞組", "漆包線，每齒一組線圈", 12, coils)],
+        P("機殼", "鋁擠型" + ("，附散熱環" if round_ else ""), 1, shell), P("前軸承", "深溝滾珠軸承", 1, D.ball_bearing_x(-7.5, sd + 3, sd + 14, 6.5)),
+        P("前端蓋（安裝法蘭）", "止口、安裝孔 ×4", 1, front)]
     if key:
-        parts.append(P("平鍵", "", 1, box(sl * 0.25, sl * 0.85, -sd * 0.16, sd * 0.16, sd / 2 - 1, sd / 2 + sd * 0.16)))
+        parts.append(P("平鍵", "", 1, box(sl * 0.25, sl * 0.85, -sd * 0.16, sd * 0.16, sd / 2 - sd * 0.14, sd / 2 + sd * 0.16)))
     if raw:
         return parts
     return stack(parts, "x", gap)
@@ -346,7 +361,8 @@ def battery_agm(lx, ly, lz, cap=""):
     """密閉式鉛酸電池（AGM）：lx×ly×lz，原點在底面一角，長邊沿 Y。"""
     zc, n, w = lz - 20, 6, (ly - 6) / 6
     case = cut(box(0, lx, 0, ly, 0, zc), *[box(3, lx - 3, 3 + k * w + 1.5, 3 + (k + 1) * w - 1.5, 3, zc + 1) for k in range(n)])
-    plates = compound(*[fuse(box(7, lx - 7, 3 + k * w + 4, 3 + (k + 1) * w - 4, 8, zc - 22), box(lx / 2 - 8 + (10 if k % 2 else -10), lx / 2 + 8 + (10 if k % 2 else -10), 3 + k * w + 6, 3 + (k + 1) * w - 6, zc - 22, zc - 12)) for k in range(n)])
+    plates = compound(*[fuse(*[box(7, lx - 7, y, y + (w - 9) / 13, 8, zc - 22) for y in D.span(3 + k * w + 4, 3 + (k + 1) * w - 4 - (w - 9) / 13, 7)],
+                             box(lx / 2 - 8 + (10 if k % 2 else -10), lx / 2 + 8 + (10 if k % 2 else -10), 3 + k * w + 4, 3 + (k + 1) * w - 4, zc - 22, zc - 12)) for k in range(n)])
     links = compound(*[cbox(lx / 2 + (10 if k % 2 else -10), 3 + (k + 1) * w, zc - 9, 14, w * 0.7, 5) for k in range(n - 1)])
     lid = cut(box(0, lx, 0, ly, zc, lz - 5), *[cyl_z(lx / 2, 3 + (k + 0.5) * w, 4, zc - 1, lz) for k in range(n)])
     valves = compound(*[cyl_z(lx / 2, 3 + (k + 0.5) * w, 5.2, lz - 9, lz - 5) for k in range(n)])
@@ -397,14 +413,37 @@ def lipo(lx=140, ly=44, lz=48, n=6, cap="6S 4000 mAh"):
 
 
 # ------------------------------------------------------------------ 電路板類
-def board(lx, ly, comps, z=0, t=1.6, name="電路板", spec="FR-4，雙面或四層"):
-    """電路板＋板上零件，板中心在原點、板面朝 +Z。comps = [(名稱, 規格, 數量, [(x, y, 長, 寬, 高[, 離板高度]) 或 (x, y, 半徑, 高)…])]。回傳 (板, [零件…])。"""
-    pcb = P(name, spec, 1, cbox(0, 0, z + t / 2, lx, ly, t))
+def _geo(g, z):
+    """板上零件的幾何：(x, y, 長, 寬, 高[, 離板高度]) 方塊、(x, y, 半徑, 高) 圓柱，或 ("零件種類", x, y, 轉角, *參數) 取 dparts 的精細零件。"""
+    if isinstance(g[0], str):
+        return D.solid(D.at(getattr(D, g[0])(*g[4:]), g[1], g[2], z, g[3]))
+    if len(g) >= 5:
+        return cbox(g[0], g[1], z + (g[5] if len(g) == 6 else 0) + g[4] / 2, g[2], g[3], g[4])
+    return cyl_z(g[0], g[1], g[2], z, z + g[3])
+
+
+def board(lx, ly, comps, z=0, t=1.6, name="電路板", spec="FR-4，雙面或四層", holes=True):
+    """電路板＋板上零件，板中心在原點、板面朝 +Z。comps = [(名稱, 規格, 數量, [幾何…])]，幾何寫法見 _geo。回傳 (板, [零件…])。"""
+    pcb = cbox(0, 0, z + t / 2, lx, ly, t)
+    if holes and min(lx, ly) > 24:
+        pcb = cut(pcb, *[cyl_z(sx * (lx / 2 - 3), sy * (ly / 2 - 3), 1.6, z - 1, z + t + 1) for sx in (-1, 1) for sy in (-1, 1)])
     out = []
     for nm, sp, q, geo_ in comps:
-        ss = [cbox(g[0], g[1], z + t + (g[5] if len(g) == 6 else 0) + g[4] / 2, g[2], g[3], g[4]) if len(g) >= 5 else cyl_z(g[0], g[1], g[2], z + t, z + t + g[3]) for g in geo_]
+        ss = [_geo(g, z + t) for g in geo_]
         out.append(P(nm, sp, q, ss[0] if len(ss) == 1 else compound(*ss)))
-    return pcb, out
+    return P(name, spec, 1, pcb), out
+
+
+def smd_pts(x0, x1, y0, y1, n, seed=3):
+    """在一塊區域裡排 n 顆小零件的位置（固定的假亂數，每次出圖都一樣）。"""
+    pts, k = [], seed
+    for i in range(n):
+        k = (k * 1103515245 + 12345) % 2147483648
+        u = (k >> 8) % 1000 / 1000
+        k = (k * 1103515245 + 12345) % 2147483648
+        v = (k >> 8) % 1000 / 1000
+        pts.append((x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, i % 2))
+    return pts
 
 
 def module(lx, ly, comps, gap=None, **kw):
@@ -413,39 +452,135 @@ def module(lx, ly, comps, gap=None, **kw):
     return stack([pcb, cs], "z", gap)
 
 
-def power_box(lx, ly, lz, fets=6, caps=3, coil=True, fins=True, term=4, conns=(), extra=(), lid="上蓋", base="散熱底座", mcu="控制晶片", fet="功率電晶體", screws=True, gap=None):
+CONN = {"rj45": (16, "rj45", ()), "dsub9": (30.8, "dsub", (9,)), "dsub15": (39.2, "dsub", (15,)), "sma": (6.4, "sma", ()), "usb_a": (13.2, "usb_a", (1,)), "usb_c": (8.9, "usb_c", ()),
+        "jst": (10, "jst", (4,)), "tb2": (10.2, "tblock", (2,)), "tb3": (15.3, "tblock", (3,)), "hdr": (15.3, "header", (6, 2))}
+
+
+def power_box(lx, ly, lz, fets=6, caps=3, coil=True, fins=True, term=4, conns=(), extra=(), lid="上蓋", base="散熱底座", mcu="控制晶片", fet="功率電晶體", screws=True, gap=None, trafo=False, fets2=0):
     """有外殼的電力電子（驅動器、DC-DC、控制器、無線模組）：底座、電路板、板上零件、上蓋。中心在原點、底面 z = 0，電源端子在 −X 端，訊號接頭在 +X 端。
-    板上的配置：功率電晶體沿 +Y 邊、電容沿 −Y 邊靠左、電感在右下、控制晶片在左中。conns = [(名稱, 規格, 數量, 寬, 高)]；extra = 另外加的板上零件（同 board 的 comps）。"""
+    板上的配置：功率電晶體沿 +Y 邊（背面鎖在殼體上）、電解電容沿 −Y 邊靠左、電感在右下、控制晶片在左中、其餘空位是小電阻電容。
+    conns = [(名稱, 規格, 數量, 種類)]，種類見 CONN；extra = 另外加的板上零件（同 board 的 comps）。"""
     tb = 5 if fins else 2.5
-    tray = cut(box(-lx / 2, lx / 2, -ly / 2, ly / 2, 0, lz * 0.45), box(-lx / 2 + 2.5, lx / 2 - 2.5, -ly / 2 + 2.5, ly / 2 - 2.5, tb, lz))
+    tray = cut(box(-lx / 2, lx / 2, -ly / 2, ly / 2, 0, lz * 0.45), box(-lx / 2 + 2.5, lx / 2 - 2.5, -ly / 2 + 2.5, ly / 2 - 2.5, tb, lz),
+               *[cyl_z(sx * (lx / 2 - 5), sy * (ly / 2 - 5), 1.3, lz * 0.45 - 6, lz) for sx in (-1, 1) for sy in (-1, 1)])
     if fins:
-        tray = fuse(tray, *[box(-lx / 2 + 6, lx / 2 - 6, y - 0.8, y + 0.8, -lz * 0.16, 0) for y in span(-ly / 2 + 5, ly / 2 - 5, max(4, int(ly / 9)))])
+        tray = fuse(tray, *[box(-lx / 2 + 6, lx / 2 - 6, y - 0.8, y + 0.8, -lz * 0.16, 0) for y in D.span(-ly / 2 + 5, ly / 2 - 5, max(4, int(ly / 9)))])
     bx, by = lx - 8, ly - 8
     comps = []
     if fets:
-        comps.append((fet, "MOSFET，背面貼導熱墊鎖在殼體上", fets, [(x, by / 2 - 4, 9, 4.5, min(15, lz * 0.42)) for x in span(-bx / 2 + 12, bx / 2 - 16, fets)]))
-    if coil:
-        comps.append(("電感／變壓器", "鐵粉芯或鐵氧體", 1, [(bx * 0.24, -by * 0.2, min(by * 0.2, 12), min(12, lz * 0.36))]))
+        comps.append((fet, "MOSFET（TO-220），散熱片鎖在殼體上", fets, [("to220", x, by / 2 - 4.5, 0) for x in D.span(-bx / 2 + 12, bx / 2 - 18, fets)]))
+    if trafo:
+        comps.append(("高頻變壓器", "鐵氧體磁芯，一、二次側隔離", 1, [("transformer", bx * 0.22, -by * 0.12, 0, min(22, bx * 0.24), min(20, by * 0.4), min(18, lz * 0.5))]))
+    elif coil:
+        r = min(by * 0.2, 11)
+        comps.append(("環形電感", "鐵粉芯＋漆包線", 1, [("toroid", bx * 0.24, -by * 0.2, 0, r, r * 0.45, min(8, lz * 0.3), 14)]))
+    if fets2:                                                    # 第二排功率電晶體沿 −Y 邊（雙路驅動器）
+        comps.append((fet + "（第二路）", "MOSFET（TO-220）", fets2, [("to220", x, -by / 2 + 4.5, 180) for x in D.span(-bx / 2 + 12, bx / 2 - 18, fets2)]))
     if caps:
-        comps.append(("電解電容", "低 ESR，105 °C", caps, [(x, -by / 2 + 9, min(5, by * 0.1), min(18, lz * 0.5)) for x in span(-bx * 0.24, 0, caps)]))
-    comps.append((mcu, "", 1, [(-bx * 0.2, by * 0.08, 10, 10, 1.6)]))
+        r = min(5, by * 0.1)
+        yc = -by / 2 + r + 3 if not fets2 else -by * 0.14
+        comps.append(("電解電容", "低 ESR，105 °C", caps, [("ecap", x, yc, 0, r, min(16, lz * 0.5)) for x in D.span(-bx * 0.24, 0, caps)] if not fets2 else [("ecap", bx * 0.16 + k * (2 * r + 2), yc, 0, r, min(16, lz * 0.5)) for k in range(caps)]))
+    comps.append((mcu, "QFP 封裝", 1, [("qfp", -bx * 0.2, by * 0.08, 0, min(10, by * 0.22), 1.4, 10)]))
+    comps.append(("閘極驅動晶片與穩壓晶片", "SOIC", 3, [("soic", -bx * 0.2 + dx, by * 0.08 + dy, rz, 8) for dx, dy, rz in ((14, 4, 0), (14, -5, 0), (-2, -12, 90))]))
+    comps.append(("電流感測電阻", "毫歐級分流器", 2, [(bx * 0.05 + k * 7, by * 0.24, 6.4, 3.2, 0.7) for k in range(2)]))
+    comps.append(("表面黏著電阻與電容", "0603／0805", 24, [("smd_field", 0, 0, 0, smd_pts(-bx * 0.36, bx * 0.02, by * 0.2, by * 0.34, 8, 5) + smd_pts(-bx * 0.02, bx * 0.3, -by * 0.02, by * 0.16, 9, 7) + smd_pts(-bx * 0.38, -bx * 0.3, -by * 0.3, by * 0.04, 7, 9))]))
     if term:
-        comps.append(("電源端子", f"{term} 位", 1, [(-bx / 2 + 5, 0, 10, min(by - 6, term * 8), min(13, lz * 0.4))]))
+        comps.append(("電源端子台", f"{term} 位，螺絲式", 1, [("tblock", -bx / 2 + 5, 0, 90, term, min(7.62, (by - 6) / term))]))
     y = -by / 2 + 6
-    for nm, sp, q, w, h in conns:
+    for nm, sp, q, kind in conns:
+        w, fn, args = CONN[kind]
         geo_ = []
         for _ in range(q):
-            geo_.append((bx / 2 - 6, y + w / 2, 14, w, min(h, lz * 0.55)))
+            geo_.append((fn, bx / 2 - 9, y + w / 2, -90, *args))
             y += w + 3
         comps.append((nm, sp, q, geo_))
     comps += list(extra)
     pcb, cs = board(bx, by, comps, z=tb + 3)
+    posts = P("電路板銅柱", "M3×3", 4, compound(*[D.solid(D.at(D.standoff(3, 5.0, 3), sx * (bx / 2 - 3), sy * (by / 2 - 3), tb)) for sx in (-1, 1) for sy in (-1, 1)]))
     cover = cut(box(-lx / 2, lx / 2, -ly / 2, ly / 2, lz * 0.45, lz), box(-lx / 2 + 2, lx / 2 - 2, -ly / 2 + 2, ly / 2 - 2, lz * 0.45 - 1, lz - 2), box(-lx / 2 - 1, -lx / 2 + 3, -ly / 2 + 6, ly / 2 - 6, lz * 0.45 - 1, lz * 0.8),
-                box(lx / 2 - 3, lx / 2 + 1, -ly / 2 + 6, ly / 2 - 6, lz * 0.45 - 1, lz * 0.8))
-    items = [P(base, "鋁，陽極處理" if fins else "鋁或工程塑膠", 1, tray), pcb, cs, P(lid, "", 1, cover)]
+                box(lx / 2 - 3, lx / 2 + 1, -ly / 2 + 6, ly / 2 - 6, lz * 0.45 - 1, lz * 0.8), *[cyl_z(sx * (lx / 2 - 5), sy * (ly / 2 - 5), 1.7, lz - 3, lz + 1) for sx in (-1, 1) for sy in (-1, 1)],
+                *[box(x - 0.9, x + 0.9, -ly * 0.22, ly * 0.22, lz - 2.5, lz + 1) for x in D.span(lx * 0.08, lx * 0.34, 5)])
+    items = [P(base, "鋁，陽極處理" if fins else "鋁或工程塑膠", 1, tray), posts, pcb, cs, P(lid, "附散熱孔", 1, cover)]
     if screws:
-        items.append(P("上蓋螺絲", "M3", 4, compound(*[fuse(cyl_z(sx * (lx / 2 - 5), sy * (ly / 2 - 5), 1.5, lz - 6, lz), cyl_z(sx * (lx / 2 - 5), sy * (ly / 2 - 5), 2.8, lz, lz + 2)) for sx in (-1, 1) for sy in (-1, 1)])))
+        items.append(P("上蓋螺絲", "M3×8 內六角", 4, compound(*[D.solid(D.at(D.screw(3, 8, "cap"), sx * (lx / 2 - 5), sy * (ly / 2 - 5), lz)) for sx in (-1, 1) for sy in (-1, 1)])))
     return stack(items, "z", gap)
+
+
+def din_psu(w=40, h=125.2, d=113.5, out="24 V 10 A", gap=None):
+    """DIN 軌式隔離型 DC-DC 轉換器的內部（側躺著畫：X = 高 h、Y = 深 d、Z = 寬 w）。前面板在 +Y，DIN 卡扣在 −Y。"""
+    half = lambda z0, z1, zo: cut(box(-h / 2, h / 2, -d / 2, d / 2, z0, z1), box(-h / 2 + 2, h / 2 - 2, -d / 2 + 2, d / 2 - 2, z0 + zo, z1 + zo),
+                                  *[box(sx * h / 2 - 17 * (sx > 0), sx * h / 2 + 17 * (sx < 0), d / 2 - 22, d / 2 + 1, z0 - 1, z1 + 1) for sx in (-1, 1)],
+                                  *[box(x - 1, x + 1, -d * 0.3, d * 0.2, z0 - 1, z1 + 1) for x in D.span(-h * 0.3, h * 0.3, 9)])
+    bx, by, hc = h - 8, d - 10, w - 9
+    comps = [("高頻變壓器", "一、二次側隔離", 1, [("transformer", 0, -by * 0.08, 0, 26, 24, min(22, hc))]),
+             ("輸入電解電容", "耐壓 100 V", 2, [("ecap", -bx * 0.3, -by * 0.3 + k * 14, 0, 6, min(20, hc)) for k in range(2)]),
+             ("輸出電解電容", "低 ESR", 3, [("ecap", bx * 0.3, -by * 0.34 + k * 12, 0, 5, min(18, hc)) for k in range(3)]),
+             ("一次側功率電晶體", "MOSFET（TO-220）＋鋁散熱片", 2, [("to220", -bx * 0.3 + k * 13, by * 0.12, 0) for k in range(2)] + [(-bx * 0.3 + 6.5, by * 0.12 + 5.2, 30, 2, min(20, hc))]),
+             ("二次側整流器", "蕭特基（TO-220）＋鋁散熱片", 2, [("to220", bx * 0.14 + k * 13, by * 0.2, 0) for k in range(2)] + [(bx * 0.14 + 6.5, by * 0.2 + 5.2, 30, 2, min(20, hc))]),
+             ("輸出電感", "環形", 1, [("toroid", bx * 0.12, -by * 0.34, 0, 9, 4, 7, 12)]),
+             ("PWM 控制晶片與光耦合器", "SOIC／DIP", 3, [("soic", -bx * 0.1, by * 0.34, 0, 8), ("soic", 0, by * 0.34, 0, 8), ("soic", -bx * 0.08, -by * 0.36, 90, 8)]),
+             ("輸入端子台", "螺絲式（在下）", 1, [("tblock", -bx / 2 + 7, by / 2 - 6, 0, 2, 7.62)]), ("輸出端子台", "螺絲式（在上）", 1, [("tblock", bx / 2 - 12, by / 2 - 6, 0, 4, 5.08)]),
+             ("電壓調整鈕與指示燈", "Vadj、DC OK", 2, [(bx * 0.02, by / 2 - 4, 3.2, 5), ("led", -bx * 0.08, by / 2 - 4, 0)]),
+             ("表面黏著電阻與電容", "", 20, [("smd_field", 0, 0, 0, smd_pts(-bx * 0.42, -bx * 0.14, -by * 0.02, by * 0.06, 8, 31) + smd_pts(bx * 0.2, bx * 0.42, by * 0.02, by * 0.12, 6, 33) + smd_pts(-bx * 0.12, bx * 0.1, by * 0.24, by * 0.3, 6, 35))])]
+    pcb, cs = board(bx, by, comps, z=3)
+    clip = fuse(box(-9, 9, -d / 2 - 6, -d / 2, 2, w - 2), box(-9, 9, -d / 2 - 9, -d / 2 - 6, 2, 8))
+    return stack([[P("外殼（下半）", "鋁＋塑膠，附通風槽", 1, half(0, w * 0.5, 2)), P("DIN 軌卡扣", "35 mm 軌道，附彈簧", 1, clip, (0, -14, 0))], pcb, cs,
+                  P("外殼（上半）", f"銘牌：輸出 {out}", 1, half(w * 0.5, w, -2))], "z", gap)
+
+
+def _jetson_items():
+    """NVIDIA Jetson Orin Nano 開發套件：[(名稱, 規格, 數量, [(形狀, 材質)], 層)]。載板中心在原點、板頂面 z = 0，I/O 邊在 −Y；尺寸依官方外形（載板 100×79、全高 21）。"""
+    y0, items = -39.5, []
+    C = lambda name, spec, q, ps, lvl=2: items.append((name, spec, q, ps, lvl))
+    pcb = cut(rbox(-50, 50, -39.5, 39.5, -1.6, 0, 3), *[cyl_z(x, y, 1.6, -3, 1) for x in (-46, 46) for y in (-35.5, 35.5)])
+    C("六角銅柱", "M2.5×5", 4, sum((D.at(D.standoff(5, 5.0, 2.5), x, y, -6.6) for x in (-46, 46) for y in (-35.5, 35.5)), []), 0)
+    C("載板", "100×79，四角 M2.5 安裝孔", 1, [(pcb, "pcbblack")], 1)
+    C("DC 電源插座", "5.5×2.5 mm，9–19 V", 1, D.at(D.dc_jack(), -42.2, y0 + 6))
+    C("DisplayPort 接頭", "", 1, D.at(D.dp(), -22.3, y0 + 6.5))
+    C("USB 3.2 Type-A 雙層接頭", "共 4 埠", 2, D.at(D.usb_a(2), -3.9, y0 + 6.75) + D.at(D.usb_a(2), 11.8, y0 + 6.75))
+    C("RJ45 網路接頭", "GbE，附指示燈", 1, D.at(D.rj45(), 29, y0 + 8.5))
+    C("USB Type-C 接頭", "裝置模式／除錯", 1, D.at(D.usb_c(), 44.3, y0 + 2.7))
+    C("40 針擴充排針", "2×20，2.54 mm", 1, D.at(D.header(20, 2), 46.4, 6, rz=90))
+    C("CSI 相機接頭", "22 針軟排線座", 2, D.at(D.fpc(14), -46.8, -24, rz=90) + D.at(D.fpc(14), -46.8, -3, rz=90))
+    C("風扇接頭", "4 針 PWM", 1, D.at(D.jst(4, 1.25), -45.5, 22, rz=90))
+    C("12 針按鍵排針", "電源鍵、重置、強制回復", 1, D.at(D.header(6, 2), -28, 36.6))
+    C("SO-DIMM 插槽", "260 針，兩側金屬卡扣臂", 1, D.at(D.sodimm(), -6, -14))
+    C("降壓電感與電源晶片", "板上電源轉換", 3, D.at(D.inductor(6, 3), -44, -15.5) + D.at(D.inductor(6, 3), -36, -22) + D.at(D.soic(8), -30, -22))
+    C("表面黏著電阻與電容", "0402／0603", 30, D.smd_field(smd_pts(-24, 40, -23.5, -19.5, 16, 11) + smd_pts(-44, -40, 2, 16, 6, 13) + smd_pts(32, 42, -16, 34, 8, 17), (1.0, 0.5, 0.35)))
+    zm = 2.8                                                     # 模組插在插槽裡，離載板面 2.8
+    som = cut(box(-40.8, 28.8, -12.4, 32.6, zm, zm + 1.2), cyl_z(-36, 29.5, 1.5, zm - 1, zm + 2), cyl_z(24, 29.5, 1.5, zm - 1, zm + 2))
+    C("運算模組電路板", "Jetson Orin Nano 8 GB，69.6×45", 1, [(som, "pcb")], 3)
+    C("系統晶片", "NVIDIA Orin SoC", 1, D.at(D.bga(17, 17, 1.2), -6, 12, zm + 1.2), 3)
+    C("記憶體", "LPDDR5 8 GB", 1, D.at(D.bga(12, 8, 1.0, lid=False), -27, 12, zm + 1.2), 3)
+    C("電源管理晶片與電感", "", 3, D.at(D.qfp(6, 1.0, 8), 16, 22, zm + 1.2) + D.at(D.inductor(5, 2.5), 17, 7, zm + 1.2) + D.at(D.inductor(5, 2.5), 17, 0, zm + 1.2), 3)
+    C("模組上的電阻與電容", "0402", 24, D.at(D.smd_field(smd_pts(-38, 26, -10, -2, 14, 21) + smd_pts(-38, -16, 22, 30, 10, 23), (1.0, 0.5, 0.35)), 0, 0, zm + 1.2), 3)
+    C("模組固定螺絲與銅柱", "M2.5", 2, sum((D.at(D.standoff(2.8, 4.5, 2.5), x, 29.5) + D.at(D.screw(2.5, 5, "pan"), x, 29.5, zm + 1.2) for x in (-36, 24)), []), 3)
+    zh = zm + 3.4                                                # 散熱器底面
+    base = box(-38, 26, -10, 32, zh, zh + 1.5)
+    fins = D.at(D.heatsink(16, 42, 0.01, 6.7, 11, along="x"), -30, 11, zh + 1.5)
+    shroud = cut(box(-22, 26, -10, 32, zh + 1.5, zh + 8.2), cyl_z(2, 11, 18.5, zh, zh + 9), box(-22.1, -19.5, -8, 30, zh + 1.5, zh + 7))
+    C("散熱器", "鋁，底板＋鰭片＋風罩", 1, [(base, "anoblack")] + fins + [(shroud, "anoblack")], 4)
+    C("風扇", "5 V PWM，11 片葉片", 1, D.at(D.fan_rotor(35, 6, 11), 2, 11, zh + 1.6), 5)
+    return items
+
+
+def jetson_orin_nano():
+    """Jetson Orin Nano 開發套件的組成圖零件：銅柱、載板、板上接頭、模組、散熱器、風扇，由下往上拉開。"""
+    lv = {}
+    for name, spec, q, ps, k in _jetson_items():
+        lv.setdefault(k, []).append(P(name, spec, q, D.solid(ps)))
+    return stack([lv[k] for k in sorted(lv)], "z", 30)
+
+
+def jetson_pieces():
+    """給 3D 模型：[(形狀, 材質)]（同材質的合成一件），原點在銅柱底面中心；另回傳接線點。"""
+    by = {}
+    for _n, _s, _q, ps, _k in _jetson_items():
+        for sh, m in ps:
+            by.setdefault(m, []).append(sh.translate(V(0, 0, 6.6)))
+    zt, y = 6.6, -45.5
+    ports = {"dc": (-42.2, y, zt + 6.5), "eth": (29, y, zt + 7), "usb1": (-3.9, y, zt + 11.5), "usb2": (-3.9, y, zt + 3.8), "usb3": (11.8, y, zt + 11.5), "usb4": (11.8, y, zt + 3.8), "usbc": (44.3, y + 2, zt + 1.6)}
+    return [(compound(*ss), m) for m, ss in by.items()], ports
 
 
 # ------------------------------------------------------------------ 面板元件、指示件

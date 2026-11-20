@@ -283,23 +283,24 @@ def part_page(c, no, qty):
 # ------------------------------------------------------------------ 組成圖（分解等角＋件號圈＋清單）
 # 內部組成另外畫的採購件（電路板、線圈、接點…）：零件表名稱 -> 組成零件。沒列在這裡的用 3D 模型裡已命名的零件（geo.named）。
 INSIDE = {
-    "行走伺服驅動器": lambda: I.power_box(120, 77, 38, fets=6, caps=3, coil=False, term=5, conns=[("CAN 接頭", "RJ45，兩個串接", 2, 15, 13), ("編碼器／STO 接頭", "D-sub", 1, 22, 9)], mcu="控制晶片（DSP）"),
+    "行走伺服驅動器": lambda: I.power_box(120, 77, 38, fets=6, caps=3, coil=False, term=5, conns=[("CAN 接頭", "RJ45，兩個串接", 2, "rj45"), ("編碼器／STO 接頭", "排針", 1, "hdr")], mcu="控制晶片（DSP）"),
     "主接觸器": lambda: I.contactor(54, 68),
     "主保險絲座": lambda: I.anl_holder(110, 44, 24, 100),
     "配電保險絲盒": lambda: I.fuse_box(85, 50, 32, 6),
-    "無線模組": lambda: I.power_box(100, 64, 24, fets=0, caps=2, coil=False, fins=False, term=2, conns=[("RJ45 網路埠", "", 1, 16, 13), ("SMA 天線座", "", 2, 8, 8)],
-                                extra=[("無線模組", "2.4／5 GHz，含屏蔽罩", 1, [(-8, 12, 30, 20, 4)])], mcu="處理器與記憶體", base="機殼（下）", lid="機殼（上）"),
+    "無線模組": lambda: I.power_box(100, 64, 24, fets=0, caps=2, coil=False, fins=False, term=2, conns=[("RJ45 網路埠", "", 1, "rj45"), ("SMA 天線座", "", 2, "sma")],
+                                extra=[("無線模組", "2.4／5 GHz，含屏蔽罩", 1, [("bga", -8, 12, 0, 30, 20, 1.2)])], mcu="處理器與記憶體", base="機殼（下）", lid="機殼（上）"),
     "預充電模組": lambda: I.precharge(),
-    "DC-DC 轉換器 48→24 V": lambda: I.power_box(100, 60, 32, fets=4, caps=3, coil=True, term=4, mcu="PWM 控制晶片"),
-    "DC-DC 轉換器 48→12 V": lambda: I.power_box(80, 55, 28, fets=2, caps=3, coil=True, term=4, mcu="PWM 控制晶片"),
+    "DC-DC 轉換器 48→24 V": lambda: I.din_psu(40, 125.2, 113.5, "24 V 10 A"),
+    "DC-DC 轉換器 48→12 V": lambda: I.din_psu(32, 125.2, 102, "12 V 10 A"),
+    "主控電腦 Jetson Orin Nano": lambda: I.jetson_orin_nano(),
     "遙控接收機": lambda: I.power_box(47.3, 24.9, 14.3, fets=0, caps=0, coil=False, fins=False, term=0, base="下殼", lid="上殼", mcu="微控制器", screws=False,
-                                 extra=[("接收晶片與屏蔽罩", "2.4 GHz", 1, [(2, -2, 12, 10, 2.5)]), ("通道排針", "8 通道＋S.BUS，3 針一組", 1, [(15, 0, 7, 15, 7)]), ("天線同軸線", "雙天線分集", 2, [(-17, 5, 0.9, 10), (-17, -6, 0.9, 10)])]),
+                                 extra=[("接收晶片與屏蔽罩", "2.4 GHz", 1, [("bga", 0, -1, 0, 13, 11, 1.0)]), ("通道排針", "8 通道＋S.BUS，3 針一組", 1, [("header", 14.5, 0, 90, 6, 3, 2.54, 6)]), ("天線同軸線", "雙天線分集", 2, [(-17, 5, 0.9, 10), (-17, -6, 0.9, 10)])]),
     "3D 光達 VLP-16": lambda: I.lidar16(103.3, 71.7),
     "雙目深度相機 ZED 2": lambda: I.stereo_cam(175, 33, 30, 120),
     "無線天線": lambda: I.antenna(195, "SMA "),
     "LED 燈條": lambda: I.led_bar(300, 22, 22),
     "12 V 啟動電池": lambda: I.battery_agm(87, 150, 105),
-    "刀盤馬達控制器": lambda: I.power_box(150, 100, 50, fets=12, caps=4, coil=False, term=5, conns=[("CAN／訊號接頭", "", 1, 20, 10)], mcu="控制晶片"),
+    "刀盤馬達控制器": lambda: I.power_box(150, 100, 50, fets=12, caps=4, coil=False, term=5, conns=[("CAN／訊號接頭", "", 1, "dsub9")], mcu="控制晶片"),
     "刀盤無刷馬達": lambda: I.turn(I.bldc(170, 150, 25, 60, round_=True, hall=True), "y", 90),
 }
 

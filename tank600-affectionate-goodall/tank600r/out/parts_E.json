@@ -933,8 +933,8 @@
    "spec": "NVIDIA Jetson Orin Nano 開發套件 8 GB，載板 100×79，12 V 供電；跑定位、建圖、避障與路徑追蹤",
    "dims": {
     "載板": "100×79",
-    "高": 30,
-    "安裝孔": "86×58 M2.5"
+    "高": 21,
+    "安裝孔": "92×71 M2.5"
    }
   },
   {
@@ -1283,14 +1283,14 @@
    "spec": "12 V 雙芯線 + 5.5×2.5 DC 插頭",
    "dims": {
     "線徑": 4,
-    "長": "約 0.30 m"
+    "長": "約 0.31 m"
    }
   },
   {
    "bom": "乙太網路線",
    "layer": "harness",
    "qty": 2,
-   "mass": 0.019,
+   "mass": 0.02,
    "src": "採購",
    "spec": "Cat.6 藍色",
    "dims": {
@@ -1427,7 +1427,7 @@
    "spec": "USB 3.0 Type-C 對 Type-A，黑色，長 2 m",
    "dims": {
     "線徑": 5,
-    "長": "約 1.63 m"
+    "長": "約 1.64 m"
    }
   },
   {
@@ -3329,7 +3329,7 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "pcbblack",
+   "mat": "brass",
    "ex": [
     -460,
     0,
@@ -3343,7 +3343,7 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "brass",
+   "mat": "pcbblack",
    "ex": [
     -460,
     0,
@@ -3357,7 +3357,7 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "pcb",
+   "mat": "plastic",
    "ex": [
     -460,
     0,
@@ -3371,7 +3371,7 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "plastic",
+   "mat": "stainless",
    "ex": [
     -460,
     0,
@@ -3385,7 +3385,7 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "anoblack",
+   "mat": "gold",
    "ex": [
     -460,
     0,
@@ -3399,7 +3399,7 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "plastic",
+   "mat": "wblue",
    "ex": [
     -460,
     0,
@@ -3413,7 +3413,7 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "stainless",
+   "mat": "wgreen",
    "ex": [
     -460,
     0,
@@ -3427,7 +3427,7 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "plastic",
+   "mat": "cream",
    "ex": [
     -460,
     0,
@@ -3441,7 +3441,7 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "gold",
+   "mat": "chip",
    "ex": [
     -460,
     0,
@@ -3455,7 +3455,35 @@
    "inst": "jet",
    "bom": "主控電腦 Jetson Orin Nano",
    "layer": "ctrl",
-   "mat": "cream",
+   "mat": "pcb",
+   "ex": [
+    -460,
+    0,
+    420
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "jet_10",
+   "inst": "jet",
+   "bom": "主控電腦 Jetson Orin Nano",
+   "layer": "ctrl",
+   "mat": "white",
+   "ex": [
+    -460,
+    0,
+    420
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "jet_11",
+   "inst": "jet",
+   "bom": "主控電腦 Jetson Orin Nano",
+   "layer": "ctrl",
+   "mat": "anoblack",
    "ex": [
     -460,
     0,
