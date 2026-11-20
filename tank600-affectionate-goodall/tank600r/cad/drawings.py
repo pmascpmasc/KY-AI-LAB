@@ -25,6 +25,10 @@ from draw import VIEWS, bounds, hlr, proj
 from geo import LAYERS, compound
 from sheet import A3, SCALES, Sheet, fmt
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tank600" / "cad"))
+import autodim  # noqa: E402
+import detail_r  # noqa: E402
+
 OUT = M.OUT
 PAGES = []
 LZH = {l[0]: l[1] for l in LAYERS}
@@ -237,6 +241,18 @@ def layer_pages(asms, cats, num):
 
 
 # ------------------------------------------------------------------ 零件圖（一頁一件）
+def fab_page(c, no, qty):
+    """加工件的零件圖：跟 TANK600 原機同一套自動標註（座標尺寸、配合、倒角與圓角、尺寸與公差表）。回傳是否有畫。"""
+    r = detail_r.build(c)
+    if not r:
+        return False
+    shape, spec = r
+    spec = dict(spec, qty=f"汽油款 {qty[0]}／電動款 {qty[1]}；" + (f"每件約 {c['mass']:.2f} kg（估）" if c["mass"] else "—"), layer=f"{LIDX[c['layer']]}  {LZH[c['layer']]}")
+    S, sc = autodim.part_page(shape, spec, no, c["bom"])
+    add_page(S, c["bom"], f"R-P{no}", sc, notes=["註：公差與配合依一般機械設計慣例訂定（JIS B 0405、ISO 286），未經公差分析；多件組成的組件只畫主體，附件見註記。開工前請對照組立圖確認。"])
+    return True
+
+
 def part_page(c, no, qty):
     S = Sheet()
     comp = compound(*[sh for sh, _ in c["pieces"]])
@@ -440,10 +456,12 @@ def main():
             c["model"] = MODELS.get(bom, ("", "", "", ""))[:3] if bom in MODELS else None
     layer_pages(asms, cats, num)
     plist = [b for b in order if next(c[b] for c in cats.values() if b in c)["layer"] != "harness"]
-    pick = plist[:3] + [b for b in plist if any(k in b for k in ("Jetson", "慣性", "行星", "伺服馬達", "電動推桿", "後面板")) or b in INSIDE]     # --quick：前幾件＋幾個有組成圖的
+    pick = plist[:3] + [b for b in plist if any(k in b for k in ("Jetson", "慣性", "行星", "伺服馬達", "電動推桿", "後面板")) or b in INSIDE or b in detail_r.SPECS]     # --quick：前幾件＋幾個有組成圖的
     for b in (pick if quick else plist):
         c = next(cat[b] for cat in cats.values() if b in cat)
-        part_page(c, num[b], [cats[v][b]["qty"] if b in cats[v] else "—" for v in "DE"])
+        qty = [cats[v][b]["qty"] if b in cats[v] else "—" for v in "DE"]
+        if c["src"] == "採購" or not fab_page(c, num[b], qty):
+            part_page(c, num[b], qty)
         if b in INSIDE or (c.get("sub") and len(c["sub"]) > 1):
             sub_page(c, num[b])
     harness_page(asms)

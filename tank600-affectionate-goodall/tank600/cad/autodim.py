@@ -290,8 +290,8 @@ def part_page(shape, spec, no, title):
         dy = -1 if py <= cen[vw][1] else 1
         if vw == "side":
             dy = -1                                                   # 正視圖下方留給座標尺寸，引線一律往上
-        if vw == "top":
-            dx = 1                                                    # 俯視圖左邊留給座標尺寸，引線一律往右
+        if vw in ("top", "side"):
+            dx = 1                                                    # 俯視圖、正視圖的左邊留給座標尺寸，引線一律往右
         L = 7
         tx, ty = px + dx * L, py + dy * L
         while any(abs(ty - yy) < 3.4 * FS and abs(tx - xx) < 34 for xx, yy in used) and L < 44:
