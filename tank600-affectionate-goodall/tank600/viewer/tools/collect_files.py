@@ -45,10 +45,13 @@ def cells(pdf, last=1):
 
 def titles_r(pdf):       # 頁 圖號 圖名（三欄並排）
     out = {1: ("R-000", "封面與圖紙目錄")}
-    for row in cells(pdf, 2):
+    rows = cells(pdf, 2)
+    for row in rows:
         for i in range(len(row) - 2):
             if row[i].isdigit() and re.fullmatch(r"R-[A-Z0-9-]+", row[i + 1]):
                 out[int(row[i])] = (row[i + 1], row[i + 2])
+    if 2 not in out and any("R-000B" in c for row in rows for c in row):      # 目錄續頁本身不列在目錄裡
+        out[2] = ("R-000B", "圖紙目錄（續）")
     return out
 
 
