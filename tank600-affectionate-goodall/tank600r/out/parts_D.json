@@ -1,5 +1,5 @@
 {
- "name": "TANK600-RD 柴油款",
+ "name": "TANK600-RD 汽油款",
  "variant": "D",
  "units": "mm",
  "axes": "X=front, Y=left, Z=up",
@@ -463,15 +463,15 @@
   ]
  },
  "sim": {
-  "name": "TANK600-RD 柴油款",
+  "name": "TANK600-RD 汽油款",
   "variant": "D",
-  "mass_kg": 201.3,
+  "mass_kg": 183.8,
   "cg": [
-   -18.7,
-   0.6,
-   220.5
+   -28.8,
+   2.7,
+   213.5
   ],
-  "cg_ride_frac": 0.279,
+  "cg_ride_frac": 0.208,
   "track": {
    "wheels": [
     [
@@ -809,11 +809,11 @@
    "qty": 1,
    "mass": 3.4,
    "src": "加工",
-   "spec": "一字刀座 424×54×t6 + 甩刀 ×2，割草寬度 540；刀座轂 Ø25 鍵槽孔",
+   "spec": "一字刀座 424×54×t6 + 甩刀 ×2，割草寬度 540；刀座轂孔 Ø22.2（7/8″）、鍵槽 4.76（3/16″），配引擎出力軸",
    "dims": {
     "割草寬度": 540,
     "刀座長": 424,
-    "軸孔": 25
+    "軸孔": 22.2
    }
   },
   {
@@ -1043,22 +1043,22 @@
    "bom": "DC-DC 轉換器 48→24 V",
    "layer": "ctrl",
    "qty": 1,
-   "mass": 0.5,
+   "mass": 0.8,
    "src": "採購",
-   "spec": "隔離型 300 W，輸出 24 V 12.5 A（推桿、接觸器、安全迴路）",
+   "spec": "明緯 DDR-240C-24：DIN 軌式隔離型 240 W，輸入 33.6–67.2 V，輸出 24 V 10 A、峰值 15 A（推桿、接觸器、安全迴路）",
    "dims": {
-    "外形": "100×60×32"
+    "外形": "40×125.2×113.5"
    }
   },
   {
    "bom": "DC-DC 轉換器 48→12 V",
    "layer": "ctrl",
    "qty": 1,
-   "mass": 0.3,
+   "mass": 0.5,
    "src": "採購",
-   "spec": "隔離型 150 W，輸出 12 V 12.5 A（Jetson、光達、無線、燈）",
+   "spec": "明緯 DDR-120C-12：DIN 軌式隔離型 120 W，輸入 33.6–67.2 V，輸出 12 V 10 A（Jetson、光達、無線、燈）",
    "dims": {
-    "外形": "80×55×28"
+    "外形": "32×125.2×102"
    }
   },
   {
@@ -1078,9 +1078,9 @@
    "qty": 1,
    "mass": 0.03,
    "src": "採購",
-   "spec": "2.4 GHz 10 通道（人工接管、遠端急停）",
+   "spec": "Futaba R7008SB：2.4 GHz FASSTest，8 通道＋S.BUS（人工接管、遠端急停）",
    "dims": {
-    "外形": "48×28×15"
+    "外形": "47.3×24.9×14.3"
    }
   },
   {
@@ -1235,27 +1235,27 @@
    }
   },
   {
-   "bom": "柴油引擎本體 DV360",
+   "bom": "汽油引擎本體 LC1P75F",
    "layer": "power",
    "qty": 1,
-   "mass": 30.0,
+   "mass": 14.5,
    "src": "採購",
-   "spec": "垂直軸單缸氣冷直噴柴油，Ø82 × 68 mm，359 cm³，5.5 kW／3600 rpm（概念設計，詳見引擎設計圖）",
+   "spec": "LONCIN LC1P75F 級直立軸單缸氣冷 OHV 汽油引擎，Ø75 × 51 mm，225 cm³，標稱 5.6 kW（7.5 HP）／3600 rpm（構造示意見引擎圖 R-G01～G03）",
    "dims": {
-    "缸徑×行程": "82×68",
-    "安裝孔": "236×236 M10×4",
-    "出力軸": "Ø25"
+    "缸徑×行程": "75×51",
+    "安裝孔": "4×Ø9，節圓 Ø203",
+    "出力軸": "Ø22.2（7/8″）"
    }
   },
   {
-   "bom": "柴油油箱 3.5 L",
+   "bom": "汽油油箱 3 L",
    "layer": "power",
    "qty": 1,
-   "mass": 4.2,
+   "mass": 3.4,
    "src": "加工",
-   "spec": "SPCC 沖壓焊接油箱，容積約 3.5 L，含油箱蓋（通氣）與油箱開關",
+   "spec": "SPCC 沖壓焊接油箱，容積約 3.0 L，含油箱蓋（通氣）與油箱開關；92 無鉛汽油",
    "dims": {
-    "外形": "204×192×94",
+    "外形": "174×192×94",
     "加油口": "Ø44"
    }
   },
@@ -1265,9 +1265,9 @@
    "qty": 1,
    "mass": 0.6,
    "src": "採購",
-   "spec": "乾式紙質濾芯 Ø104×116，橡膠進氣彎管 Ø32",
+   "spec": "乾式紙質濾芯 Ø104×88，橡膠進氣彎管 Ø32（汽缸頭 → 化油器 → 濾清器）",
    "dims": {
-    "筒身": "Ø104×100",
+    "筒身": "Ø104×88",
     "管徑": 32
    }
   },
@@ -1275,33 +1275,33 @@
    "bom": "消音器",
    "layer": "power",
    "qty": 1,
-   "mass": 1.5,
+   "mass": 1.2,
    "src": "採購",
-   "spec": "膨脹室式消音器 182×76×90，不鏽鋼防燙護罩，排氣管 Ø28",
+   "spec": "膨脹室式消音器 144×76×90，不鏽鋼防燙護罩，排氣管 Ø28",
    "dims": {
-    "筒身": "182×76×90",
+    "筒身": "144×76×90",
     "排氣管": "Ø28"
    }
   },
   {
-   "bom": "噴射泵與噴油器",
+   "bom": "化油器與點火系統",
    "layer": "power",
    "qty": 1,
-   "mass": 1.3,
+   "mass": 0.9,
    "src": "採購",
-   "spec": "柱塞式噴射泵（柱塞 Ø6）、高壓鋼管 Ø6×Ø2、孔式噴油器（開啟壓力 19.6 MPa）、熄火電磁閥 12 V",
+   "spec": "浮筒式化油器（喉管 Ø22）附 12 V 斷油電磁閥與調速連桿；電晶體磁電機點火（TCI），火星塞 F7RTC 同級，附火星塞帽與高壓線",
    "dims": {
-    "高壓管": "Ø6×Ø2",
-    "開啟壓力": "19.6 MPa"
+    "喉管": "Ø22",
+    "火星塞": "M14×1.25"
    }
   },
   {
    "bom": "啟動馬達",
    "layer": "power",
    "qty": 1,
-   "mass": 2.6,
+   "mass": 1.6,
    "src": "採購",
-   "spec": "12 V 0.8 kW 啟動馬達，含電磁開關",
+   "spec": "12 V 啟動馬達，含電磁開關",
    "dims": {
     "本體": "Ø72×132"
    }
@@ -1312,7 +1312,7 @@
    "qty": 1,
    "mass": 0.2,
    "src": "採購",
-   "spec": "透明沉澱杯式濾清器，濾芯 10 μm",
+   "spec": "透明沉澱杯式汽油濾清器，濾芯 10 μm",
    "dims": {
     "杯": "Ø32×44"
    }
@@ -1380,12 +1380,12 @@
    "bom": "Jetson 電源線",
    "layer": "harness",
    "qty": 1,
-   "mass": 0.013,
+   "mass": 0.012,
    "src": "採購",
    "spec": "12 V 雙芯線 + 5.5×2.5 DC 插頭",
    "dims": {
     "線徑": 4,
-    "長": "約 0.31 m"
+    "長": "約 0.30 m"
    }
   },
   {
@@ -1548,24 +1548,24 @@
    "bom": "警示燈電源線",
    "layer": "harness",
    "qty": 1,
-   "mass": 0.035,
+   "mass": 0.038,
    "src": "採購",
    "spec": "20 AWG 紅黑雙線，12 V",
    "dims": {
     "線徑": 4,
-    "長": "約 1.16 m"
+    "長": "約 1.28 m"
    }
   },
   {
    "bom": "燈條電源線",
    "layer": "harness",
    "qty": 1,
-   "mass": 0.041,
+   "mass": 0.044,
    "src": "採購",
    "spec": "20 AWG 紅黑雙線，12 V",
    "dims": {
     "線徑": 4,
-    "長": "約 1.35 m"
+    "長": "約 1.46 m"
    }
   },
   {
@@ -1593,15 +1593,27 @@
    }
   },
   {
-   "bom": "熄火電磁閥線",
+   "bom": "引擎控制線（斷油電磁閥）",
    "layer": "harness",
    "qty": 1,
-   "mass": 0.036,
+   "mass": 0.033,
    "src": "採購",
-   "spec": "2 芯 18 AWG，12 V 通電運轉、斷電熄火",
+   "spec": "3 芯 18 AWG：斷油電磁閥 12 V（通電運轉、斷電斷油）、熄火線、搭鐵",
    "dims": {
     "線徑": 4,
-    "長": "約 1.20 m"
+    "長": "約 1.09 m"
+   }
+  },
+  {
+   "bom": "點火熄火線",
+   "layer": "harness",
+   "qty": 1,
+   "mass": 0.002,
+   "src": "採購",
+   "spec": "18 AWG：接點火線圈的熄火端，搭鐵即熄火",
+   "dims": {
+    "線徑": 3,
+    "長": "約 0.17 m"
    }
   },
   {
@@ -1629,15 +1641,14 @@
    }
   },
   {
-   "bom": "燃油管與回油管",
+   "bom": "燃油管",
    "layer": "harness",
    "qty": 1,
-   "mass": 0.15,
+   "mass": 0.1,
    "src": "採購",
-   "spec": "耐油橡膠管 Ø9×Ø5（供油）、透明 PU 管 Ø6×Ø4（回油），不鏽鋼管束",
+   "spec": "耐汽油橡膠管 Ø9×Ø5（油箱開關 → 濾清器 → 化油器），不鏽鋼管束",
    "dims": {
-    "供油管": "Ø9×Ø5",
-    "回油管": "Ø6×Ø4"
+    "供油管": "Ø9×Ø5"
    }
   }
  ],
@@ -4405,7 +4416,7 @@
    "inst": "d24",
    "bom": "DC-DC 轉換器 48→24 V",
    "layer": "ctrl",
-   "mat": "alu",
+   "mat": "zinc",
    "ex": [
     -460,
     0,
@@ -4419,7 +4430,7 @@
    "inst": "d24",
    "bom": "DC-DC 轉換器 48→24 V",
    "layer": "ctrl",
-   "mat": "alu",
+   "mat": "grey",
    "ex": [
     -460,
     0,
@@ -4461,7 +4472,35 @@
    "inst": "d24",
    "bom": "DC-DC 轉換器 48→24 V",
    "layer": "ctrl",
+   "mat": "plastic",
+   "ex": [
+    -460,
+    0,
+    420
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "d24_5",
+   "inst": "d24",
+   "bom": "DC-DC 轉換器 48→24 V",
+   "layer": "ctrl",
    "mat": "label",
+   "ex": [
+    -460,
+    0,
+    420
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "d24_6",
+   "inst": "d24",
+   "bom": "DC-DC 轉換器 48→24 V",
+   "layer": "ctrl",
+   "mat": "wgreen",
    "ex": [
     -460,
     0,
@@ -4475,7 +4514,7 @@
    "inst": "d12",
    "bom": "DC-DC 轉換器 48→12 V",
    "layer": "ctrl",
-   "mat": "alu",
+   "mat": "zinc",
    "ex": [
     -460,
     0,
@@ -4489,7 +4528,7 @@
    "inst": "d12",
    "bom": "DC-DC 轉換器 48→12 V",
    "layer": "ctrl",
-   "mat": "alu",
+   "mat": "grey",
    "ex": [
     -460,
     0,
@@ -4531,7 +4570,35 @@
    "inst": "d12",
    "bom": "DC-DC 轉換器 48→12 V",
    "layer": "ctrl",
+   "mat": "plastic",
+   "ex": [
+    -460,
+    0,
+    420
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "d12_5",
+   "inst": "d12",
+   "bom": "DC-DC 轉換器 48→12 V",
+   "layer": "ctrl",
    "mat": "label",
+   "ex": [
+    -460,
+    0,
+    420
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "d12_6",
+   "inst": "d12",
+   "bom": "DC-DC 轉換器 48→12 V",
+   "layer": "ctrl",
+   "mat": "wgreen",
    "ex": [
     -460,
     0,
@@ -5313,7 +5380,7 @@
   {
    "id": "eng_0",
    "inst": "eng",
-   "bom": "柴油引擎本體 DV360",
+   "bom": "汽油引擎本體 LC1P75F",
    "layer": "power",
    "mat": "alucast",
    "ex": [
@@ -5327,7 +5394,7 @@
   {
    "id": "eng_1",
    "inst": "eng",
-   "bom": "柴油引擎本體 DV360",
+   "bom": "汽油引擎本體 LC1P75F",
    "layer": "power",
    "mat": "alucast",
    "ex": [
@@ -5341,7 +5408,7 @@
   {
    "id": "eng_2",
    "inst": "eng",
-   "bom": "柴油引擎本體 DV360",
+   "bom": "汽油引擎本體 LC1P75F",
    "layer": "power",
    "mat": "alucast",
    "ex": [
@@ -5355,7 +5422,7 @@
   {
    "id": "eng_3",
    "inst": "eng",
-   "bom": "柴油引擎本體 DV360",
+   "bom": "汽油引擎本體 LC1P75F",
    "layer": "power",
    "mat": "alu",
    "ex": [
@@ -5369,7 +5436,7 @@
   {
    "id": "eng_4",
    "inst": "eng",
-   "bom": "柴油引擎本體 DV360",
+   "bom": "汽油引擎本體 LC1P75F",
    "layer": "power",
    "mat": "zinc",
    "ex": [
@@ -5383,7 +5450,7 @@
   {
    "id": "eng_5",
    "inst": "eng",
-   "bom": "柴油引擎本體 DV360",
+   "bom": "汽油引擎本體 LC1P75F",
    "layer": "power",
    "mat": "zinc",
    "ex": [
@@ -5397,7 +5464,7 @@
   {
    "id": "eng_6",
    "inst": "eng",
-   "bom": "柴油引擎本體 DV360",
+   "bom": "汽油引擎本體 LC1P75F",
    "layer": "power",
    "mat": "steel",
    "ex": [
@@ -5411,7 +5478,7 @@
   {
    "id": "eng_7",
    "inst": "eng",
-   "bom": "柴油引擎本體 DV360",
+   "bom": "汽油引擎本體 LC1P75F",
    "layer": "power",
    "mat": "teal",
    "ex": [
@@ -5425,7 +5492,7 @@
   {
    "id": "eng_8",
    "inst": "eng",
-   "bom": "柴油引擎本體 DV360",
+   "bom": "汽油引擎本體 LC1P75F",
    "layer": "power",
    "mat": "plastic",
    "ex": [
@@ -5439,7 +5506,7 @@
   {
    "id": "eng_9",
    "inst": "eng",
-   "bom": "柴油引擎本體 DV360",
+   "bom": "汽油引擎本體 LC1P75F",
    "layer": "power",
    "mat": "anoorange",
    "ex": [
@@ -5453,7 +5520,7 @@
   {
    "id": "eng_10",
    "inst": "eng",
-   "bom": "柴油引擎本體 DV360",
+   "bom": "汽油引擎本體 LC1P75F",
    "layer": "power",
    "mat": "label",
    "ex": [
@@ -5467,7 +5534,7 @@
   {
    "id": "eng_11",
    "inst": "eng",
-   "bom": "柴油引擎本體 DV360",
+   "bom": "汽油引擎本體 LC1P75F",
    "layer": "power",
    "mat": "yellow",
    "ex": [
@@ -5481,7 +5548,7 @@
   {
    "id": "eng_12",
    "inst": "eng",
-   "bom": "柴油引擎本體 DV360",
+   "bom": "汽油引擎本體 LC1P75F",
    "layer": "power",
    "mat": "brass",
    "ex": [
@@ -5495,7 +5562,7 @@
   {
    "id": "tank_0",
    "inst": "tank",
-   "bom": "柴油油箱 3.5 L",
+   "bom": "汽油油箱 3 L",
    "layer": "power",
    "mat": "cream",
    "ex": [
@@ -5509,7 +5576,7 @@
   {
    "id": "tank_1",
    "inst": "tank",
-   "bom": "柴油油箱 3.5 L",
+   "bom": "汽油油箱 3 L",
    "layer": "power",
    "mat": "stainless",
    "ex": [
@@ -5523,7 +5590,7 @@
   {
    "id": "tank_2",
    "inst": "tank",
-   "bom": "柴油油箱 3.5 L",
+   "bom": "汽油油箱 3 L",
    "layer": "power",
    "mat": "stainless",
    "ex": [
@@ -5537,7 +5604,7 @@
   {
    "id": "tank_3",
    "inst": "tank",
-   "bom": "柴油油箱 3.5 L",
+   "bom": "汽油油箱 3 L",
    "layer": "power",
    "mat": "blackox",
    "ex": [
@@ -5551,7 +5618,7 @@
   {
    "id": "tank_4",
    "inst": "tank",
-   "bom": "柴油油箱 3.5 L",
+   "bom": "汽油油箱 3 L",
    "layer": "power",
    "mat": "brass",
    "ex": [
@@ -5565,7 +5632,7 @@
   {
    "id": "tank_5",
    "inst": "tank",
-   "bom": "柴油油箱 3.5 L",
+   "bom": "汽油油箱 3 L",
    "layer": "power",
    "mat": "blackox",
    "ex": [
@@ -5703,9 +5770,9 @@
    "internal": null
   },
   {
-   "id": "inj_0",
-   "inst": "inj",
-   "bom": "噴射泵與噴油器",
+   "id": "carb_0",
+   "inst": "carb",
+   "bom": "化油器與點火系統",
    "layer": "power",
    "mat": "alu",
    "ex": [
@@ -5717,65 +5784,9 @@
    "internal": null
   },
   {
-   "id": "inj_1",
-   "inst": "inj",
-   "bom": "噴射泵與噴油器",
-   "layer": "power",
-   "mat": "brass",
-   "ex": [
-    0,
-    0,
-    760
-   ],
-   "rides": true,
-   "internal": null
-  },
-  {
-   "id": "inj_2",
-   "inst": "inj",
-   "bom": "噴射泵與噴油器",
-   "layer": "power",
-   "mat": "steel",
-   "ex": [
-    0,
-    0,
-    760
-   ],
-   "rides": true,
-   "internal": null
-  },
-  {
-   "id": "inj_3",
-   "inst": "inj",
-   "bom": "噴射泵與噴油器",
-   "layer": "power",
-   "mat": "blackox",
-   "ex": [
-    0,
-    0,
-    760
-   ],
-   "rides": true,
-   "internal": null
-  },
-  {
-   "id": "inj_4",
-   "inst": "inj",
-   "bom": "噴射泵與噴油器",
-   "layer": "power",
-   "mat": "steel",
-   "ex": [
-    0,
-    0,
-    760
-   ],
-   "rides": true,
-   "internal": null
-  },
-  {
-   "id": "inj_5",
-   "inst": "inj",
-   "bom": "噴射泵與噴油器",
+   "id": "carb_1",
+   "inst": "carb",
+   "bom": "化油器與點火系統",
    "layer": "power",
    "mat": "plastic",
    "ex": [
@@ -5787,11 +5798,123 @@
    "internal": null
   },
   {
-   "id": "inj_6",
-   "inst": "inj",
-   "bom": "噴射泵與噴油器",
+   "id": "carb_2",
+   "inst": "carb",
+   "bom": "化油器與點火系統",
    "layer": "power",
    "mat": "zinc",
+   "ex": [
+    0,
+    0,
+    760
+   ],
+   "rides": true,
+   "internal": null
+  },
+  {
+   "id": "carb_3",
+   "inst": "carb",
+   "bom": "化油器與點火系統",
+   "layer": "power",
+   "mat": "blackox",
+   "ex": [
+    0,
+    0,
+    760
+   ],
+   "rides": true,
+   "internal": null
+  },
+  {
+   "id": "carb_4",
+   "inst": "carb",
+   "bom": "化油器與點火系統",
+   "layer": "power",
+   "mat": "zinc",
+   "ex": [
+    0,
+    0,
+    760
+   ],
+   "rides": true,
+   "internal": null
+  },
+  {
+   "id": "carb_5",
+   "inst": "carb",
+   "bom": "化油器與點火系統",
+   "layer": "power",
+   "mat": "brass",
+   "ex": [
+    0,
+    0,
+    760
+   ],
+   "rides": true,
+   "internal": null
+  },
+  {
+   "id": "carb_6",
+   "inst": "carb",
+   "bom": "化油器與點火系統",
+   "layer": "power",
+   "mat": "steel",
+   "ex": [
+    0,
+    0,
+    760
+   ],
+   "rides": true,
+   "internal": null
+  },
+  {
+   "id": "carb_7",
+   "inst": "carb",
+   "bom": "化油器與點火系統",
+   "layer": "power",
+   "mat": "zinc",
+   "ex": [
+    0,
+    0,
+    760
+   ],
+   "rides": true,
+   "internal": null
+  },
+  {
+   "id": "carb_8",
+   "inst": "carb",
+   "bom": "化油器與點火系統",
+   "layer": "power",
+   "mat": "cream",
+   "ex": [
+    0,
+    0,
+    760
+   ],
+   "rides": true,
+   "internal": null
+  },
+  {
+   "id": "carb_9",
+   "inst": "carb",
+   "bom": "化油器與點火系統",
+   "layer": "power",
+   "mat": "rubber",
+   "ex": [
+    0,
+    0,
+    760
+   ],
+   "rides": true,
+   "internal": null
+  },
+  {
+   "id": "carb_10",
+   "inst": "carb",
+   "bom": "化油器與點火系統",
+   "layer": "power",
+   "mat": "hose",
    "ex": [
     0,
     0,
@@ -5941,7 +6064,7 @@
    "internal": null
   },
   {
-   "id": "engint_307",
+   "id": "engint_315",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -5955,7 +6078,7 @@
    "internal": "曲軸"
   },
   {
-   "id": "engint_308",
+   "id": "engint_316",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -5969,7 +6092,7 @@
    "internal": "連桿"
   },
   {
-   "id": "engint_309",
+   "id": "engint_317",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -5983,7 +6106,7 @@
    "internal": "活塞"
   },
   {
-   "id": "engint_310",
+   "id": "engint_318",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -5997,7 +6120,7 @@
    "internal": "活塞銷"
   },
   {
-   "id": "engint_311",
+   "id": "engint_319",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6011,7 +6134,7 @@
    "internal": "活塞環（氣環 ×2、油環 ×1）"
   },
   {
-   "id": "engint_312",
+   "id": "engint_320",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6025,7 +6148,7 @@
    "internal": "缸套"
   },
   {
-   "id": "engint_313",
+   "id": "engint_321",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6039,7 +6162,7 @@
    "internal": "汽缸墊片"
   },
   {
-   "id": "engint_314",
+   "id": "engint_322",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6053,7 +6176,7 @@
    "internal": "進氣門"
   },
   {
-   "id": "engint_315",
+   "id": "engint_323",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6067,7 +6190,7 @@
    "internal": "進氣門彈簧與彈簧座"
   },
   {
-   "id": "engint_316",
+   "id": "engint_324",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6081,7 +6204,7 @@
    "internal": "進氣門搖臂"
   },
   {
-   "id": "engint_317",
+   "id": "engint_325",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6095,7 +6218,7 @@
    "internal": "進氣門推桿與挺桿"
   },
   {
-   "id": "engint_318",
+   "id": "engint_326",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6109,7 +6232,7 @@
    "internal": "排氣門"
   },
   {
-   "id": "engint_319",
+   "id": "engint_327",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6123,7 +6246,7 @@
    "internal": "排氣門彈簧與彈簧座"
   },
   {
-   "id": "engint_320",
+   "id": "engint_328",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6137,7 +6260,7 @@
    "internal": "排氣門搖臂"
   },
   {
-   "id": "engint_321",
+   "id": "engint_329",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6151,7 +6274,7 @@
    "internal": "排氣門推桿與挺桿"
   },
   {
-   "id": "engint_322",
+   "id": "engint_330",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6162,10 +6285,10 @@
     760
    ],
    "rides": true,
-   "internal": "凸輪軸與正時齒輪（含噴射泵凸輪）"
+   "internal": "凸輪軸與正時齒輪"
   },
   {
-   "id": "engint_323",
+   "id": "engint_331",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6179,7 +6302,7 @@
    "internal": "曲軸正時齒輪"
   },
   {
-   "id": "engint_324",
+   "id": "engint_332",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6193,7 +6316,7 @@
    "internal": "下主軸承"
   },
   {
-   "id": "engint_325",
+   "id": "engint_333",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6207,7 +6330,7 @@
    "internal": "上主軸承"
   },
   {
-   "id": "engint_326",
+   "id": "engint_334",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6221,7 +6344,7 @@
    "internal": "飛輪（含風扇葉片、齒圈、磁鐵）"
   },
   {
-   "id": "engint_327",
+   "id": "engint_335",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6235,7 +6358,7 @@
    "internal": "發電線圈"
   },
   {
-   "id": "engint_328",
+   "id": "engint_336",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6249,7 +6372,7 @@
    "internal": "手拉啟動盤"
   },
   {
-   "id": "engint_329",
+   "id": "engint_337",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
@@ -6260,21 +6383,21 @@
     760
    ],
    "rides": true,
-   "internal": "機油泵與濾網"
+   "internal": "攪油齒輪（飛濺潤滑）"
   },
   {
-   "id": "engint_330",
+   "id": "engint_338",
    "inst": "eng_int",
    "bom": "引擎內部件",
    "layer": "power",
-   "mat": "steel",
+   "mat": "blackox",
    "ex": [
     0,
     0,
     760
    ],
    "rides": true,
-   "internal": "噴油嘴"
+   "internal": "點火線圈（TCI）"
   },
   {
    "id": "pw_bat_pos",
@@ -6811,7 +6934,21 @@
   {
    "id": "en_stop",
    "inst": "en_stop",
-   "bom": "熄火電磁閥線",
+   "bom": "引擎控制線（斷油電磁閥）",
+   "layer": "harness",
+   "mat": "wgrey",
+   "ex": [
+    0,
+    0,
+    590
+   ],
+   "rides": false,
+   "internal": null
+  },
+  {
+   "id": "en_kill",
+   "inst": "en_kill",
+   "bom": "點火熄火線",
    "layer": "harness",
    "mat": "wgrey",
    "ex": [
@@ -6853,7 +6990,7 @@
   {
    "id": "hoses_0",
    "inst": "hoses",
-   "bom": "燃油管與回油管",
+   "bom": "燃油管",
    "layer": "harness",
    "mat": "hose",
    "ex": [
@@ -6867,7 +7004,7 @@
   {
    "id": "hoses_1",
    "inst": "hoses",
-   "bom": "燃油管與回油管",
+   "bom": "燃油管",
    "layer": "harness",
    "mat": "hose",
    "ex": [
@@ -6881,21 +7018,7 @@
   {
    "id": "hoses_2",
    "inst": "hoses",
-   "bom": "燃油管與回油管",
-   "layer": "harness",
-   "mat": "hoseclear",
-   "ex": [
-    0,
-    0,
-    590
-   ],
-   "rides": true,
-   "internal": null
-  },
-  {
-   "id": "hoses_3",
-   "inst": "hoses",
-   "bom": "燃油管與回油管",
+   "bom": "燃油管",
    "layer": "harness",
    "mat": "stainless",
    "ex": [

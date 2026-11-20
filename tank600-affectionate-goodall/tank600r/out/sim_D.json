@@ -1,13 +1,13 @@
 {
- "name": "TANK600-RD 柴油款",
+ "name": "TANK600-RD 汽油款",
  "variant": "D",
- "mass_kg": 201.3,
+ "mass_kg": 183.8,
  "cg": [
-  -18.7,
-  0.6,
-  220.5
+  -28.8,
+  2.7,
+  213.5
  ],
- "cg_ride_frac": 0.279,
+ "cg_ride_frac": 0.208,
  "track": {
   "wheels": [
    [

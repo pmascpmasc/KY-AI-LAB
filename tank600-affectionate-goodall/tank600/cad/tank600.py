@@ -304,7 +304,7 @@ def build_deck():
     tip = box(ENG_X - 22, ENG_X + 22, 170, CUT_W / 2, bz, bz + 4)
     add_lr(tip, "blade_tip", "甩刀片", L, "steel", "甩刀片", (0, 0, 0), note=f"割草寬度 {CUT_W}")
     add(cyl_z(ENG_X, 0, 30, bz + 10, bz + 34), "blade_hub", "刀座轂", L, "blacksteel", "刀座轂", (0, 0, 40))
-    add(cyl_z(ENG_X, 0, 12.5, bz + 34, DECK_Z1), "crankshaft", "引擎出力軸 Ø25（直結）", L, "steel", "出力軸", (0, 0, 70))
+    add(cyl_z(ENG_X, 0, 11.1, bz + 34, DECK_Z1), "crankshaft", "引擎出力軸 Ø22.2（直結）", L, "steel", "出力軸", (0, 0, 70))
 
 
 # ------------------------------------------------------------------ 5. 升降機構
@@ -390,10 +390,10 @@ def build_power():
     shell = cq.Workplane("XZ").polyline(BOX_PROFILE).close().extrude(2 * FRAME_Y).translate((0, FRAME_Y, 0)).shell(-3).val()
     add(shell, "ebox", "電控箱箱體（鈑金 t3）", L, "red", "電控箱箱體", E)
     EI = (-235, 0, 300)
-    for i, y0 in enumerate([60, -240]):
-        add(box(-417, -345, y0, y0 + 180, 115, 255), f"battery_{i}", "12V 電池", L, "plastic", "12V 電池（串聯 24V）", EI, note="位置推定")
-        for j, dy in enumerate([35, 145]):
-            add(cyl_z(-381, y0 + dy, 7, 255, 263), f"battery_{i}_post_{j}", "電池樁頭", L, "brass", "12V 電池（串聯 24V）", EI, qty=0)
+    for i, y0 in enumerate([60, -211]):
+        add(box(-443, -345, y0, y0 + 151, 115, 212.5), f"battery_{i}", "12V 電池", L, "plastic", "12V 電池（串聯 24V）", EI, note="位置推定")
+        for j, dy in enumerate([14, 137]):
+            add(box(-398, -390, y0 + dy - 3.2, y0 + dy + 3.2, 212.5, 219), f"battery_{i}_post_{j}", "電池樁頭", L, "brass", "12V 電池（串聯 24V）", EI, qty=0)
     add(box(-415, -345, -50, 50, 115, 175), "controller", "遙控接收/馬達控制器", L, "zinc", "控制器", EI, note="位置推定")
 
     n = on_panel(0, 1, 1)[1]
@@ -402,7 +402,7 @@ def build_power():
     add(on_panel(-88, 16, 6)[0], "volt_meter", "電壓錶", L, "blue", "電壓錶", EP)
     add(on_panel(-157, 30, 3)[0], "estop_base", "急停標示環", L, "yellow", "急停開關", EP, qty=0)
     add(fuse(on_panel(-157, 12, 14, 3)[0], on_panel(-157, 20, 12, 14)[0]), "estop", "急停開關", L, "estop", "急停開關", EP)
-    add(fuse(on_panel(-225, 13, 10)[0], on_panel(-225, 5, 8, 10)[0]), "key_switch", "鑰匙開關", L, "plastic", "鑰匙開關", EP)
+    add(fuse(on_panel(-225, 14.5, 10)[0], on_panel(-225, 5, 8, 10)[0]), "key_switch", "鑰匙開關", L, "plastic", "鑰匙開關", EP)
     EU = (E[0], 0, E[2] + 90)
     add(box(-392, -348, 20, 185, TOP_Z, TOP_Z + 0.8), "box_label", "警告標籤", L, "yellow", "警告標籤", EU)
     add(cyl_z(-368, 245, 26, TOP_Z, TOP_Z + 12), "beacon_base", "警示燈座", L, "plastic", "警示燈", EU)

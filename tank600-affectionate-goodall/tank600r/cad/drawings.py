@@ -388,8 +388,8 @@ def embed(S, name, x, y, w):
 
 
 def render_pages():
-    for k, (title, shots) in enumerate([("彩現圖（一）外觀", [("1_both", "兩款並列：左後為汽油款、右前為電動款"), ("2_diesel", "汽油款 TANK600-RD"), ("3_electric", "電動款 TANK600-RE"), ("4_electronics", "電控箱（透明上蓋）")]),
-                                        ("彩現圖（二）越障與賽道", [("5_electric_stairs", "電動款上樓梯（姿態取自模擬）"), ("6_diesel_hurdle", "汽油款跨 20 cm 橫桿（姿態取自模擬）"), ("7_course", "沙崙越野賽道全景"), ("8_diesel_engine", "汽油引擎與感測平台")])]):
+    for k, (title, shots) in enumerate([("彩現圖（一）外觀", [("1_both", "兩款並列：左後為汽油款、右前為電動款"), ("2_gasoline", "汽油款 TANK600-RD"), ("3_electric", "電動款 TANK600-RE"), ("4_electronics", "電控箱（透明上蓋）")]),
+                                        ("彩現圖（二）越障與賽道", [("5_electric_stairs", "電動款上樓梯（姿態取自模擬）"), ("6_gasoline_hurdle", "汽油款跨 20 cm 橫桿（姿態取自模擬）"), ("7_course", "沙崙越野賽道全景"), ("8_gasoline_engine", "汽油引擎與感測平台")])]):
         S = Sheet()
         for i, (name, cap) in enumerate(shots):
             x, y = 14 + 198 * (i % 2), 16 + 118 * (i // 2)

@@ -61,10 +61,10 @@ def build_control(A, v):
     put(A, "配電保險絲盒", L, E.fuse_box(), "fb", P(-486, 25), mass=0.15, src="採購", spec="6 路片式保險絲盒（10／15／20／5／30／7.5 A）", dims={"外形": "85×50×32"})
     put(A, "無線模組", L, E.router(), "rt", P(-484, -85), mass=0.3, src="採購", spec="2.4／5 GHz 工業無線模組，3 埠乙太網路，12 V", dims={"外形": "100×65×24"})
     put(A, "預充電模組", L, E.precharge(), "pre", P(-476, -190), mass=0.15, src="採購", spec="50 W 100 Ω 鋁殼電阻 + 24 V 繼電器", dims={"電阻": "50×28×16"})
-    put(A, "DC-DC 轉換器 48→24 V", L, E.dcdc(100, 60, 32), "d24", P(-386, 72, 0), mass=0.5, src="採購", spec="隔離型 300 W，輸出 24 V 12.5 A（推桿、接觸器、安全迴路）", dims={"外形": "100×60×32"})
-    put(A, "DC-DC 轉換器 48→12 V", L, E.dcdc(80, 55, 28), "d12", P(-386, -15, 0), mass=0.3, src="採購", spec="隔離型 150 W，輸出 12 V 12.5 A（Jetson、光達、無線、燈）", dims={"外形": "80×55×28"})
+    put(A, "DC-DC 轉換器 48→24 V", L, E.dcdc_din(40, 113.5), "d24", P(-366, 35), mass=0.8, src="採購", spec="明緯 DDR-240C-24：DIN 軌式隔離型 240 W，輸入 33.6–67.2 V，輸出 24 V 10 A、峰值 15 A（推桿、接觸器、安全迴路）", dims={"外形": "40×125.2×113.5"})
+    put(A, "DC-DC 轉換器 48→12 V", L, E.dcdc_din(32, 102, "48→12 V"), "d12", P(-404, 35), mass=0.5, src="採購", spec="明緯 DDR-120C-12：DIN 軌式隔離型 120 W，輸入 33.6–67.2 V，輸出 12 V 10 A（Jetson、光達、無線、燈）", dims={"外形": "32×125.2×102"})
     put(A, "USB-CAN 轉接器", L, E.can_adapter(), "can", P(-386, -85, 0), mass=0.05, src="採購", spec="USB 轉 CAN 2.0B，1 Mbps", dims={"外形": "60×34×16"})
-    put(A, "遙控接收機", L, E.rc_receiver(), "rc", P(-376, -130, 0), mass=0.03, src="採購", spec="2.4 GHz 10 通道（人工接管、遠端急停）", dims={"外形": "48×28×15"})
+    put(A, "遙控接收機", L, E.rc_receiver(), "rc", P(-376, -130, 0), mass=0.03, src="採購", spec="Futaba R7008SB：2.4 GHz FASSTest，8 通道＋S.BUS（人工接管、遠端急停）", dims={"外形": "47.3×24.9×14.3"})
     put(A, "光達介面盒", L, E.lidar_box(), "lb", P(-392, -205, 0), mass=0.2, src="採購", spec="VLP-16 介面盒：乙太網路 + 12 V 電源", dims={"外形": "89×51×25"})
 
 

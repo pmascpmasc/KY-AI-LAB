@@ -89,21 +89,21 @@
   },
   {
    "id": "RD",
-   "name": "RD 柴油",
-   "full": "TANK600-RD 柴油款",
-   "time": 458,
-   "energyWh": 32.7,
+   "name": "RD 汽油",
+   "full": "TANK600-RD 汽油款",
+   "time": 460,
+   "energyWh": 30,
    "stations": [
     {
      "n": 1,
      "name": "跨越障礙",
-     "status": "通過",
-     "why": "",
-     "maxPitch": 29.1,
-     "maxRoll": 1,
-     "maxSlip": 0.32,
-     "maxTorque": 74,
-     "time": 35
+     "status": "有風險",
+     "why": "傾角超過引擎允許的 30°（潤滑）",
+     "maxPitch": 32.4,
+     "maxRoll": 1.7,
+     "maxSlip": 0.3,
+     "maxTorque": 75,
+     "time": 36
     },
     {
      "n": 2,
@@ -112,8 +112,8 @@
      "why": "",
      "maxPitch": 3.5,
      "maxRoll": 1.3,
-     "maxSlip": 0.2,
-     "maxTorque": 48,
+     "maxSlip": 0.19,
+     "maxTorque": 47,
      "time": 40
     },
     {
@@ -121,10 +121,10 @@
      "name": "樓梯上行與平台",
      "status": "有風險",
      "why": "傾角超過引擎允許的 30°（潤滑）",
-     "maxPitch": 37.7,
-     "maxRoll": 1.3,
-     "maxSlip": 0.42,
-     "maxTorque": 86,
+     "maxPitch": 37.9,
+     "maxRoll": 0.2,
+     "maxSlip": 0.35,
+     "maxTorque": 66,
      "time": 16
     },
     {
@@ -132,10 +132,10 @@
      "name": "斜坡下行",
      "status": "通過",
      "why": "",
-     "maxPitch": 23.6,
-     "maxRoll": 0.2,
-     "maxSlip": 0.68,
-     "maxTorque": 63,
+     "maxPitch": 23.1,
+     "maxRoll": 0.1,
+     "maxSlip": 0.63,
+     "maxTorque": 55,
      "time": 15
     },
     {
@@ -146,30 +146,30 @@
      "maxPitch": 0,
      "maxRoll": 0,
      "maxSlip": 0.1,
-     "maxTorque": 40,
+     "maxTorque": 37,
      "time": 57
     },
     {
      "n": 6,
      "name": "交叉俯仰側傾坡道",
      "status": "有風險",
-     "why": "傾角超過引擎允許的 30°（潤滑）；履帶打滑（最多 71%）",
-     "maxPitch": 31.3,
-     "maxRoll": 13.5,
+     "why": "履帶打滑（最多 71%）",
+     "maxPitch": 29.4,
+     "maxRoll": 13.6,
      "maxSlip": 0.71,
-     "maxTorque": 76,
-     "time": 74
+     "maxTorque": 61,
+     "time": 75
     },
     {
      "n": 7,
      "name": "礫石堆坡面",
      "status": "有風險",
      "why": "履帶打滑（最多 100%）",
-     "maxPitch": 20.3,
-     "maxRoll": 5.9,
+     "maxPitch": 21.8,
+     "maxRoll": 5.3,
      "maxSlip": 1,
-     "maxTorque": 67,
-     "time": 104
+     "maxTorque": 63,
+     "time": 106
     }
    ]
   },

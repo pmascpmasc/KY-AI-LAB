@@ -1,13 +1,13 @@
 {
  "name": "TANK600-RE 電動款",
  "variant": "E",
- "mass_kg": 192.7,
+ "mass_kg": 193.2,
  "cg": [
-  20.8,
+  19.7,
   1.2,
-  215.6
+  216.1
  ],
- "cg_ride_frac": 0.119,
+ "cg_ride_frac": 0.118,
  "track": {
   "wheels": [
    [

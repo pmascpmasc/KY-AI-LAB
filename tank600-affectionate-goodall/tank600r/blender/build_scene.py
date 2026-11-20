@@ -334,17 +334,17 @@ def main():
         print("算圖", name)
 
     shot("1_both", P(1.6, 2.6, 11.0), P(5.6, 0.3, 6.0), 40)
-    shot("2_diesel", P(8.4, 1.6, 1.6), P(5.45, 0.33, 4.5), 50)
+    shot("2_gasoline", P(8.4, 1.6, 1.6), P(5.45, 0.33, 4.5), 50)
     shot("3_electric", P(2.9, 1.8, 10.3), P(5.5, 0.33, 7.5), 55)
     shot("4_electronics", P(4.15, 1.25, 8.25), P(5.03, 0.36, 7.5), 60)
-    shot("8_diesel_engine", P(6.9, 1.25, 3.2), P(5.6, 0.42, 4.5), 60)
+    shot("8_gasoline_engine", P(6.9, 1.25, 3.2), P(5.6, 0.42, 4.5), 60)
     # 越障姿態：由準靜態模擬取得
     poses = json.loads(subprocess.run(["node", str(Path(__file__).parent / "pose_at.mjs")], capture_output=True, text=True, check=True).stdout)
     pose(e, poses["E_stairs"])
     pose(d, poses["D_hurdle"])
     se, sd = poses["E_stairs"], poses["D_hurdle"]
     shot("5_electric_stairs", P(se["x"] - 2.6, se["h"] + 1.6, se["z"] + 3.4), P(se["x"] + 0.2, se["h"] + 0.3, se["z"]), 50)
-    shot("6_diesel_hurdle", P(sd["x"] + 2.8, 1.3, sd["z"] + 3.0), P(sd["x"], sd["h"] + 0.3, sd["z"]), 50)
+    shot("6_gasoline_hurdle", P(sd["x"] + 2.8, 1.3, sd["z"] + 3.0), P(sd["x"], sd["h"] + 0.3, sd["z"]), 50)
     shot("7_course", P(58, 92, 78), P(60, 0, -1), 32)
 
 
