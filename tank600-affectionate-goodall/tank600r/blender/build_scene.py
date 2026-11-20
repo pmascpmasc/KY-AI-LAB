@@ -290,7 +290,7 @@ def main():
     meta0 = json.loads((OUT / "parts_D.json").read_text())
     mats = {k: material("車 " + k, m[:3], m[3], m[4], m[5], emit=1.5 if k in ("amber", "ledwhite") else 0) for k, m in meta0["mats"].items()}
     build_course()
-    d, _ = import_vehicle("D", mats, P(5.5, 0, W["ZO"]))          # 柴油款停在起點後的去程車道
+    d, _ = import_vehicle("D", mats, P(5.5, 0, W["ZO"]))          # 汽油款停在起點後的去程車道
     e, _ = import_vehicle("E", mats, P(5.5, 0, W["ZO"] + 3.0))    # 電動款停在旁通道
     # 光與天空
     sun = bpy.data.objects.new("太陽", bpy.data.lights.new("太陽", "SUN"))

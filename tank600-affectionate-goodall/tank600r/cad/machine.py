@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""TANK600-R 整車組立：柴油款 (D) 與電動款 (E)。
+"""TANK600-R 整車組立：汽油款 (D，代號沿用 RD) 與電動款 (E)。
 
   共用：越障梯形履帶底盤、割草刀盤與升降、48 V 行走驅動、自主巡航電控與感測。
-  D 款：DV360 柴油引擎直結刀盤；行走由 48 V 20 Ah 緩衝電池供電，引擎發電線圈經升壓充電器補電。
+  D 款：LONCIN LC1P75F 級汽油引擎直結刀盤；行走由 48 V 20 Ah 緩衝電池供電，引擎發電線圈經升壓充電器補電。
   E 款：48 V 100 Ah 磷酸鐵鋰電池組；1.5 kW 無刷馬達直結刀盤。
 
 執行：python3 tank600r/cad/machine.py   ->  tank600r/out/ 下的 STEP、GLB、parts_*.json、sim_*.json
@@ -21,7 +21,7 @@ import engine as G
 from geo import LAYERS, MATS, Asm, box, cbox, compound, cut, cyl_x, cyl_y, cyl_z, fuse, hexbolt, hexprism, move, rbox, wire
 
 OUT = Path(__file__).resolve().parent.parent / "out"
-NAMES = {"D": "TANK600-RD 柴油款", "E": "TANK600-RE 電動款"}
+NAMES = {"D": "TANK600-RD 汽油款", "E": "TANK600-RE 電動款"}
 BOX_AT = dict(pos=(-475, 0, 270))            # 電控箱底面中心
 PLATE_Z = 285                                # 電控箱安裝板頂面
 SENSE_Z = 456                                # 感測平台頂面
@@ -110,19 +110,20 @@ def build_energy(A, v):
 def build_power(A, v):
     L = "power"
     if v == "E":
-        put(A, "刀盤無刷馬達", L, E.blade_motor(), "bm", ENG_AT, mass=7.5, src="採購", rides=True, spec="48 V 1.5 kW 無刷馬達，3000 rpm，立式直結刀軸 Ø25", dims={"法蘭": "Ø190", "高": 150, "軸": "Ø25×60"})
+        put(A, "刀盤無刷馬達", L, E.blade_motor(), "bm", ENG_AT, mass=7.5, src="採購", rides=True, spec="48 V 1.5 kW 無刷馬達，3000 rpm，立式直結刀軸 Ø22.2（7/8″，與汽油款共用刀座轂）", dims={"法蘭": "Ø190", "高": 150, "軸": "Ø22.2×60"})
         return
     kw = dict(at=ENG_AT, rides=True)
-    A.comp("柴油引擎本體 DV360", L, G.long_block() + G.oil_parts(), "eng", mass=30.0, src="採購", **kw,
-           spec=f"垂直軸單缸氣冷直噴柴油，{G.SPEC['缸徑 × 行程']}，{G.DISP_CC:.0f} cm³，{G.P_KW} kW／{G.RPM} rpm（概念設計，詳見引擎設計圖）",
-           dims={"缸徑×行程": f"{G.BORE:.0f}×{G.STROKE:.0f}", "安裝孔": "236×236 M10×4", "出力軸": "Ø25"})
+    A.comp("汽油引擎本體 LC1P75F", L, G.long_block() + G.oil_parts(), "eng", mass=14.5, src="採購", **kw,
+           spec=f"{G.MODEL} 級直立軸單缸氣冷 OHV 汽油引擎，{G.SPEC['缸徑 × 行程']}，{G.DISP_CC:.0f} cm³，標稱 {G.P_KW} kW（7.5 HP）／{G.RPM} rpm（構造示意見引擎圖 R-G01～G03）",
+           dims={"缸徑×行程": f"{G.BORE:.0f}×{G.STROKE:.0f}", "安裝孔": f"4×Ø9，節圓 Ø{G.MOUNT_BC:.0f}", "出力軸": f"Ø{G.SHAFT_D}（7/8″）"})
     tank, vol = G.fuel_tank()
-    A.comp("柴油油箱 3.5 L", L, tank, "tank", mass=4.2, **kw, spec=f"SPCC 沖壓焊接油箱，容積約 {vol:.1f} L，含油箱蓋（通氣）與油箱開關", dims={"外形": "204×192×94", "加油口": "Ø44"})
-    A.comp("空氣濾清器", L, G.air_cleaner(), "aircl", mass=0.6, src="採購", **kw, spec="乾式紙質濾芯 Ø104×116，橡膠進氣彎管 Ø32", dims={"筒身": "Ø104×100", "管徑": 32})
-    A.comp("消音器", L, G.muffler(), "muff", mass=1.5, src="採購", **kw, spec="膨脹室式消音器 182×76×90，不鏽鋼防燙護罩，排氣管 Ø28", dims={"筒身": "182×76×90", "排氣管": "Ø28"})
-    A.comp("噴射泵與噴油器", L, G.injection(), "inj", mass=1.3, src="採購", **kw, spec="柱塞式噴射泵（柱塞 Ø6）、高壓鋼管 Ø6×Ø2、孔式噴油器（開啟壓力 19.6 MPa）、熄火電磁閥 12 V", dims={"高壓管": "Ø6×Ø2", "開啟壓力": "19.6 MPa"})
-    A.comp("啟動馬達", L, G.starter(), "starter", mass=2.6, src="採購", **kw, spec="12 V 0.8 kW 啟動馬達，含電磁開關", dims={"本體": "Ø72×132"})
-    A.comp("燃油濾清器", L, G.fuel_filter(), "ffilter", mass=0.2, src="採購", **kw, spec="透明沉澱杯式濾清器，濾芯 10 μm", dims={"杯": "Ø32×44"})
+    A.comp("汽油油箱 3 L", L, tank, "tank", mass=3.4, **kw, spec=f"SPCC 沖壓焊接油箱，容積約 {vol:.1f} L，含油箱蓋（通氣）與油箱開關；92 無鉛汽油", dims={"外形": "174×192×94", "加油口": "Ø44"})
+    A.comp("空氣濾清器", L, G.air_cleaner(), "aircl", mass=0.6, src="採購", **kw, spec="乾式紙質濾芯 Ø104×88，橡膠進氣彎管 Ø32（汽缸頭 → 化油器 → 濾清器）", dims={"筒身": "Ø104×88", "管徑": 32})
+    A.comp("消音器", L, G.muffler(), "muff", mass=1.2, src="採購", **kw, spec="膨脹室式消音器 144×76×90，不鏽鋼防燙護罩，排氣管 Ø28", dims={"筒身": "144×76×90", "排氣管": "Ø28"})
+    A.comp("化油器與點火系統", L, G.carb_ignition(), "carb", mass=0.9, src="採購", **kw, spec="浮筒式化油器（喉管 Ø22）附 12 V 斷油電磁閥與調速連桿；電晶體磁電機點火（TCI），火星塞 F7RTC 同級，附火星塞帽與高壓線",
+           dims={"喉管": "Ø22", "火星塞": "M14×1.25"})
+    A.comp("啟動馬達", L, G.starter(), "starter", mass=1.6, src="採購", **kw, spec="12 V 啟動馬達，含電磁開關", dims={"本體": "Ø72×132"})
+    A.comp("燃油濾清器", L, G.fuel_filter(), "ffilter", mass=0.2, src="採購", **kw, spec="透明沉澱杯式汽油濾清器，濾芯 10 μm", dims={"杯": "Ø32×44"})
     A.comp("整流調壓器", L, G.regulator(), "reg", mass=0.3, src="採購", **kw, spec="12 V 15 A 整流調壓器（飛輪發電線圈）", dims={"外形": "38×50×65"})
     for name, shape, mat in G.internals():          # 內部件：只在引擎圖與 Blender 剖視用，不另列 BOM
         A.parts.append(dict(id=f"engint_{len(A.parts)}", inst="eng_int", bom="引擎內部件", layer=L, mat=mat, shape=shape.translate(cq.Vector(*ENG_AT["pos"])),
@@ -139,7 +140,7 @@ ENDS = {"pw_bat_pos": "電池正極 → 主保險絲座", "pw_bat_neg": "電池�
         "act_l": "推桿繼電器模組 → 左推桿", "act_r": "推桿繼電器模組 → 右推桿", "sn_lidar": "光達介面盒 → VLP-16", "sn_zed": "Jetson USB 3.0 → ZED 2",
         "sn_ant1": "無線模組 → 天線 1", "sn_ant2": "無線模組 → 天線 2", "sn_beacon": "DC-DC 12 V → 警示燈", "sn_led": "DC-DC 12 V → LED 燈條",
         "bl_bat": "電池正極 → 刀盤控制器", "bl_motor": "刀盤控制器 U/V/W → 刀盤馬達", "bl_charge": "充電座 → 電池", "en_start": "啟動電池 + → 啟動馬達 B",
-        "en_gnd": "啟動電池 − → 引擎本體", "en_stop": "端子台 → 熄火電磁閥", "en_dyn": "整流調壓器 → 升壓充電器", "en_chg": "升壓充電器 → 緩衝電池"}
+        "en_gnd": "啟動電池 − → 引擎本體", "en_stop": "端子台 → 化油器斷油電磁閥", "en_kill": "引擎控制線分岔 → 點火線圈熄火端", "en_dyn": "整流調壓器 → 升壓充電器", "en_chg": "升壓充電器 → 緩衝電池"}
 
 def build_harness(A, v):
     L = "harness"
@@ -239,13 +240,15 @@ def build_harness(A, v):
         run("en_start", "啟動馬達電源線", "wred", 8, [b12, up(b12, 300), (340, -200, 300), (300, -236, 300), (-240, -236, 300), (-240, sb[1], sb[2] + 30), (sb[0], sb[1], sb[2] + 30), sb], "6 AWG 紅色，12 V 啟動電池 → 啟動馬達 B 端", 0.15)
         gd, bn = p["eng.ground"], p["b12.neg"]
         run("en_gnd", "引擎搭鐵線", "wblack", 8, [bn, up(bn, 290), (340, -60, 290), (300, -228, 276), (gd[0], -228, 276), (gd[0], gd[1] - 20, gd[2] + 30), gd], "6 AWG 黑色，啟動電池負極 → 引擎本體", 0.15)
-        st = p["eng.stop"]
-        run("en_stop", "熄火電磁閥線", "wgrey", 4, [p["din.t5"], up(p["din.t5"], ZB + 94), (g[2][0], g[2][1] - 30, ZB + 94), (g[2][0], g[2][1] - 30, g[2][2]), g[2], (g[2][0], TL + 4, TZ + 30), (-260, TL - 14, TZ + 30),
-                                               (-260, st[1], st[2] + 40), (st[0], st[1], st[2] + 40), st], "2 芯 18 AWG，12 V 通電運轉、斷電熄火", 0.03)
+        st, kl = p["eng.stop"], p["eng.kill"]
+        br = (-200, st[1] + 54, st[2] - 3)                              # 引擎控制線走引擎 +Y 側（空氣濾清器下方），在這裡分出熄火線
+        run("en_stop", "引擎控制線（斷油電磁閥）", "wgrey", 4, [p["din.t5"], up(p["din.t5"], ZB + 94), (g[2][0], g[2][1] - 30, ZB + 94), (g[2][0], g[2][1] - 30, g[2][2]), g[2], (g[2][0], TL + 4, TZ + 30), (-260, TL - 14, TZ + 30),
+                                                        br, (st[0] - 28, st[1] + 54, st[2] - 3), (st[0], st[1] + 24, st[2] - 7), st], "3 芯 18 AWG：斷油電磁閥 12 V（通電運轉、斷電斷油）、熄火線、搭鐵", 0.03)
+        run("en_kill", "點火熄火線", "wgrey", 3, [br, (-120, st[1] + 54, kl[2] - 20), (kl[0], kl[1] + 12, kl[2] - 6), kl], "18 AWG：接點火線圈的熄火端，搭鐵即熄火", 0.01)
         dy, cb = p["eng.dynamo"], p["chg.bp"]
         run("en_dyn", "發電線圈輸出線", "wyellow", 5, [dy, (dy[0], dy[1] + 30, dy[2]), (dy[0], TL - 26, 300), (300, TL - 26, 300), (345, 60, 300), (cb[0], cb[1], cb[2] + 26), cb], "2 芯 14 AWG 黃色，整流調壓器 → 升壓充電器", 0.05)
         run("en_chg", "充電輸出線", "wred", 5, [p["chg.u"], up(p["chg.u"], 340), (p["bat.pos"][0], p["bat.pos"][1], 340), p["bat.pos"]], "12 AWG 紅黑，升壓充電器 → 緩衝電池", 0.05)
-        A.comp("燃油管與回油管", L, G.hoses(), "hoses", at=ENG_AT, rides=True, mass=0.15, src="採購", spec="耐油橡膠管 Ø9×Ø5（供油）、透明 PU 管 Ø6×Ø4（回油），不鏽鋼管束", dims={"供油管": "Ø9×Ø5", "回油管": "Ø6×Ø4"})
+        A.comp("燃油管", L, G.hoses(), "hoses", at=ENG_AT, rides=True, mass=0.1, src="採購", spec="耐汽油橡膠管 Ø9×Ø5（油箱開關 → 濾清器 → 化油器），不鏽鋼管束", dims={"供油管": "Ø9×Ø5"})
 
 
 # ------------------------------------------------------------------ 組立、質量、輸出

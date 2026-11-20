@@ -1,4 +1,4 @@
-// 讓 TANK600-R（柴油款 D、電動款 E）跑沙崙越野賽道七關。
+// 讓 TANK600-R（汽油款 D、電動款 E）跑沙崙越野賽道七關。
 // node tank600r/sim/run_course.mjs [sim 參數 JSON ...]   預設讀 out/sim_D.json、out/sim_E.json
 // 賽道與準靜態求解器共用 tank600/viewer/src 的 course.js、sim.js。
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';

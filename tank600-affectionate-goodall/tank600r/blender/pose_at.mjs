@@ -1,4 +1,4 @@
-// 由準靜態模擬取出兩個越障瞬間的車體姿態（給 Blender 算圖用）：電動款在樓梯上、柴油款跨 20 cm 橫桿。
+// 由準靜態模擬取出兩個越障瞬間的車體姿態（給 Blender 算圖用）：電動款在樓梯上、汽油款跨 20 cm 橫桿。
 import { readFileSync } from 'node:fs';
 import { buildRoute, height, W, ST } from '../../tank600/viewer/src/course.js';
 import { createSim } from '../../tank600/viewer/src/sim.js';

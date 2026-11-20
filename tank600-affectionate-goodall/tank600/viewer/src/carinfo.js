@@ -13,7 +13,7 @@ const rCommon = (P) => ({
   note: '參考設計：梯形履帶、前惰輪軸心抬到 300 mm、自主巡航感測與運算；尺寸由參數化模型給定，重量是估算值。',
   lim: { step: '前惰輪軸心抬高到 300 mm', cg: `${P.mass_kg} kg，各零件估重加總`, belly: '刀盤、電池托盤、馬達、前保險桿取最低', drive: '48 V 1 kW 伺服 ×2，25:1 減速' },
   runNote: `重心由模型各零件的估計重量加總而得（${P.mass_kg} kg）。驅動是 48 V 1 kW 伺服馬達 ×2 經 25:1 減速，鏈輪扭矩額定 72 N·m、短時 180 N·m；平地車速 ${P.v_max.toFixed(2)} m/s，障礙上 0.25 m/s。`
-    + (P.tilt_limit_deg ? `柴油引擎靠飛濺潤滑，允許傾角假設為 ${P.tilt_limit_deg}°，車身傾角超過時判為有風險。` : ''),
+    + (P.tilt_limit_deg ? `汽油引擎靠飛濺潤滑，允許傾角假設為 ${P.tilt_limit_deg}°，車身傾角超過時判為有風險。` : ''),
 });
 // KY ROVER-01：模型、零件表與尺寸擷取自 KY ROVER-01 SnapFit 頁面
 const ky = (id, tag) => {
@@ -51,10 +51,10 @@ export const CARS = [
     runNote: '重心由機重 130 kg 依假設分配到各組件估得。規格書只給 24 V 350 W ×2 與 0–5 km/h，每側履帶的推力上限是假設值（額定 200 N、短時 600 N）；平地車速 5 km/h，障礙上 0.3 m/s。',
   },
   {
-    id: 'RD', name: 'RD 柴油款', title: 'TANK600-RD', ...rCommon(SIM_D),
+    id: 'RD', name: 'RD 汽油款', title: 'TANK600-RD', ...rCommon(SIM_D),
     cards: [
-      { k: '引擎 Engine', v: '5.5', u: 'kW', p: '單缸柴油 359 cc · 直結刀盤', on: ['power'] },
-      { k: '能源 Energy', v: '3.5', u: 'L', p: '柴油箱 · 48 V 20 Ah 緩衝電池', on: ['energy'] },
+      { k: '引擎 Engine', v: '7.5', u: 'HP', p: 'LONCIN LC1P75F 汽油 224 cc · 直結刀盤', on: ['power'] },
+      { k: '能源 Energy', v: '3', u: 'L', p: '汽油箱 · 48 V 20 Ah 緩衝電池', on: ['energy'] },
       cut('割草寬度 540 mm · 範圍 30–150'),
       { k: '越障 Step', v: '30', u: 'cm', p: '梯形履帶 · 1 kW 伺服 ×2', on: ['track', 'drive'] },
       { k: '自主 Autonomy', v: 'Orin', u: 'Nano', p: 'VLP-16 光達 · ZED 2 · IMU', on: ['ctrl', 'sense'] },

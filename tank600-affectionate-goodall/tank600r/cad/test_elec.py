@@ -82,12 +82,12 @@ def tank_r(v):
     check("升：兩支推桿同向通電；降：反向；同時下指令不通電；都沒有短路", up[0] != 0 and up[0] == up[1] and dn[0] == -up[0] and dn[1] == -up[1] and both[:2] == (0, 0) and not (up[2] or dn[2] or both[2]))
     if v == "D":
         S.run(ON | {"U0:DO3 運轉"})
-        check("引擎運轉指令：K6 吸合，熄火電磁閥 Y1 通電；啟動馬達不動", S.active("K6") and S.powered("Y1") and not S.powered("M4"))
+        check("引擎運轉指令：K6 吸合，斷油電磁閥 Y1 通電、熄火線放開；啟動馬達不動", S.active("K6") and S.powered("Y1") and not S.gnd("T1", "熄火") and not S.powered("M4"))
         S.run(ON | {"U0:DO3 運轉", "U0:DO4 啟動"})
         check("引擎啟動指令：K7 → 啟動電磁開關 K5 吸合，啟動馬達通電", S.active("K7") and S.active("K5") and S.powered("M4"))
     S.run(ON | {"S1"} | ({"U0:DO3 運轉", "U0:DO1 升"} if v == "D" else {"U0:DO1 升"}))
-    check("急停：K0、K1、K4 釋放，STO 斷開，推桿不通電" + ("，熄火電磁閥斷電" if v == "D" else ""),
-          not S.active("K0") and not S.active("K1") and not S.active("K4") and not any(S.hot(d, "STO1") or S.hot(d, "STO2") for d in drives) and S.powered("A1") == 0 and (v == "E" or not S.powered("Y1")))
+    check("急停：K0、K1、K4 釋放，STO 斷開，推桿不通電" + ("，斷油電磁閥斷電、熄火線搭鐵" if v == "D" else ""),
+          not S.active("K0") and not S.active("K1") and not S.active("K4") and not any(S.hot(d, "STO1") or S.hot(d, "STO2") for d in drives) and S.powered("A1") == 0 and (v == "E" or (not S.powered("Y1") and S.gnd("T1", "熄火"))))
     S.run(ON)
     check("鬆開急停但沒按啟動鈕：不會自行復歸", not S.active("K1"))
     S.run(ON | {"S2"})

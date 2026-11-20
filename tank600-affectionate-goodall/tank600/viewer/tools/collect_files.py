@@ -68,7 +68,7 @@ SETS = [
     dict(id="std", name="TANK600 原機", note="參考設計圖冊：設計說明、總組立、分解、零件表、採購件對應型號表、九層組立圖、55 種零件各一張零件圖（座標尺寸、倒角、圓角、公差）、採購件的組成圖（分解圖＋件號圈＋清單）、電路圖 3 張、IEC 展開圖 3 張、端子台配線表、接線表與元件表。",
          src=ROOT / "out" / "tank600_drawings.pdf", pdf="tank600_drawings.pdf",
          titles=lambda p: {i + 1: tuple(t) for i, t in enumerate(json.loads((ROOT / "out" / "tank600_drawings_index.json").read_text()))}),
-    dict(id="R", name="TANK600-RD／RE", note="柴油款與電動款共用一本：總組立、分解、零件表、採購件對應型號表、各層組立圖、零件圖與組成圖（分解圖＋件號圈＋清單）、線束表、電路圖、兩款各自的 IEC 展開圖與端子台配線表、油路圖、引擎圖、比較與賽道結果。",
+    dict(id="R", name="TANK600-RD／RE", note="汽油款與電動款共用一本：總組立、分解、零件表、採購件對應型號表、各層組立圖、零件圖與組成圖（分解圖＋件號圈＋清單）、線束表、電路圖、兩款各自的 IEC 展開圖與端子台配線表、油路圖、引擎圖、比較與賽道結果。",
          src=R_OUT / "TANK600R_drawings.pdf", pdf="TANK600R_drawings.pdf", titles=titles_r),
     dict(id="KYC", name="KY ROVER-01 原始概念", note="履帶臂 340 mm／軸距 620 mm。總組立、配置圖、每種零件一頁、採購件的組成圖（分解圖＋件號圈＋清單）、電路圖、線束表、IEC 展開圖與端子台配線表、零件總表、採購件對應型號表。",
          src=ROOT / "out" / "ky-rover-01-concept-drawings.pdf", pdf="ky-rover-01-concept-drawings.pdf", titles=titles_ky),
@@ -84,8 +84,8 @@ PACKS = [
         (ROOT / "out" / "tank600.step", "tank600.step", "CAD 組立檔（STEP AP214，含零件名稱與顏色）"),
         (ROOT / "out" / "tank600.glb", "tank600.glb", "網格檔（glTF 2.0，公尺、Y 向上）"),
         (ROOT / "out" / "tank600_option_plow.step", "tank600_option_plow.step", "選配推土鏟（STEP）")]),
-    dict(id="RD", name="TANK600-RD 柴油款", zip="TANK600-RD_3D.zip", items=[
-        (R_OUT / "TANK600RD.step", "TANK600RD.step", "CAD 組立檔（STEP AP214，含柴油引擎內部零件）"),
+    dict(id="RD", name="TANK600-RD 汽油款", zip="TANK600-RD_3D.zip", items=[
+        (R_OUT / "TANK600RD.step", "TANK600RD.step", "CAD 組立檔（STEP AP214，含汽油引擎內部零件）"),
         (R_OUT / "TANK600RD.glb", "TANK600RD.glb", "網格檔（glTF 2.0）")]),
     dict(id="RE", name="TANK600-RE 電動款", zip="TANK600-RE_3D.zip", items=[
         (R_OUT / "TANK600RE.step", "TANK600RE.step", "CAD 組立檔（STEP AP214）"),

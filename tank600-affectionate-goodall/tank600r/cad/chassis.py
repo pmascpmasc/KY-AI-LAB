@@ -307,13 +307,13 @@ def build_deck(A):
     A.comp("刀盤外殼", L, [(deck, "red"), (label, "label")], "deck", mass=11.5, rides=True,
            spec="SPCC 鋼板 t3 沖壓焊接 580×580×85，含 4 吊耳，烤漆紅", dims={"外形": "580×580×85", "板厚": 3, "吊耳孔": "Ø10×4"})
     bz = CUT_H
-    bar = cut(fuse(box(-27, 27, -212, 212, bz + 4, bz + 10), cyl_z(0, 0, 40, bz + 4, bz + 10)), cyl_z(0, 0, 12.5, bz, bz + 12))
+    bar = cut(fuse(box(-27, 27, -212, 212, bz + 4, bz + 10), cyl_z(0, 0, 40, bz + 4, bz + 10)), cyl_z(0, 0, 11.1, bz, bz + 12))
     tips = compound(*[cut(poly_xy([(-24, s * 168), (24, s * 168), (24, s * 262), (-10, s * CUT_W / 2), (-24, s * 250)], bz, bz + 4), cyl_z(0, s * 190, 5, bz - 1, bz + 5))
                       for s in (1, -1)])
     pins = compound(*[move(hexbolt(10, 16), 0, s * 190, bz + 16.5) for s in (1, -1)])
-    hub = cut(fuse(cyl_z(0, 0, 32, bz + 10, bz + 30), cyl_z(0, 0, 22, bz + 30, DECK_Z1 - 4)), cyl_z(0, 0, 12.5, bz, DECK_Z1))
+    hub = cut(fuse(cyl_z(0, 0, 32, bz + 10, bz + 30), cyl_z(0, 0, 22, bz + 30, DECK_Z1 - 4)), cyl_z(0, 0, 11.1, bz, DECK_Z1))
     A.comp("刀座與甩刀", L, [(bar, "steel"), (tips, "stainless"), (pins, "zinc"), (hub, "blackox")], "blade", mass=3.4, rides=True,
-           spec=f"一字刀座 424×54×t6 + 甩刀 ×2，割草寬度 {CUT_W}；刀座轂 Ø25 鍵槽孔", dims={"割草寬度": CUT_W, "刀座長": 424, "軸孔": 25})
+           spec=f"一字刀座 424×54×t6 + 甩刀 ×2，割草寬度 {CUT_W}；刀座轂孔 Ø22.2（7/8″）、鍵槽 4.76（3/16″），配引擎出力軸", dims={"割草寬度": CUT_W, "刀座長": 424, "軸孔": 22.2})
 
 
 # ------------------------------------------------------------------ 刀盤升降

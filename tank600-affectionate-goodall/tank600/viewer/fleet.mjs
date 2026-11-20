@@ -11,7 +11,7 @@ const M4 = json('../out/web_m4.json');
 
 export const FLEET = [
   { id: 'std', name: 'TANK600 原機', short: '原機', P: { ...std.sim, cut_h_model: std.spec.cut_h_model, size_h: std.spec.H }, def: MODELS.cars.std },
-  { id: 'RD', name: 'TANK600-RD 柴油款', short: 'RD 柴油', P: { ...json('../../tank600r/out/sim_D.json'), size_h: MODELS.cars.RD.size.H }, def: MODELS.cars.RD },
+  { id: 'RD', name: 'TANK600-RD 汽油款', short: 'RD 汽油', P: { ...json('../../tank600r/out/sim_D.json'), size_h: MODELS.cars.RD.size.H }, def: MODELS.cars.RD },
   { id: 'RE', name: 'TANK600-RE 電動款', short: 'RE 電動', P: { ...json('../../tank600r/out/sim_E.json'), size_h: MODELS.cars.RE.size.H }, def: MODELS.cars.RE },
   { id: 'KYC', name: 'KY ROVER-01 原始概念', short: 'KY 概念', P: kyParams(KY.cars.KYC), def: KY.cars.KYC },
   { id: 'KYS', name: 'KY ROVER-01 掃描建議', short: 'KY 掃描', P: kyParams(KY.cars.KYS), def: KY.cars.KYS },

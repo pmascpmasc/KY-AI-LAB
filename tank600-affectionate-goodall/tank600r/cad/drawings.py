@@ -2,7 +2,7 @@
 """TANK600-R 設計圖冊（A3，一頁一張）：由 CAD 模型做隱藏線消除投影並自動標註。
 
   封面與目錄、彩現圖、兩款總組立圖、分解圖、零件表、每個零件一頁（三視圖＋等角圖＋外形尺寸＋規格）、
-  線束表、電路圖、油路圖、引擎設計圖（外形＋剖面）、柴油／電動比較、賽道測試結果。
+  線束表、電路圖、油路圖、引擎設計圖（外形＋剖面）、汽油／電動比較、賽道測試結果。
 
 執行：python3 tank600r/cad/drawings.py [--quick]   ->  out/sheets/*.svg；再用 render_pdf.cjs 合成 PDF
 尺寸標註：外形尺寸由幾何量出；「主要尺寸」欄取自模型參數。採購件的圖是外形圖，尺寸以型錄為準。
@@ -142,7 +142,7 @@ def exploded(v, A):
 
 # ------------------------------------------------------------------ 零件表
 def numbering(cats):
-    """BOM 名稱 -> 件號（層號-流水號），柴油款與電動款共用同一套編號。"""
+    """BOM 名稱 -> 件號（層號-流水號），汽油款與電動款共用同一套編號。"""
     order, seen = [], set()
     for lid, _, _ in LAYERS:
         for cat in cats.values():
@@ -173,7 +173,7 @@ def bom_pages(cats, order, num):
     for i, ch in enumerate(chunks):
         S = Sheet()
         S.text(14, 19, f"零件表  BILL OF MATERIALS（{i + 1}／{len(chunks)}）", 3.4, weight=700)
-        S.table(14, 23, [15, 68, 13, 13, 16, 12, 255], ch, 4.75, 2.3, head=["件號", "名稱", "柴油款", "電動款", "單重 kg", "來源", "規格"], aligns=["start", "start", "end", "end", "end"])
+        S.table(14, 23, [15, 68, 13, 13, 16, 12, 255], ch, 4.75, 2.3, head=["件號", "名稱", "汽油款", "電動款", "單重 kg", "來源", "規格"], aligns=["start", "start", "end", "end", "end"])
         add_page(S, "零件表", f"R-B{i + 1:02d}", notes=["註：數量以組件為單位；單重為估計值。來源「採購」者為市售件，圖面為外形圖；「加工」者需依零件圖製作。"])
 
 
@@ -229,7 +229,7 @@ def layer_pages(asms, cats, num):
                 pts.append((fx(px), fy(py), k))
                 rows.append([k, num[bom], bom, str(c["qty"]), c["src"], f"R-P{num[bom]}"])
             S.balloons(pts, (ax, ay + 4, ax + aw, ay + ah - 4), 3.4, pitch=9.5)
-            name = M.NAMES[v] if not both else "柴油款／電動款共用"
+            name = M.NAMES[v] if not both else "汽油款／電動款共用"
             S.text(cx, 20, f"{zh} 組立圖  {en}（等角，約 1 : {1 / s:.1f}）", 3.2, "middle", 700)
             S.table(268, 18, [9, 14, 70, 11, 12, 22], rows, 4.6, 2.3, head=["圈", "件號", "名稱", "數量", "來源", "零件圖"], aligns=["start", "start", "start", "end"])
             add_page(S, f"{zh} 組立圖", f"R-L{LIDX[lid]:02d}" + ("" if both else v), "NTS", sub=name,
@@ -268,7 +268,7 @@ def part_page(c, no, qty):
     # 右側資料欄
     px, py, pw = 296, 16, 112
     S.text(px, py + 4, c["bom"], 4.0 if len(c["bom"]) < 14 else 3.0, weight=700)
-    rows = [["件號", no], ["組裝層", f"{LIDX[c['layer']]}  {LZH[c['layer']]}"], ["數量", f"柴油款 {qty[0]}／電動款 {qty[1]}"], ["單重", f"{c['mass']:.2f} kg（估）" if c["mass"] else "—"],
+    rows = [["件號", no], ["組裝層", f"{LIDX[c['layer']]}  {LZH[c['layer']]}"], ["數量", f"汽油款 {qty[0]}／電動款 {qty[1]}"], ["單重", f"{c['mass']:.2f} kg（估）" if c["mass"] else "—"],
             ["來源", c["src"]], ["外形 長×寬×高", f"{fmt(lx)} × {fmt(ly)} × {fmt(lz)}"]]
     y = S.table(px, py + 8, [30, pw - 30], rows, 5.2, 2.5)
     if c["dims"]:
@@ -325,7 +325,7 @@ def harness_page(asms):
     for v in "DE":
         for w in asms[v].wires:
             seen.setdefault(w["key"], dict(w, vs=""))["vs"] += v
-    rows = [[k, w["bom"], COLOR_ZH[w["mat"]], f"Ø{w['d']}", f"{w['length']:.2f}", {"DE": "共用", "D": "柴油款", "E": "電動款"}[w["vs"]], w["ends"]] for k, w in seen.items()]
+    rows = [[k, w["bom"], COLOR_ZH[w["mat"]], f"Ø{w['d']}", f"{w['length']:.2f}", {"DE": "共用", "D": "汽油款", "E": "電動款"}[w["vs"]], w["ends"]] for k, w in seen.items()]
     per = 37
     for i in range(0, len(rows), per):
         S = Sheet()
@@ -339,8 +339,8 @@ def harness_page(asms):
 def compare_page():
     d = json.loads((OUT / "compare.json").read_text())
     S = Sheet()
-    S.text(14, 19, "動力方案比較：柴油款 vs 電動款", 3.6, weight=700)
-    y = S.table(14, 23, [48, 86, 76, 182], d["rows"], 6.0, 2.45, head=["項目", "柴油款 TANK600-RD", "電動款 TANK600-RE", "說明"])
+    S.text(14, 19, "動力方案比較：汽油款 vs 電動款", 3.6, weight=700)
+    y = S.table(14, 23, [48, 86, 76, 182], d["rows"], 6.0, 2.45, head=["項目", "汽油款 TANK600-RD", "電動款 TANK600-RE", "說明"])
     S.text(14, y + 8, "結論", 2.9, weight=700)
     h = S.wrap(14, y + 13, d["verdict"], 390, 2.7)
     y2 = y + 13 + h + 5
@@ -348,7 +348,7 @@ def compare_page():
     items = [f"{k} = {val}" for k, val in d["assume"].items()]
     for i, t in enumerate(items):
         S.text(14 + 132 * (i % 3), y2 + 5 + 4.2 * (i // 3), "• " + t, 2.3, col="#333")
-    add_page(S, "柴油／電動動力方案比較", "R-X01", notes=["註：原規格書的機型為汽油引擎（LONCIN 7.5 HP）；本設計依需求把油款改為柴油。能源單價、排放係數與引擎允許傾角為假設值。"])
+    add_page(S, "汽油／電動動力方案比較", "R-X01", notes=["註：汽油款沿用原機的 LONCIN 7.5 HP 汽油引擎（對應型號 LC1P75F）。能源單價、排放係數與引擎允許傾角為假設值。"])
 
 
 def course_page():
@@ -388,8 +388,8 @@ def embed(S, name, x, y, w):
 
 
 def render_pages():
-    for k, (title, shots) in enumerate([("彩現圖（一）外觀", [("1_both", "兩款並列：左後為柴油款、右前為電動款"), ("2_diesel", "柴油款 TANK600-RD"), ("3_electric", "電動款 TANK600-RE"), ("4_electronics", "電控箱（透明上蓋）")]),
-                                        ("彩現圖（二）越障與賽道", [("5_electric_stairs", "電動款上樓梯（姿態取自模擬）"), ("6_diesel_hurdle", "柴油款跨 20 cm 橫桿（姿態取自模擬）"), ("7_course", "沙崙越野賽道全景"), ("8_diesel_engine", "柴油引擎與感測平台")])]):
+    for k, (title, shots) in enumerate([("彩現圖（一）外觀", [("1_both", "兩款並列：左後為汽油款、右前為電動款"), ("2_diesel", "汽油款 TANK600-RD"), ("3_electric", "電動款 TANK600-RE"), ("4_electronics", "電控箱（透明上蓋）")]),
+                                        ("彩現圖（二）越障與賽道", [("5_electric_stairs", "電動款上樓梯（姿態取自模擬）"), ("6_diesel_hurdle", "汽油款跨 20 cm 橫桿（姿態取自模擬）"), ("7_course", "沙崙越野賽道全景"), ("8_diesel_engine", "汽油引擎與感測平台")])]):
         S = Sheet()
         for i, (name, cap) in enumerate(shots):
             x, y = 14 + 198 * (i % 2), 16 + 118 * (i // 2)
@@ -401,7 +401,7 @@ def render_pages():
 def cover():
     S = Sheet()
     S.text(20, 34, "TANK600-R 自主越障割草機", 9, weight=700)
-    S.text(20, 44, "設計圖冊 — 柴油款 TANK600-RD／電動款 TANK600-RE", 4.4, col="#333")
+    S.text(20, 44, "設計圖冊 — 汽油款 TANK600-RD／電動款 TANK600-RE", 4.4, col="#333")
     S.wrap(20, 52, "由 TANK600 履帶式遙控割草機改為可自主巡航並跨越沙崙越野賽道七關的競賽版。本圖冊為概念設計的參考圖：尺寸、質量與零件選型為設計值或估計值，下單與製造前須以實際型錄與強度計算確認。", 250, 2.7, col="#333")
     embed(S, "1_both", 290, 14, 116)
     cap = 4 * 30                                         # 封面放得下的列數（四欄 × 30 列）；放不下的接到下一頁「圖紙目錄（續）」
