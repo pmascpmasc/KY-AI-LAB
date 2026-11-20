@@ -32,7 +32,7 @@
 |---|---|
 | `TANK600R_shalun.blend` | Blender 場景：兩款車 ＋ 沙崙越野賽道，依組裝層分集合、65 種材質、含燈光與攝影機（Blender 5.3 存檔） |
 | `render_1…8_*.png` | Cycles 彩現圖 8 張（兩款並列、各款外觀、電控箱、柴油引擎、上樓梯、過橫桿、賽道全景） |
-| `TANK600R_drawings.pdf` | 設計圖冊 A3 × 102 頁，一頁一張 |
+| `TANK600R_drawings.pdf` | 設計圖冊 A3 × 148 頁，一頁一張 |
 | `TANK600RD.step`、`TANK600RE.step` | CAD 組立檔（AP214，含零件名稱與顏色） |
 | `TANK600RD.glb`、`TANK600RE.glb` | 網格檔（glTF 2.0，公尺、Y 向上） |
 | `parts_D.json`、`parts_E.json` | 零件清單（名稱、層、材質、數量、質量、規格、尺寸） |
