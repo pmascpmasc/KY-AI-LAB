@@ -36,13 +36,21 @@ const ISO = { dir: [1, 0.72, 1.15] };
 function place(r, X, Y, scale) {
   const w = r.w * r.mmPerPx * scale;
   const h = r.h * r.mmPerPx * scale;
-  return { svg: `<image href="${r.url}" x="${X}" y="${Y}" width="${w}" height="${h}" preserveAspectRatio="none"/>`, w, h, X, Y, r, x: (u) => X + (u - r.u0) * scale, y: (v) => Y + h - (v - r.v0) * scale };
+  return { svg: `<image href="${r.url}" x="${X}" y="${Y}" width="${w}" height="${h}" preserveAspectRatio="none"/>`, w, h, X, Y, r, s: scale, x: (u) => X + (u - r.u0) * scale, y: (v) => Y + h - (v - r.v0) * scale };
 }
+// 把投影圖放進方框 (x0, y0)–(x1, y1) 的中央；照 scale 放不下就縮小（等角圖原本用固定位置，會超出圖框）
+function fit(r, x0, y0, x1, y1, scale) {
+  const w = r.w * r.mmPerPx; const h = r.h * r.mmPerPx;
+  const s = Math.min(scale, (x1 - x0) / w, (y1 - y0) / h);
+  return place(r, (x0 + x1 - w * s) / 2, (y0 + y1 - h * s) / 2, s);
+}
+const ratio = (V) => `1:${(1 / V.s).toFixed(1).replace(/\.0$/, '')}`;
 const FS = 1.22;                                      // 字級倍率：圖上所有文字放大
 const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${((o.fs ?? 2.6) * FS).toFixed(2)}" text-anchor="${o.a ?? 'start'}" font-weight="${o.w ?? 400}" fill="${o.c ?? '#111'}"${o.rot ? ` transform="rotate(${o.rot} ${x} ${y})"` : ''}>${esc(s)}</text>`;
 const L = (x1, y1, x2, y2, o = {}) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${o.c ?? '#111'}" stroke-width="${o.w ?? 0.18}"${o.dash ? ` stroke-dasharray="${o.dash}"` : ''}/>`;
 const arrow = (x, y, dx, dy, c = '#1a4fa0') => { const n = Math.hypot(dx, dy); const ux = dx / n; const uy = dy / n; return `<path d="M${x} ${y} L${x + ux * 2.2 - uy * 0.5} ${y + uy * 2.2 + ux * 0.5} L${x + ux * 2.2 + uy * 0.5} ${y + uy * 2.2 - ux * 0.5}Z" fill="${c}"/>`; };
-const DC = '#1a4fa0';
+const DC = '#1f4e8c';                                // 尺寸：藍
+const CC = '#c9541c';                                // 件號圈與引線：橘（標示方式比照 KY ROVER-01 圖冊）
 // 水平尺寸：u 從 a 到 b，由 vRef 處往下（off > 0）或往上拉出尺寸線
 function dimH(V, a, b, vRef, off, text) {
   const x1 = V.x(a); const x2 = V.x(b); const y0 = V.y(vRef); const y = y0 + off;
@@ -56,9 +64,20 @@ function dimV(V, a, b, uRef, off, text) {
     + L(x, y1, x, y2, { c: DC, w: 0.15 }) + arrow(x, y1, 0, -1) + arrow(x, y2, 0, 1) + T(x - 0.8, (y1 + y2) / 2, text, { a: 'middle', fs: 2.5, c: DC, rot: -90 });
 }
 // 引線標註：從零件上的點 (u, v) 拉到 (dx, dy) 外的文字
-function note(V, u, v, dx, dy, text, o = {}) {
-  const x = V.x(u); const y = V.y(v);
-  return `<circle cx="${x}" cy="${y}" r="0.45" fill="#111"/>` + L(x, y, x + dx, y + dy, { w: 0.13 }) + T(x + dx + (dx >= 0 ? 0.8 : -0.8), y + dy + 0.9, text, { a: dx >= 0 ? 'start' : 'end', fs: o.fs ?? 2.4 });
+// 件號圈：由圖上一點拉引線到圈，圈裡是流水號；文字收進 NOTES，由 noteList() 在同一張圖上列成表
+let NOTES = [];
+function note(V, u, v, dx, dy, text) {
+  const x = V.x(u); const y = V.y(v); const n = Math.hypot(dx, dy); const r = 2.7;
+  NOTES.push(text);
+  const bx = x + dx + dx / n * r; const by = y + dy + dy / n * r;
+  return `<circle cx="${x}" cy="${y}" r="0.5" fill="${CC}"/>` + L(x, y, x + dx, y + dy, { w: 0.18, c: CC })
+    + `<circle cx="${bx}" cy="${by}" r="${r}" fill="#fff" stroke="${CC}" stroke-width="0.3"/>` + T(bx, by + 1.0, NOTES.length, { a: 'middle', fs: 2.5, w: 700, c: CC });
+}
+function noteList(x, y, w, cols = 1) {
+  const all = NOTES.map((t, i) => [i + 1, t]);
+  NOTES = [];
+  const per = Math.ceil(all.length / cols);
+  return Array.from({ length: cols }, (_, c) => table(x + c * (w + 4), y, [7, w - 7], [['圈', '名稱']].concat(all.slice(c * per, (c + 1) * per)), { rh: 4.6, fs: 2.2 })).join('');
 }
 const center = (V, u, v, r = 3) => L(V.x(u) - r, V.y(v), V.x(u) + r, V.y(v), { c: '#b03020', w: 0.1, dash: '1.6 0.5 0.3 0.5' }) + L(V.x(u), V.y(v) - r, V.x(u), V.y(v) + r, { c: '#b03020', w: 0.1, dash: '1.6 0.5 0.3 0.5' });
 const ground = (V, a, b) => L(V.x(a), V.y(0), V.x(b), V.y(0), { w: 0.35 }) + Array.from({ length: Math.floor((V.x(b) - V.x(a)) / 3) }, (_, i) => L(V.x(a) + i * 3 + 2, V.y(0), V.x(a) + i * 3, V.y(0) + 2, { w: 0.1 })).join('');
@@ -110,18 +129,19 @@ const wz = D.WZ; const ww = D.WW; const hy = D.HIP.y; const hz = D.HIP.z; const 
 {
   const sc = 1 / 4;
   const [rs, rt, rf, ri] = await Promise.all([render(sc, SIDE), render(sc, TOP), render(sc, FRONT), render(1 / 5, { ...ISO, tint: true })]);
-  const S = place(rs, 30, 40, sc); const P = place(rt, 30, 158, sc); const F = place(rf, 262, 40, sc); const I = place(ri, 262, 148, 1 / 5);
+  const S = place(rs, 30, 40, sc); const P = place(rt, 30, 158, sc); const F = place(rf, 262, 40, sc); const I = fit(ri, 272, 140, 406, 244, 1 / 5);
   sheet('M4-GA-01', '總組立三視圖（車行 UGV）', '1:4', [S.svg, P.svg, F.svg, I.svg,
     ground(S, -half - 30, half + 30), ground(F, -200, 200),
     center(S, D.AX, D.R), center(S, -D.AX, D.R), center(S, D.AX, hy, 2), center(S, -D.AX, hy, 2),
     dimH(S, -half, half, 0, 16, `全長 ${M.size.L}`), dimH(S, -D.AX, D.AX, 0, 9, `軸距 ${2 * D.AX}`), dimH(S, -ch.x, ch.x, ch.y1, -7, `機架 ${2 * ch.x}`),
     dimV(S, 0, ch.y1, half, 12, `全高 ${ch.y1}`), dimV(S, 0, hy, -half, -8, `髖關節軸高 ${hy}`), dimV(S, 0, D.SKID, 0, 26, `${D.SKID}`), dimV(S, 0, 2 * D.R, -half, -17, `輪徑 ⌀${2 * D.R}`),
-    note(S, D.AX, hy, 10, -16, '髖關節（外展軸沿前後、擺動軸沿左右）'), note(S, 0, 227, -12, 34, '電池 6S 4000 mAh'), note(S, 60, D.SKID + 4, 20, 22, '起落架'), note(S, D.AX, D.R + D.GEAR.ring + D.GEAR.pinion, 24, 2, '輪馬達＋小齒輪'),
+    note(S, D.AX, hy, 10, -16, '髖關節（外展＋擺動）'), note(S, 0, 227, -12, 34, '電池 6S 4000 mAh'), note(S, 60, D.SKID + 4, 20, 22, '起落架'), note(S, D.AX, D.R + D.GEAR.ring + D.GEAR.pinion, 24, 2, '輪馬達＋小齒輪'),
     dimH(P, -half, half, -wz - ww / 2, 9, `${M.size.L}`), dimV(P, -(wz + ww / 2), wz + ww / 2, half, 12, `全寬 ${M.size.W}`), dimV(P, -ch.z, ch.z, -ch.x, -34, `機架 ${2 * ch.z}`), dimV(P, -wz, wz, -half, -8, `輪距 ${2 * wz}`),
-    note(P, D.AX, -hz, 14, 12, `髖關節軸距中心線 ${hz}`), note(P, 60, 0, 6, -30, 'Jetson Nano（機架內）'), note(P, -110, 30, -8, -34, '數傳、接收機'),
+    note(P, D.AX, -hz, 14, 12, `髖關節軸（距中心線 ${hz}）`), note(P, 60, 0, 6, -30, 'Jetson Nano（機架內）'), note(P, -110, 30, -8, -34, '數傳、接收機'),
     dimH(F, -(wz + ww / 2), wz + ww / 2, 0, 9, `${M.size.W}`), dimH(F, wz - ww / 2, wz + ww / 2, 2 * D.R, -6, `輪寬 ${ww}`), dimV(F, 0, ch.y1, wz + ww / 2, 10, `${ch.y1}`), dimH(F, -hz, hz, hy, -30, `${2 * hz}`),
     note(F, 0, 232, -30, 30, '立體相機 RealSense'),
-    cap(S, '右側視圖', '', 23), cap(P, '俯視圖', '前方在右', 16), cap(F, '前視圖', '', 16), cap(I, '等角圖', '1:5'),
+    cap(S, '右側視圖', '', 23), cap(P, '俯視圖', '前方在右', 16), cap(F, '前視圖', '', 16), cap(I, '等角圖', ratio(I)),
+    noteList(226, 150, 42),
   ].join(''));
 }
 // 飛行形態（落地：靠起落架站在地上）
@@ -129,15 +149,16 @@ const wz = D.WZ; const ww = D.WW; const hy = D.HIP.y; const hz = D.HIP.z; const 
   const sc = 1 / 5;
   const q = { lift: -D.SKID };
   const [rt, rf, rs, ri] = await Promise.all([render(sc, { ...TOP, pose: 'uas', q }), render(sc, { ...FRONT, pose: 'uas', q }), render(sc, { ...SIDE, pose: 'uas', q }), render(1 / 6, { ...ISO, pose: 'uas', q, tint: true })]);
-  const P = place(rt, 28, 30, sc); const F = place(rf, 215, 38, sc); const S = place(rs, 215, 130, sc); const I = place(ri, 28, 188, 1 / 6);
+  const P = place(rt, 28, 30, sc); const F = place(rf, 215, 38, sc); const S = place(rs, 215, 130, sc); const I = fit(ri, 28, 186, 200, 246, 1 / 6);
   const pz = hz + D.LEG; const top = hy - D.SKID + (wz - hz) + ww / 2;
   sheet('M4-GA-02', '飛行形態三視圖（UAS）', '1:5', [P.svg, F.svg, S.svg, I.svg, ground(F, -390, 390), ground(S, -390, 390),
     center(P, D.AX, pz, 5), center(P, D.AX, -pz, 5), center(P, -D.AX, pz, 5), center(P, -D.AX, -pz, 5),
     dimH(P, -D.AX, D.AX, pz + D.R, -8, `槳心前後 ${2 * D.AX}`), dimV(P, -pz, pz, D.AX + D.R, 10, `槳心左右 ${2 * pz}`), dimH(P, -half, half, -pz - D.R, 9, `${2 * (D.AX + D.R)}`), dimV(P, -pz - D.R, pz + D.R, -half, -9, `${2 * (pz + D.R)}`),
-    note(P, D.AX, pz, 16, -18, '三葉槳 ⌀190，在導罩（輪圈）裡'), note(P, 0, 0, 40, 46, '機架 400×140'),
+    note(P, D.AX, pz, 16, -18, '三葉槳 ⌀190（在導罩裡）'), note(P, 0, 0, 40, 46, '機架 400×140'),
     dimV(F, 0, top, pz + D.R, 10, `落地全高 ${top}`), dimH(F, -pz, pz, top, -7, `${2 * pz}`), dimV(F, 0, hy - D.SKID, -pz - D.R, -9, `${hy - D.SKID}`),
     note(F, 48, 4, 22, 12, '起落架著地'), dimH(S, -D.AX, D.AX, top, -7, `${2 * D.AX}`), dimV(S, 0, top, half, 10, `${top}`),
-    cap(P, '俯視圖', '', 16), cap(F, '前視圖', '落地狀態', 8), cap(S, '右側視圖', '落地狀態', 8), cap(I, '等角圖', '1:6'),
+    cap(P, '俯視圖', '', 16), cap(F, '前視圖', '落地狀態', 8), cap(S, '右側視圖', '落地狀態', 8), cap(I, '等角圖', ratio(I)),
+    noteList(352, 16, 52),
     para(215, 215, ['變形順序（論文 Fig. 4a）：腿先前後擺開，再由外展伺服把四條腿往外翻 90°，', '輪子從立著變成平躺，導罩裡的螺旋槳朝上，四個輪子就成了四顆推進器。',
       `論文數值：飛行形態高 0.3 m、槳心最遠相距 0.45 m；單顆推力約 2.2 kgf，四顆約 9 kgf（推重比約 1.5）。`, `本模型：落地全高 ${top} mm、槳心 ${2 * D.AX}×${2 * pz} mm。展示頁裡的飛行形態畫的是離地懸停。`], { fs: 2.7 }),
   ].join(''));
@@ -146,14 +167,15 @@ const wz = D.WZ; const ww = D.WW; const hy = D.HIP.y; const hz = D.HIP.z; const 
 {
   const sc = 1 / 6;
   const [ru, rc, rm, ra] = await Promise.all([render(sc, SIDE), render(sc, { ...SIDE, pose: 'crouch' }), render(sc, { ...SIDE, pose: 'mip' }), render(1 / 7, { ...ISO, pose: 'uas', q: { lift: -D.SKID }, tint: true })]);
-  const U = place(ru, 24, 40, sc); const C = place(rc, 24, 150, sc); const Mi = place(rm, 232, 28, sc); const A = place(ra, 300, 60, 1 / 7);
+  const U = place(ru, 24, 40, sc); const C = place(rc, 24, 150, sc); const Mi = place(rm, 232, 28, sc); const A = fit(ra, 300, 34, 406, 150, 1 / 7);
   const cl = D.LEG * Math.sin(Math.PI / 3); const drop = D.LEG * (1 - Math.cos(Math.PI / 3)); const mh = hy + 2 * D.AX + D.LEG + D.R;
   sheet('M4-GA-03', '形態總覽', '1:6', [U.svg, C.svg, Mi.svg, A.svg, ground(U, -400, 400), ground(C, -540, 540), ground(Mi, -420, 60),
     dimH(U, -half, half, 0, 8, `${M.size.L}`), dimV(U, 0, ch.y1, half, 9, `${ch.y1}`),
     dimH(C, -(D.AX + cl + D.R), D.AX + cl + D.R, 0, 8, `${Math.round(2 * (D.AX + cl + D.R))}`), dimV(C, 0, ch.y1 - drop, D.AX + cl + D.R, 9, `${(ch.y1 - drop).toFixed(1)}`), dimV(C, 0, D.SKID - drop, 0, 14, `${(D.SKID - drop).toFixed(1)}`),
     note(C, D.AX, hy - drop, 8, -14, '腿前後各擺 60°（示意）'),
     dimV(Mi, 0, mh, -D.AX + D.R, 12, `${mh}（論文：約 1.0 m）`), dimV(Mi, 0, hy, -D.AX - 200, -8, `${hy}`), note(Mi, -D.AX, hy + 2 * D.AX + D.LEG, -22, 10, '前腿朝上，槳當推進器'), note(Mi, -D.AX, D.R, -24, -8, '後兩輪著地平衡'),
-    cap(U, '車行 UGV', '四輪差速轉向', 15), cap(C, '匍匐 CROUCH', '壓低機身鑽過低矮障礙', 15), cap(Mi, '站立 MIP', '倒單擺：後兩輪平衡，機身直立', 8), cap(A, '飛行 UAS', '1:7'),
+    cap(U, '車行 UGV', '四輪差速轉向', 15), cap(C, '匍匐 CROUCH', '壓低機身鑽過低矮障礙', 15), cap(Mi, '站立 MIP', '倒單擺：後兩輪平衡，機身直立', 8), cap(A, '飛行 UAS', ratio(A)),
+    noteList(300, 166, 60),
     para(232, 222, ['論文列出的移動方式：四輪車行、匍匐、倒單擺站立（MIP）、推力輔助 MIP（爬 45° 坡，仿鳥類 WAIR）、', '四足行走、翻滾越過大障礙、站立時用上方兩輪夾取物品、四旋翼飛行。',
       '這張圖畫的四種是展示頁「MORPH」鈕可以切換的形態；匍匐的擺角是示意，站立與飛行的外形尺寸與論文相符。'], { fs: 2.6 }),
   ].join(''));
@@ -171,8 +193,9 @@ const wz = D.WZ; const ww = D.WW; const hy = D.HIP.y; const hz = D.HIP.z; const 
     note(S, D.AX + 74, D.R + 74, 20, -26, `輪緣齒圈，節圓 R${D.GEAR.ring}`), note(S, D.AX, my, -34, -4, `小齒輪 R${D.GEAR.pinion}`), note(S, D.AX + 50, D.R + 4, 30, 30, '三葉槳 ⌀190'), note(S, D.AX - 45, D.R - 78, -20, 14, '輪輻（支承為推定）'), note(S, D.AX, hy, -30, -8, '擺動軸（sagittal）'),
     L(F.x(0), F.Y - 4, F.x(0), F.y(0) + 4, { c: '#b03020', w: 0.1, dash: '3 0.8 0.4 0.8' }), T(F.x(0) + 1, F.y(0) + 4, '機體中心線', { fs: 2.2, c: '#b03020' }),
     dimH(F, wz - ww / 2, wz + ww / 2, 0, 8, `輪寬 ${ww}`), dimH(F, 0, hz, hy + 26, -5, `${hz}`), dimH(F, hz, wz, hy + 26, -5, `${wz - hz}`), dimV(F, D.R, hy, wz + ww / 2, 9, `${D.LEG}`),
-    note(F, hz, hy, -14, 26, '外展軸（frontal）', { fs: 2.3 }), note(F, wz - 10, D.R, 26, 44, '槳馬達 2514 1500KV'), note(F, 60, my, -20, 16, '輪馬達 25D 9.7:1'), note(F, 96, 190, -30, 26, '腿板 碳纖維 t4'), note(F, hz + 22, hy + 8, 30, -12, '擺動伺服'), note(F, hz - 6, hy - 20, -22, 52, '外展伺服'),
+    note(F, hz, hy, -14, 26, '外展軸（frontal）'), note(F, wz - 10, D.R, 26, 44, '槳馬達 2514 1500KV'), note(F, 60, my, -20, 16, '輪馬達 25D 9.7:1'), note(F, 96, 190, -30, 26, '腿板 碳纖維 t4'), note(F, hz + 22, hy + 8, 30, -12, '擺動伺服'), note(F, hz - 6, hy - 20, -22, 52, '外展伺服'),
     cap(S, '外側視圖', '', 16), cap(F, '後視圖', '由車尾往前看', 16), cap(X, '分解等角圖', '1:3.4'),
+    noteList(40, 234, 96, 2),
     para(40, 206, ['一條腿的自由度：外展（frontal，把腿往外翻）、擺動（sagittal，腿前後擺）、輪圈轉動（rolling）、螺旋槳轉動。',
       '四條腿共 8 顆髖伺服（55 kg·cm，7.4 V）、4 顆輪馬達、4 顆槳馬達，合計 16 個致動器。',
       '導罩同時是輪圈：輪馬達的小齒輪咬輪圈內側的齒圈讓它轉動；槳馬達在輪心，和輪同軸，不隨輪圈轉。',
@@ -184,7 +207,7 @@ const wz = D.WZ; const ww = D.WW; const hy = D.HIP.y; const hz = D.HIP.z; const 
   const r = await render(1 / 4.4, { dir: [1, 0.62, 1.25], explode: 1.25, tint: true });
   const X = place(r, 30, 22, 1 / 4.4);
   const seen = new Set();
-  const balloons = r.parts.filter((p) => !seen.has(p.b) && seen.add(p.b)).map((p) => `<circle cx="${X.x(p.u)}" cy="${X.y(p.v)}" r="2.6" fill="#fff" stroke="#111" stroke-width="0.2"/>${T(X.x(p.u), X.y(p.v) + 0.95, p.b + 1, { a: 'middle', fs: 2.6, w: 700 })}`).join('');
+  const balloons = r.parts.filter((p) => !seen.has(p.b) && seen.add(p.b)).map((p) => `<circle cx="${X.x(p.u)}" cy="${X.y(p.v)}" r="2.6" fill="#fff" stroke="${CC}" stroke-width="0.3"/>${T(X.x(p.u), X.y(p.v) + 0.95, p.b + 1, { a: 'middle', fs: 2.6, w: 700, c: CC })}`).join('');
   sheet('M4-EX-01', '分解圖', '1:4.4', [X.svg, balloons, T(30, 20, '圓圈裡的號碼對應 M4-BOM-01 零件表的項次；相同的零件只標一處。', { fs: 2.6, c: '#555' })].join(''));
 }
 // 零件表

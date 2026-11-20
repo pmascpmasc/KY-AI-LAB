@@ -4,7 +4,7 @@ import math
 import cadquery as cq
 from cadquery import Vector as V
 
-from geo import (bar_xz, box, cbox, compound, cut, cyl, cyl_x, cyl_y, cyl_z, fuse, hexbolt, hexprism, mirror_y, move, place,
+from geo import (named, bar_xz, box, cbox, compound, cut, cyl, cyl_x, cyl_y, cyl_z, fuse, hexbolt, hexprism, mirror_y, move, place,
                  poly_xy, poly_xz, rbox, revolve_z)
 
 # ------------------------------------------------------------------ 主要尺寸 (mm)
@@ -250,7 +250,7 @@ def build_tracks(A):
         z = carrier_z(x)
         ro = compound(*[cut(cyl_y(x, z, 30, a, b), cyl_y(x, z, 6, a - 1, b + 1)) for a, b in ((YC - 48, YC - 17), (YC + 17, YC + 48))])   # 雙輪片，中間讓導齒過
         ax = cyl_y(x, z, 6, PLATE_IN[0], YC + 50)
-        A.comp("托帶輪", L, [(ro, "pu"), (ax, "zinc")], f"carrier_{i}", mirror=True, mass=0.4, src="採購", spec="PU 雙輪片 Ø60×31 ×2，M12 肩螺栓懸臂安裝", dims={"外徑": 60, "輪片寬": 31})
+        A.comp("托帶輪", L, named([(ro, "pu"), (ax, "zinc")], [("PU 輪片", "Ø60×31", 2), ("肩螺栓與軸套", "M12", 1)]), f"carrier_{i}", mirror=True, mass=0.4, src="採購", spec="PU 雙輪片 Ø60×31 ×2，M12 肩螺栓懸臂安裝", dims={"外徑": 60, "輪片寬": 31})
 
 
 # ------------------------------------------------------------------ 行走驅動
@@ -265,9 +265,29 @@ def build_drive(A):
                *[box(-56, 56, y0 - 140 + 14 * k, y0 - 134 + 14 * k, -56, -50) for k in range(9)])
     enc = fuse(cyl_y(0, 0, 44, y0 - 192, y0 - 150), cyl_y(0, 0, 30, y0 - 200, y0 - 192))
     conn = compound(cyl_z(20, y0 - 30, 11, 55, 80), cyl_z(-22, y0 - 30, 9, 55, 76))
-    A.comp("行星減速機", "drive", [(move(gear, x, 0, z), "alu"), (move(shaft, x, 0, z), "steel")], "gearbox", mirror=True, mass=5.5, src="採購",
+    # --- 組成圖用的內部零件（依兩級行星減速機的一般構造畫的示意，不進 3D 模型）。沿軸向（Y）依序拉開。
+    ring = lambda r1, r0, a, b: cut(cyl_y(0, 0, r1, a, b), cyl_y(0, 0, r0, a - 1, b + 1))
+    trio = lambda rr, r, a, b: compound(*[cyl_y(rr * math.cos(math.radians(t)), rr * math.sin(math.radians(t)), r, a, b) for t in (90, 210, 330)])
+    mv = lambda sh: move(sh, x, 0, z)
+    g_in = [("內齒圈", "兩級共用，滲碳鋼", 1, mv(ring(42, 36, yg - 104, yg - 62)), (0, -72, 0)),
+            ("輸出軸承", "深溝滾珠軸承 ×2", 2, mv(compound(ring(27.5, 15, yg - 50, yg - 37), ring(27.5, 15, yg - 30, yg - 17))), (0, -169, 0)),
+            ("二級行星架", "與輸出軸一體", 1, mv(cyl_y(0, 0, 32, yg - 62, yg - 54)), (0, -175, 0)),
+            ("二級行星輪", "含滾針軸承", 3, mv(trio(23, 13, yg - 80, yg - 64)), (0, -183, 0)),
+            ("一級行星架與二級太陽輪", "", 1, mv(fuse(cyl_y(0, 0, 30, yg - 88, yg - 82), cyl_y(0, 0, 9, yg - 82, yg - 62))), (0, -211, 0)),
+            ("一級行星輪", "含滾針軸承", 3, mv(trio(19, 11, yg - 102, yg - 88)), (0, -221, 0)),
+            ("一級太陽輪", "接馬達軸", 1, mv(cyl_y(0, 0, 7, yg - 104, yg - 86)), (0, -247, 0)),
+            ("輸入夾緊聯軸器", "夾馬達軸", 1, mv(ring(14, 7, yg - 122, yg - 104)), (0, -257, 0)),
+            ("輸出軸油封", "", 1, mv(ring(24, 15, yg - 14, yg - 7)), (0, 36, 0))]
+    gbox = named([(move(gear, x, 0, z), "alu"), (move(shaft, x, 0, z), "steel")], [("殼體", "輸出法蘭 104×104、本體 Ø92、馬達接板", 1, (0, 0, 0)), ("輸出軸", "Ø30，含平鍵", 1, (0, 52, 0))], g_in)
+    m_in = [("轉子", "永久磁鐵＋轉軸 Ø19", 1, mv(fuse(cyl_y(0, 0, 28, y0 - 125, y0 - 35), cyl_y(0, 0, 9.5, y0 - 185, y0 + 30))), (0, -195, 0)),
+            ("後軸承", "深溝滾珠軸承", 1, mv(ring(20, 9.5, y0 - 150, y0 - 138)), (0, -250, 0)),
+            ("斷電煞車", "24 V，失電制動", 1, mv(ring(40, 12, y0 - 172, y0 - 152)), (0, -260, 0)),
+            ("編碼器", "增量式", 1, mv(cyl_y(0, 0, 25, y0 - 190, y0 - 178)), (0, -266, 0))]
+    mot = named([(move(body, x, 0, z), "darkgrey"), (move(enc, x, 0, z), "anoblue"), (move(conn, x, 0, z), "stainless")],
+                [("機殼與定子", "110 框，定子鐵芯與繞組壓在機殼內", 1, (0, 0, 0)), ("後蓋", "煞車與編碼器罩", 1, (0, -320, 0)), [("動力接頭", "U、V、W、PE", 1, (0, 0, 30)), ("編碼器／煞車接頭", "", 1, (0, 0, 30))]], m_in)
+    A.comp("行星減速機", "drive", gbox, "gearbox", mirror=True, mass=5.5, src="採購",
            spec="直結行星減速機 PLE90，減速比 25:1，額定輸出 70 N·m，輸出軸 Ø30", dims={"法蘭": "104×104", "本體": "Ø92×112", "減速比": "25:1"})
-    A.comp("無刷伺服馬達", "drive", [(move(body, x, 0, z), "darkgrey"), (move(enc, x, 0, z), "anoblue"), (move(conn, x, 0, z), "stainless")], "motor", mirror=True,
+    A.comp("無刷伺服馬達", "drive", mot, "motor", mirror=True,
            mass=6.2, src="採購", spec="48 V 1 kW 無刷伺服，3000 rpm／3.2 N·m，110 框，含編碼器與斷電煞車", dims={"框號": 110, "長": 150, "額定": "1 kW／3.2 N·m"})
     for s, m in (("l", 1), ("r", -1)):
         A.port(f"motor_{s}_pwr", (x + 20, m * (y0 - 30), z + 80))
@@ -309,7 +329,12 @@ def actuator_pieces():
     body = cut(body, cyl((0, -8, 0), (0, 1, 0), 4, 16))
     motor = fuse(cyl((16, 0, 46), (1, 0, 0), 22, 96), cyl((112, 0, 46), (1, 0, 0), 14, 8))
     rod = fuse(cyl((178, 0, 0), (1, 0, 0), 8, ln - 190), cut(cyl((ln, -7, 0), (0, 1, 0), 11, 14), cyl((ln, -8, 0), (0, 1, 0), 4, 16)), cyl((ln - 14, 0, 0), (1, 0, 0), 9, 6))
-    return [(body, "alucast"), (motor, "anoblack"), (rod, "stainless")], math.degrees(math.atan2(33, 255))
+    side = (0, -70, 0)                                 # 內部零件往側面拉開（示意，不進 3D 模型）
+    inside = [("導螺桿", "梯形螺紋 Tr12×3", 1, cyl((62, 0, 0), (1, 0, 0), 6, 112), side), ("螺帽", "銅合金，帶動內管", 1, cyl((122, 0, 0), (1, 0, 0), 12, 16), side),
+              ("減速齒輪組", "三級正齒輪", 1, compound(cyl((22, 0, 0), (1, 0, 0), 18, 8), cyl((22, 0, 26), (1, 0, 0), 9, 8), cyl((22, 0, 46), (1, 0, 0), 6, 8)), side),
+              ("螺桿軸承", "止推軸承", 1, cut(cyl((50, 0, 0), (1, 0, 0), 13, 8), cyl((49, 0, 0), (1, 0, 0), 6, 10)), side),
+              ("極限開關", "收合／伸出各一", 2, compound(box(66, 78, -4, 4, 9, 15), box(150, 162, -4, 4, 9, 15)), (0, -70, 20))]
+    return named([(body, "alucast"), (motor, "anoblack"), (rod, "stainless")], [("本體", "齒輪箱、外管與後叉頭", 1, (0, 0, 0)), ("直流馬達", "24 V", 1, (0, 0, 46)), ("推桿內管", "不鏽鋼 Ø16，前叉頭", 1, (90, 0, 0))], inside), math.degrees(math.atan2(33, 255))
 
 
 def build_lift(A):

@@ -18,6 +18,7 @@ from cadquery import Vector as V
 
 import chassis as C
 import machine as M
+from models import MODELS
 from draw import VIEWS, bounds, hlr, proj
 from geo import LAYERS, compound
 from sheet import A3, SCALES, Sheet, fmt
@@ -77,13 +78,26 @@ def ga(v, A):
     # 等角
     iso = hlr(comp, *VIEWS["iso"])[0]
     b = bounds(iso)
-    si, ix, iy = 0.082, 318, 86
-    S.view(iso, lambda x: ix + (x - (b[0] + b[2]) / 2) * si, lambda y: iy - (y - (b[1] + b[3]) / 2) * si, 0.15)
-    S.text(ix, iy + (b[3] - b[1]) / 2 * si + 7, "等角圖  ISOMETRIC", 3.0, "middle", 600)
+    si, ix, iy = 0.078, 322, 80
+    gx = lambda x: ix + (x - (b[0] + b[2]) / 2) * si
+    gy = lambda y: iy - (y - (b[1] + b[3]) / 2) * si
+    S.view(iso, gx, gy, 0.15)
+    S.text(ix, iy + (b[3] - b[1]) / 2 * si + 7, "等角圖  ISOMETRIC（圈號 = 組裝層）", 3.0, "middle", 600)
+    anchor = dict(ANCHOR, power="eng_0" if v == "D" else "bm_1")
+    pts = []
+    for lid, zh, en in LAYERS:
+        if lid in anchor:
+            bb = next(p for p in A.parts if p["id"] == anchor[lid])["shape"].BoundingBox()
+            px, py = proj((bb.center.x, bb.ymin, bb.center.z), *VIEWS["iso"])
+            pts.append((gx(px), gy(py), LIDX[lid]))
+    S.balloons(pts, (gx(b[0]), gy(b[3]) + 4, gx(b[2]), gy(b[1]) - 4))
     rows = [["整備質量", f"{sim['mass_kg']:.0f} kg（估）"], ["重心 x／z", f"{sim['cg'][0]:.0f}／{sim['cg'][2]:.0f} mm"], ["履帶", f"寬 {C.BELT_W:.0f}、節距 {C.PITCH:.1f}×{C.N_LUG}"],
             ["可攀越垂直高度", f"{C.IDLER_Z} mm（惰輪軸心）"], ["車腹離地", f"行走 135／割草 {C.DECK_Z0} mm"], ["最高速度", f"{sim['v_max']:.2f} m/s"],
             ["割草寬度／高度", f"{C.CUT_W}／{C.CUT_H_MIN}~{C.CUT_H_MAX} mm"], ["行走驅動", "48 V 1 kW ×2，25:1"]]
-    S.table(308, 160, [34, 68], rows, 5.0, 2.4, head=["項目", "數值"])
+    y = S.table(308, 146, [34, 68], rows, 4.6, 2.3, head=["項目", "數值"])
+    lz = [f"{LIDX[lid]}　{zh}" for lid, zh, en in LAYERS]
+    half = (len(lz) + 1) // 2
+    S.table(308, y + 3, [51, 51], [[lz[i], lz[i + half] if i + half < len(lz) else ""] for i in range(half)], 4.2, 2.2, head=["圈號　組裝層", "（各層組立圖 R-L01 起）"])
     add_page(S, f"{M.NAMES[v]} 總組立圖", f"R-{v}01", "1 : 10", sub=M.NAMES[v], notes=[
         "註：1. 本圖為概念設計的參考圖；質量與重心為各組件估重加總，不是實秤值。圖示割草高度 80 mm。",
         "　　2. 紅色一點鏈線為刀片迴轉範圍；紅色十字為估計重心。線束與油管為示意走線。"])
@@ -161,6 +175,65 @@ def bom_pages(cats, order, num):
         add_page(S, "零件表", f"R-B{i + 1:02d}", notes=["註：數量以組件為單位；單重為估計值。來源「採購」者為市售件，圖面為外形圖；「加工」者需依零件圖製作。"])
 
 
+# ------------------------------------------------------------------ 採購件對應型號表
+def models_page(cats, order, num):
+    rows = []
+    for bom in order:
+        c = next(cat[bom] for cat in cats.values() if bom in cat)
+        if c["src"] == "採購" and c["layer"] != "harness":
+            mk, mm, st, fit_ = MODELS.get(bom, ("—", "—", "未選定", "—"))
+            rows.append([num[bom], bom, mk, mm, st, fit_])
+    per = 36
+    for i in range(0, len(rows), per):
+        S = Sheet()
+        n = (len(rows) + per - 1) // per
+        S.text(14, 19, "採購件對應型號表  PURCHASED PARTS" + (f"（{i // per + 1}／{n}）" if n > 1 else ""), 3.4, weight=700)
+        S.table(14, 23, [15, 54, 40, 150, 52, 81], rows[i:i + per], 4.75, 2.2, head=["件號", "名稱", "廠牌", "對應型號／規格", "查證", "與圖面外形"])
+        add_page(S, "採購件對應型號表", f"R-B{9 - n + i // per + 1:02d}", notes=[
+            "註：「已查證」＝上網核對過型號存在且主要規格相符；「未查證」＝依手邊資料，下單前要對型錄；「未選定」＝只有規格。線束（電線、接頭）依線束表的規格採購。",
+            "　　「不符」的組件，圖面外形還是原本的概念外形，下一版要依型錄改 3D 模型；改完要重跑干涉檢查與重心。"])
+
+
+# ------------------------------------------------------------------ 各層組立圖（件號圈＋清單）
+def layer_pages(asms, cats, num):
+    """每個組裝層一張：等角圖上每種組件一個件號圈，旁邊列清單。兩款不一樣的層（動力、電池）各出一張。透明上蓋不畫，才看得到箱內。"""
+    N, X = VIEWS["iso"]
+    for lid, zh, en in LAYERS:
+        if lid == "harness":
+            continue
+        names = {v: [b for b, c in cats[v].items() if c["layer"] == lid] for v in "DE"}
+        both = names["D"] == names["E"]
+        for v in (["E"] if both else ["D", "E"]):
+            A = asms[v]
+            ps = [p for p in A.parts if p["layer"] == lid and not p.get("internal") and p["mat"] != "clear"]
+            if not ps:
+                continue
+            S = Sheet()
+            lines = hlr(compound(*[p["shape"] for p in ps]), N, X)[0]
+            b = bounds(lines)
+            ax, ay, aw, ah = 46, 34, 196, 192
+            s = min(aw / (b[2] - b[0]), ah / (b[3] - b[1])) * 0.9
+            cx, cy = ax + aw / 2, ay + ah / 2
+            fx = lambda x: cx + (x - (b[0] + b[2]) / 2) * s
+            fy = lambda y: cy - (y - (b[1] + b[3]) / 2) * s
+            S.view(lines, fx, fy, 0.15)
+            pts, rows = [], []
+            for bom in names[v]:
+                c = cats[v][bom]
+                grp = [p for p in ps if p["bom"] == bom]
+                ctr = compound(*[p["shape"] for p in grp if p["inst"] == grp[0]["inst"]]).Center()
+                px, py = proj((ctr.x, ctr.y, ctr.z), N, X)
+                k = num[bom].split("-")[1]
+                pts.append((fx(px), fy(py), k))
+                rows.append([k, num[bom], bom, str(c["qty"]), c["src"], f"R-P{num[bom]}"])
+            S.balloons(pts, (ax, ay + 4, ax + aw, ay + ah - 4), 3.4, pitch=9.5)
+            name = M.NAMES[v] if not both else "柴油款／電動款共用"
+            S.text(cx, 20, f"{zh} 組立圖  {en}（等角，約 1 : {1 / s:.1f}）", 3.2, "middle", 700)
+            S.table(268, 18, [9, 14, 70, 11, 12, 22], rows, 4.6, 2.3, head=["圈", "件號", "名稱", "數量", "來源", "零件圖"], aligns=["start", "start", "start", "end"])
+            add_page(S, f"{zh} 組立圖", f"R-L{LIDX[lid]:02d}" + ("" if both else v), "NTS", sub=name,
+                     notes=["註：圈號是件號的後兩碼；各組件的外形與組成見零件圖 R-P 系列。" + ("電控箱的透明上蓋未畫出。" if lid == "ctrl" else "")])
+
+
 # ------------------------------------------------------------------ 零件圖（一頁一件）
 def part_page(c, no, qty):
     S = Sheet()
@@ -203,6 +276,50 @@ def part_page(c, no, qty):
     S.wrap(px, y + 12, c["spec"] or "—", pw, 2.5)
     note = "採購件：本圖為外形與安裝介面示意，實際尺寸以選定型號的型錄為準。" if c["src"] == "採購" else "未標註尺寸依 CAD 模型（STEP）；一般公差 ±0.5，孔位 ±0.2。"
     add_page(S, c["bom"], f"R-P{no}", sname, notes=["註：" + note])
+
+
+# ------------------------------------------------------------------ 組成圖（分解等角＋件號圈＋清單）
+def sub_page(c, no):
+    """由多個零件組成的組件各一張：把組成零件拉開畫成分解等角圖，每種零件一個件號圈，右邊列清單。"""
+    subs = c["sub"]
+    S = Sheet()
+    N, X = VIEWS["iso"]
+    ctr = compound(*[u["shape"] for u in subs]).Center()
+    moved = []
+    for u in subs:
+        ex = u["ex"]
+        if ex is None:                                      # 沒指定位移：由組件中心往外推開
+            cu = u["shape"].Center()
+            ex = ((cu.x - ctr.x) * 0.9, (cu.y - ctr.y) * 0.9, (cu.z - ctr.z) * 0.9)
+        moved.append(u["shape"].translate(V(*ex)))
+    lines = hlr(compound(*moved), N, X)[0]
+    b = bounds(lines)
+    ax, ay, aw, ah = 34, 30, 206, 208
+    s = min(aw / (b[2] - b[0]), ah / (b[3] - b[1]), 2.0) * 0.92
+    cx, cy = ax + aw / 2, ay + ah / 2
+    fx = lambda x: cx + (x - (b[0] + b[2]) / 2) * s
+    fy = lambda y: cy - (y - (b[1] + b[3]) / 2) * s
+    S.view(lines, fx, fy, 0.16)
+    pts, rows = [], []
+    for i, (u, m) in enumerate(zip(subs, moved)):
+        cu = m.Center()
+        px, py = proj((cu.x, cu.y, cu.z), N, X)
+        pts.append((fx(px), fy(py), f"{i + 1:02d}"))
+        rows.append([f"{i + 1:02d}", u["name"], str(u["qty"]), u["spec"]])
+    S.balloons(pts, (ax, ay + 2, ax + aw, ay + ah - 2), 3.3, pitch=8.6)
+    S.text(cx, 20, f"{c['bom']} 組成圖（分解等角，約 {'1 : ' + fmt(1 / s) if s < 1 else fmt(s) + ' : 1'}）", 3.2, "middle", 700)
+    px0, pw = 266, 140
+    y = 16
+    if c.get("model"):
+        mk, mm, st = c["model"]
+        y = S.table(px0, y, [28, pw - 28], [["件號", no], ["廠牌", mk], ["查證", st]], 4.6, 2.3)
+        S.text(px0, y + 6, "對應型號／規格", 2.4, weight=700)
+        y += 9.5 + S.wrap(px0, y + 10.5, mm, pw, 2.3) - 3
+    else:
+        y = S.table(px0, y, [28, pw - 28], [["件號", no], ["來源", c["src"]]], 4.6, 2.3)
+    y = S.table(px0, y + 5, [9, 50, 11, pw - 70], rows, 4.5, 2.25, head=["圈", "組成零件", "數量", "規格"], aligns=["start", "start", "end"])
+    S.wrap(px0, y + 7, c["spec"] or "", pw, 2.3, col="#333")
+    add_page(S, f"{c['bom']} 組成圖", f"R-P{no}A", "NTS", notes=["註：" + ("採購件。內部構造依這類產品的一般做法繪製，用來說明組成與維修時的拆裝順序，不是原廠內部圖；外形與安裝尺寸以選定型號的型錄為準。" if c["src"] == "採購" else "圈號對應右表；各零件的尺寸見零件圖。")])
 
 
 # ------------------------------------------------------------------ 線束表
@@ -293,11 +410,22 @@ def cover():
     S.text(20, 44, "設計圖冊 — 柴油款 TANK600-RD／電動款 TANK600-RE", 4.4, col="#333")
     S.wrap(20, 52, "由 TANK600 履帶式遙控割草機改為可自主巡航並跨越沙崙越野賽道七關的競賽版。本圖冊為概念設計的參考圖：尺寸、質量與零件選型為設計值或估計值，下單與製造前須以實際型錄與強度計算確認。", 250, 2.7, col="#333")
     embed(S, "1_both", 290, 14, 116)
-    rows = [[str(i + 2), p["no"], p["title"]] for i, p in enumerate(PAGES)]
-    per = math.ceil(len(rows) / 4)                       # 四欄：三欄排到 100 張以上會壓到標題欄
+    cap = 4 * 30                                         # 封面放得下的列數（四欄 × 30 列）；放不下的接到下一頁「圖紙目錄（續）」
+    extra = len(PAGES) > cap
+    rows = [[str(i + (3 if extra else 2)), p["no"], p["title"]] for i, p in enumerate(PAGES)]
+    first = rows[:cap] if extra else rows
+    per = min(30, math.ceil(len(first) / 4))
     for k in range(4):
-        S.table(20 + 97 * k, 86, [10, 22, 63], rows[k * per:(k + 1) * per], 4.2, 2.1, head=["頁", "圖號", "圖名"], zebra=False)
+        S.table(20 + 97 * k, 86, [10, 22, 63], first[k * per:(k + 1) * per], 4.2, 2.1, head=["頁", "圖號", "圖名"], zebra=False)
     PAGES.insert(0, dict(S=S, title="封面與圖紙目錄", no="R-000", scale="—", notes=(), sub=""))
+    if extra:
+        S2 = Sheet()
+        S2.text(14, 19, "圖紙目錄（續）", 3.4, weight=700)
+        rest = rows[cap:]
+        per = math.ceil(len(rest) / 4)
+        for k in range(4):
+            S2.table(20 + 97 * k, 24, [10, 22, 63], rest[k * per:(k + 1) * per], 4.2, 2.1, head=["頁", "圖號", "圖名"], zebra=False)
+        PAGES.insert(1, dict(S=S2, title="圖紙目錄（續）", no="R-000B", scale="—", notes=(), sub=""))
 
 
 # ------------------------------------------------------------------ 主流程
@@ -311,13 +439,21 @@ def main():
         ga(v, asms[v])
         exploded(v, asms[v])
     bom_pages(cats, order, num)
+    models_page(cats, order, num)
+    for cat in cats.values():                              # 組成圖右上角要印對應型號
+        for bom, c in cat.items():
+            c["model"] = MODELS.get(bom, ("", "", "", ""))[:3] if bom in MODELS else None
+    layer_pages(asms, cats, num)
     plist = [b for b in order if next(c[b] for c in cats.values() if b in c)["layer"] != "harness"]
-    for b in (plist[:6] if quick else plist):
+    pick = plist[:3] + [b for b in plist if any(k in b for k in ("Jetson", "慣性", "行星", "伺服馬達", "電動推桿", "後面板"))]     # --quick：前幾件＋幾個有組成圖的
+    for b in (pick if quick else plist):
         c = next(cat[b] for cat in cats.values() if b in cat)
         part_page(c, num[b], [cats[v][b]["qty"] if b in cats[v] else "—" for v in "DE"])
+        if c.get("sub") and len(c["sub"]) > 1:
+            sub_page(c, num[b])
     harness_page(asms)
     import schematics
-    schematics.pages(add_page, asms)
+    schematics.pages(add_page, asms, num)
     compare_page()
     course_page()
     cover()

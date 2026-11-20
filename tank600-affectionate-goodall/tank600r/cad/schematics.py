@@ -265,12 +265,14 @@ def engine_parts():
     return ext + G.internals()
 
 
-def engine_outline():
+def engine_outline(num):
+    """引擎外形三視圖（1 : 5）＋等角圖。等角圖上每個組件一個件號圈，右邊列清單。"""
     S = Sheet()
-    pieces = G.long_block() + G.oil_parts() + G.fuel_tank()[0] + G.air_cleaner() + G.muffler() + G.injection() + G.starter() + G.fuel_filter() + G.regulator() + G.hoses()
-    comp = compound(*[s for s, _ in pieces])
+    groups = [("柴油引擎本體 DV360", G.long_block() + G.oil_parts()), ("柴油油箱 3.5 L", G.fuel_tank()[0]), ("空氣濾清器", G.air_cleaner()), ("消音器", G.muffler()), ("噴射泵與噴油器", G.injection()),
+              ("啟動馬達", G.starter()), ("燃油濾清器", G.fuel_filter()), ("整流調壓器", G.regulator()), ("燃油管與回油管", G.hoses())]
+    comp = compound(*[s for _, ps in groups for s, _ in ps])
     bb = comp.BoundingBox()
-    s = 0.25
+    s = 0.2                                            # 原本 0.25（1 : 4），俯視圖會超出圖框上緣
     x0, yb = 40, 226
     fx = lambda x: x0 + (x - bb.xmin) * s
     fz = lambda z: yb - (z - bb.zmin) * s
@@ -292,8 +294,27 @@ def engine_outline():
     S.circle(fx(0), fy(0), 3, 0.2, "none", "#c4101a")
     for (tx, ty, t) in ((x0 + bb.xlen * s / 2, yb + 16, "側視（汽缸朝右）"), (x0 + bb.xlen * s / 2, yt_b - bb.ylen * s - 12, "俯視"), (xr + bb.ylen * s / 2, yb + 16, "前視（由汽缸頭側看）")):
         S.text(tx, ty, t, 2.6, "middle", 600)
-    y = S.table(300, 18, [34, 76], [[k, val] for k, val in G.SPEC.items()], 5.4, 2.35, head=["項目", "規格"])
-    S.wrap(300, y + 6, "安裝：底面 4×Ø11 孔（236×236），以 M10 螺栓鎖在刀盤頂板；曲軸下端 Ø25 出力軸穿過刀盤直結刀座。油箱、空氣濾清器、消音器、啟動馬達皆裝在引擎本體上，整顆引擎隨刀盤升降。", 110, 2.4, col="#333")
+    # 等角圖＋件號圈
+    N, X = VIEWS["iso"]
+    iso = hlr(comp, N, X)[0]
+    b = bounds(iso)
+    bx0, by0, bx1, by1 = 186, 24, 280, 122
+    si = min((bx1 - bx0) / (b[2] - b[0]), (by1 - by0) / (b[3] - b[1]))
+    gx = lambda x: (bx0 + bx1) / 2 + (x - (b[0] + b[2]) / 2) * si
+    gy = lambda y: (by0 + by1) / 2 - (y - (b[1] + b[3]) / 2) * si
+    S.view(iso, gx, gy, 0.14)
+    pts, rows = [], []
+    for name, ps in groups:
+        c = compound(*[sh for sh, _ in ps]).Center()
+        px, py = proj((c.x, c.y, c.z), N, X)
+        k = num[name].split("-")[1]
+        pts.append((gx(px), gy(py), k))
+        rows.append([k, num[name], name, f"R-P{num[name]}"])
+    S.balloons(pts, (bx0, by0 + 4, bx1, by1 - 4), 3.2, pitch=9.0, out=6.0)
+    S.text((bx0 + bx1) / 2, by1 + 9, "等角（不按比例；圈號是件號後兩碼）", 2.4, "middle", col="#555")
+    y = S.table(300, 18, [34, 76], [[k, val] for k, val in G.SPEC.items()], 4.5, 2.25, head=["項目", "規格"])
+    y = S.table(300, y + 4, [9, 15, 62, 24], rows, 4.5, 2.25, head=["圈", "件號", "名稱", "零件圖"])
+    S.wrap(300, y + 6, "安裝：底面 4×Ø11 孔（236×236），以 M10 螺栓鎖在刀盤頂板；曲軸下端 Ø25 出力軸穿過刀盤直結刀座。油箱、空氣濾清器、消音器、啟動馬達皆裝在引擎本體上，整顆引擎隨刀盤升降。", 110, 2.3, col="#333")
     return S, ["註：DV360 為本專案的概念設計引擎，參數依 5.5 kW 級單缸氣冷直噴柴油機的常見比例訂定，不是特定市售機型。出力、油耗需經實機測試確認。"]
 
 
@@ -392,7 +413,7 @@ def iec_pages(add_page, v, k):
             add_page(S, title + (f"（{i + 1}／{len(pgs)}）" if len(pgs) > 1 else ""), f"R-C{k}{n}", sub=M.NAMES[v], notes=notes)
 
 
-def pages(add_page, asms):
+def pages(add_page, asms, num):
     for i, v in enumerate("DE"):
         S, notes = circuit(v)
         add_page(S, f"電路圖 {M.NAMES[v]}", f"R-C0{i + 1}", sub=M.NAMES[v], notes=notes)
@@ -400,8 +421,8 @@ def pages(add_page, asms):
         iec_pages(add_page, v, i + 1)
     S, notes = fuel()
     add_page(S, "油路圖（燃油與潤滑）", "R-F01", sub=M.NAMES["D"], notes=notes)
-    S, notes = engine_outline()
-    add_page(S, "DV360 柴油引擎外形圖", "R-G01", "1 : 4", sub=M.NAMES["D"], notes=notes)
+    S, notes = engine_outline(num)
+    add_page(S, "DV360 柴油引擎外形圖", "R-G01", "1 : 5", sub=M.NAMES["D"], notes=notes)
     for kind in "AB":
         S, title, no, notes = engine_section(kind)
         add_page(S, title, no, "1 : 2.5", sub=M.NAMES["D"], notes=notes)

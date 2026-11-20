@@ -69,7 +69,7 @@ def compound(parts, moved=False):
 def ga():
     S, s = Sheet(), 0.125
     comp = compound(STD)
-    xc, yg, yt, xf = 96, 236, 96, 250
+    xc, yg, yt, xf = 96, 228, 92, 250                    # yg：地面線。原本 236，前視圖下方第二道尺寸會被標題欄蓋住
     fx = lambda x: xc + x * s
     fz = lambda z: yg - z * s
     S.view(hlr(comp, *VIEWS["side"])[0], fx, fz)
@@ -98,13 +98,22 @@ def ga():
     S.text(xf, fz(T.H_TOTAL) - 5, "前視圖  FRONT", 3.0, "middle", 600)
     iso = hlr(comp, *VIEWS["iso"])[0]
     b = bounds(iso)
-    si, ix, iy = 0.1, 340, 88
-    S.view(iso, lambda x: ix + (x - (b[0] + b[2]) / 2) * si, lambda y: iy - (y - (b[1] + b[3]) / 2) * si, 0.15)
-    S.text(ix, iy + (b[3] - b[1]) / 2 * si + 7, "等角圖  ISOMETRIC", 3.0, "middle", 600)
+    si, ix, iy = 0.088, 340, 80
+    gx = lambda x: ix + (x - (b[0] + b[2]) / 2) * si
+    gy = lambda y: iy - (y - (b[1] + b[3]) / 2) * si
+    S.view(iso, gx, gy, 0.15)
+    S.text(ix, iy + (b[3] - b[1]) / 2 * si + 7, "等角圖  ISOMETRIC（圈號 = 組裝層）", 3.0, "middle", 600)
+    pts = []
+    for lid, zh, en in T.LAYERS:                           # 件號圈：每個組裝層指到該層第一個零件
+        bb = next(p for p in STD if p["layer"] == lid)["shape"].BoundingBox()
+        px, py = proj((bb.center.x, bb.ymin, bb.center.z), *VIEWS["iso"])
+        pts.append((gx(px), gy(py), LIDX[lid]))
+    S.balloons(pts, (gx(b[0]), gy(b[3]) + 6, gx(b[2]), gy(b[1]) - 6))
+    S.table(318, 196, [9, 52, 25], [[str(LIDX[lid]), zh, f"T-L{LIDX[lid]:02d}"] for lid, zh, en in T.LAYERS], 4.2, 2.2, head=["圈號", "組裝層", "組立圖"])
     sim = T.sim_params(STD)
     rows = [["外形 長×寬×高", f"{T.L_TOTAL} × {T.W_TOTAL} × {T.H_TOTAL} mm（規格書）"], ["機重", f"{T.MASS_KG} kg（規格書）"], ["估計重心 x／z", f"{sim['cg'][0]:.0f}／{sim['cg'][2]:.0f} mm"],
             ["引擎", "LONCIN 7.5 HP，手拉＋電啟動"], ["割草寬度／高度", f"{T.CUT_W}／{T.CUT_H_MIN}–{T.CUT_H_MAX} mm"], ["行走", "24 V 350 W 無刷馬達 ×2，0–5 km/h，爬坡 45°"], ["遙控距離", "500 m"]]
-    S.table(296, 142, [32, 80], rows, 5.0, 2.2, head=["項目", "數值"])
+    S.table(308, 132, [30, 70], rows, 5.0, 2.2, head=["項目", "數值"])        # 靠右放：前視圖右上角的操作桿會伸到 x = 305
     add_page(S, "總組立三視圖", "T-A01", "1 : 8", [GEN, "　　紅色一點鏈線是刀片迴轉範圍。規格書給的尺寸不加括號；括號內的說明是由照片推定的位置。"])
 
 

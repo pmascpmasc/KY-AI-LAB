@@ -37,15 +37,15 @@ def git_file(path):
     return subprocess.run(["git", "-C", str(REPO), "show", f"{KY_REF}:{path}"], check=True, capture_output=True).stdout
 
 
-def cells(pdf):
-    """封面目錄：把每一行用兩個以上的空白切成格子。"""
-    text = subprocess.run(["pdftotext", "-f", "1", "-l", "1", "-layout", str(pdf), "-"], check=True, capture_output=True, text=True).stdout
+def cells(pdf, last=1):
+    """封面目錄（目錄太長時接到第 2 頁）：把每一行用兩個以上的空白切成格子。"""
+    text = subprocess.run(["pdftotext", "-f", "1", "-l", str(last), "-layout", str(pdf), "-"], check=True, capture_output=True, text=True).stdout
     return [[c for c in re.split(r"\s{2,}", line.strip()) if c] for line in text.splitlines()]
 
 
 def titles_r(pdf):       # 頁 圖號 圖名（三欄並排）
     out = {1: ("R-000", "封面與圖紙目錄")}
-    for row in cells(pdf):
+    for row in cells(pdf, 2):
         for i in range(len(row) - 2):
             if row[i].isdigit() and re.fullmatch(r"R-[A-Z0-9-]+", row[i + 1]):
                 out[int(row[i])] = (row[i + 1], row[i + 2])

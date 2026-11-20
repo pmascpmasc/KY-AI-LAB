@@ -167,6 +167,48 @@ LAYERS = [
 ]
 
 
+class Pieces(list):
+    """組件的實體清單 [(形狀, 材質鍵), ...]，另外帶 sub：這個組件由哪些零件組成（給「組成圖」畫分解圖、件號圈與清單）。"""
+    sub = None
+
+
+def named(pieces, subs, extra=()):
+    """幫組件的每個實體取名字，回傳帶 sub 的 Pieces。
+
+    subs 和 pieces 一一對應，每一項是 "名稱"、("名稱", "規格")、("名稱", "規格", 數量)、None（不列出），
+    或一串這樣的項目——對應那個實體裡的各個 solid（依建立順序）。名稱相同的合併成一列，數量相加。
+    另可在項目最後加一個 3 元組當分解位移 (dx, dy, dz)；不給就由組件中心往外推開。
+    extra = [(名稱, 規格, 數量, 形狀[, 位移])]：只畫在組成圖上的內部零件（不進 3D 模型，外形與質量不變）。"""
+    out, idx = Pieces(pieces), {}
+
+    def add(item, shape):
+        if item is None:
+            return
+        item = (item,) if isinstance(item, str) else tuple(item)
+        ex = item[-1] if isinstance(item[-1], tuple) else None
+        item = item[:-1] if ex is not None else item
+        name, spec, qty = item[0], (item[1] if len(item) > 1 else ""), (item[2] if len(item) > 2 else 1)
+        if name in idx:
+            idx[name]["shapes"].append(shape)
+            idx[name]["qty"] += qty
+        else:
+            idx[name] = dict(name=name, spec=spec, qty=qty, shapes=[shape], ex=ex)
+
+    assert len(subs) == len(pieces), (len(subs), len(pieces))
+    for (shape, _), item in zip(pieces, subs):
+        if isinstance(item, list):
+            solids = shape.Solids()
+            assert len(solids) == len(item), (len(solids), [i if isinstance(i, str) else i and i[0] for i in item])
+            for sol, it in zip(solids, item):
+                add(it, sol)
+        else:
+            add(item, shape)
+    for it in extra:
+        add((it[0], it[1], it[2]) + ((it[4],) if len(it) > 4 else ()), it[3])
+    out.sub = [dict(s, shape=compound(*s.pop("shapes"))) for s in idx.values()]
+    return out
+
+
 class Asm:
     """一台車的零件清單。comp() 登錄一個組件（可由多個不同材質的實體組成）。"""
 
@@ -177,10 +219,11 @@ class Asm:
         self.ports = {}      # 接線端子：名稱 -> 全域座標
         self.wires = []      # 線束清單（設計圖冊的線束表用）
 
-    def comp(self, bom, layer, pieces, key, at=None, qty=1, mass=0.0, src="加工", spec="", dims=None, mirror=False, ex=None, rides=False):
+    def comp(self, bom, layer, pieces, key, at=None, qty=1, mass=0.0, src="加工", spec="", dims=None, mirror=False, ex=None, rides=False, model=""):
         """pieces = [(本地形狀, 材質鍵), ...]；at = dict(pos, rz, ry, rx) 放到全域；mirror=True 另加右側鏡射件。"""
         at = at or {}
-        cat = self.catalog.setdefault(bom, dict(bom=bom, layer=layer, pieces=pieces, src=src, spec=spec, dims=dims or {}, mass=mass, qty=0, key=key))
+        cat = self.catalog.setdefault(bom, dict(bom=bom, layer=layer, pieces=pieces, src=src, spec=spec, dims=dims or {}, mass=mass, qty=0, key=key,
+                                                sub=getattr(pieces, "sub", None), model=model))     # model = 對應的市售型號；sub = 組成零件
         for side in (("_l", False), ("_r", True)) if mirror else (("", False),):
             inst = key + side[0]
             cat["qty"] += qty

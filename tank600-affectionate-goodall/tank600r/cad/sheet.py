@@ -5,6 +5,8 @@ A3 = (420, 297)
 FONT = "'Noto Sans TC','WenQuanYi Zen Hei','PingFang TC','Microsoft JhengHei',sans-serif"
 DATE = "2026-11-12"
 PROJECT = "TANK600-R 自主越障割草機"
+DIM = "#1f4e8c"    # 尺寸線與尺寸數字：藍（標示方式比照 KY ROVER-01 圖冊）
+CALL = "#c9541c"   # 件號圈、引線與引線文字：橘
 FS = 1.25          # 字級倍率：圖上所有文字放大（原本內文 2.3 mm，印成 A3 太小）。表格列高、折行寬度、引線長度跟著放大
 SCALES = [(5, "5 : 1"), (2, "2 : 1"), (1, "1 : 1"), (0.5, "1 : 2"), (0.2, "1 : 5"), (0.1, "1 : 10"), (0.05, "1 : 20")]
 
@@ -80,47 +82,67 @@ class Sheet:
     def dim_h(self, x1, x2, y_obj, y_dim, label, size=2.8):
         s = 1 if y_dim > y_obj else -1
         for x in (x1, x2):
-            self.line(x, y_obj + s * 1.2, x, y_dim + s * 1.5)
-        self.line(x1, y_dim, x2, y_dim)
+            self.line(x, y_obj + s * 1.2, x, y_dim + s * 1.5, col=DIM)
+        self.line(x1, y_dim, x2, y_dim, 0.16, col=DIM)
         if abs(x2 - x1) > 6:
-            self.arrow(min(x1, x2), y_dim, 180)
-            self.arrow(max(x1, x2), y_dim, 0)
-            self.text((x1 + x2) / 2, y_dim - 1.0, label, size, "middle")
+            self.arrow(min(x1, x2), y_dim, 180, DIM)
+            self.arrow(max(x1, x2), y_dim, 0, DIM)
+            self.text((x1 + x2) / 2, y_dim - 1.0, label, size, "middle", col=DIM)
         else:                                               # 太窄：箭頭朝內、數字放外側
-            self.arrow(min(x1, x2), y_dim, 0)
-            self.arrow(max(x1, x2), y_dim, 180)
-            self.line(min(x1, x2) - 5, y_dim, max(x1, x2) + 5, y_dim)
-            self.text(max(x1, x2) + 6, y_dim + 1.0, label, size)
+            self.arrow(min(x1, x2), y_dim, 0, DIM)
+            self.arrow(max(x1, x2), y_dim, 180, DIM)
+            self.line(min(x1, x2) - 5, y_dim, max(x1, x2) + 5, y_dim, 0.16, col=DIM)
+            self.text(max(x1, x2) + 6, y_dim + 1.0, label, size, col=DIM)
 
     def dim_v(self, y1, y2, x_obj, x_dim, label, size=2.8):
         s = 1 if x_dim > x_obj else -1
         for y in (y1, y2):
-            self.line(x_obj + s * 1.2, y, x_dim + s * 1.5, y)
-        self.line(x_dim, y1, x_dim, y2)
+            self.line(x_obj + s * 1.2, y, x_dim + s * 1.5, y, col=DIM)
+        self.line(x_dim, y1, x_dim, y2, 0.16, col=DIM)
         lo, hi = min(y1, y2), max(y1, y2)
         if hi - lo > 6:
-            self.arrow(x_dim, lo, -90)
-            self.arrow(x_dim, hi, 90)
-            self.text(x_dim - 1.0, (y1 + y2) / 2, label, size, "middle", rot=-90)
+            self.arrow(x_dim, lo, -90, DIM)
+            self.arrow(x_dim, hi, 90, DIM)
+            self.text(x_dim - 1.0, (y1 + y2) / 2, label, size, "middle", rot=-90, col=DIM)
         else:
-            self.arrow(x_dim, lo, 90)
-            self.arrow(x_dim, hi, -90)
-            self.line(x_dim, lo - 5, x_dim, hi + 5)
-            self.text(x_dim - 1.0, lo - 6, label, size, "middle", rot=-90)
+            self.arrow(x_dim, lo, 90, DIM)
+            self.arrow(x_dim, hi, -90, DIM)
+            self.line(x_dim, lo - 5, x_dim, hi + 5, 0.16, col=DIM)
+            self.text(x_dim - 1.0, lo - 6, label, size, "middle", rot=-90, col=DIM)
 
     def leader(self, x, y, tx, ty, label, anchor="start", size=2.5):
-        self.line(x, y, tx, ty)
-        self.circle(x, y, 0.45, 0, "#111")
+        self.line(x, y, tx, ty, 0.16, col=CALL)
+        self.circle(x, y, 0.5, 0, CALL)
         w = sum(size * FS * (1.0 if ord(c) > 0x2E7F else 0.55) for c in str(label)) + 2
-        self.line(tx, ty, tx + (w if anchor == "start" else -w), ty)
-        self.text(tx + (1 if anchor == "start" else -1), ty - 1, label, size, anchor)
+        self.line(tx, ty, tx + (w if anchor == "start" else -w), ty, 0.16, col=CALL)
+        self.text(tx + (1 if anchor == "start" else -1), ty - 1, label, size, anchor, col=CALL)
 
     def balloon(self, x, y, bx, by, n, r=3.6):
         d = math.hypot(bx - x, by - y) or 1
-        self.line(x, y, bx - (bx - x) / d * r, by - (by - y) / d * r, 0.18)
-        self.circle(x, y, 0.5, 0, "#111")
-        self.circle(bx, by, r, 0.3, "#fff")
-        self.text(bx, by + r * 0.36, str(n), r * 0.95 / FS, "middle", 700)
+        self.line(x, y, bx - (bx - x) / d * r, by - (by - y) / d * r, 0.2, col=CALL)
+        self.circle(x, y, 0.55, 0, CALL)
+        self.circle(bx, by, r, 0.35, "#fff", CALL)
+        self.text(bx, by + r * 0.36, str(n), r * 0.95 / FS, "middle", 700, col=CALL)
+
+    def balloons(self, pts, box, r=3.4, pitch=9.0, out=7.0):
+        """把件號圈排在方框 box = (x0, y0, x1, y1) 的左右兩側。pts = [(x, y, 號碼)]。
+
+        靠左的點拉到左側、靠右的拉到右側，兩側各依高度排序，引線就不會互相交叉；一側排不下時把最靠中間的點移到另一側。"""
+        x0, y0, x1, y1 = box
+        cx = (x0 + x1) / 2
+        cap = max(1, int((y1 - y0) // pitch) + 1)
+        left = sorted([p for p in pts if p[0] < cx], key=lambda p: p[0])
+        right = sorted([p for p in pts if p[0] >= cx], key=lambda p: -p[0])
+        while len(left) > cap and len(right) < cap:
+            right.append(left.pop())
+        while len(right) > cap and len(left) < cap:
+            left.append(right.pop())
+        for side, sel in ((-1, left), (1, right)):
+            sel = sorted(sel, key=lambda p: p[1])
+            n = len(sel)
+            step = min(max(pitch, (y1 - y0) / max(n, 1)), 16)
+            for i, (x, y, lab) in enumerate(sel):
+                self.balloon(x, y, (x0 - out) if side < 0 else (x1 + out), (y0 + y1) / 2 + (i - (n - 1) / 2) * step, lab, r)
 
     def table(self, x, y, widths, rows, rh=4.6, size=2.3, head=None, aligns=None, zebra=True):
         """rows = [[cell, ...], ...]；以 '#' 開頭的列當分組標題。回傳表格底端 y。"""
