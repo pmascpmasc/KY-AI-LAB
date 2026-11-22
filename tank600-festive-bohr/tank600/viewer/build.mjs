@@ -4,11 +4,15 @@ import { build } from 'esbuild';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
+// 「3D 檔」分頁的 GitHub 連結指向建置時所在的分支（原始檔要在這個分支上、而且已經 push，連結才開得了）
+let branch = 'master';
+try { branch = execFileSync('git', ['-C', ROOT, 'rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' }).trim() || branch; } catch { /* 不在 git 裡就用 master */ }
 const res = await build({
   entryPoints: [resolve(ROOT, 'src/main.js')], bundle: true, format: 'esm', minify: true, write: false,
-  target: 'es2022', legalComments: 'none', loader: { '.bin': 'base64', '.jpg': 'dataurl' },
+  target: 'es2022', legalComments: 'none', define: { __SRC_BRANCH__: JSON.stringify(branch) }, loader: { '.bin': 'base64', '.jpg': 'dataurl' },
 });
 const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const font = (f) => readFileSync(resolve(ROOT, 'fonts', f)).toString('base64');

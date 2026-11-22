@@ -173,7 +173,8 @@ TANK600 原機的規格書沒有零件層級的資料，所以它的零件表只
 - **設計圖**：五本圖冊共 368 張，逐張看、拖曳與縮放，可下載整本 PDF。TANK600 原機 81 張、TANK600-RD／RE 102 張（`../tank600r/out/`）、
   KY ROVER-01 原始概念與掃描建議各 85 張（產生器在同一個 repo 的 `claude/zealous-bohr-vtbhw4` 分支）、M4 15 張。圖名取自各圖冊的目錄。
 - **3D 檔**：每台車可下載 GLB——由頁面內嵌的模型（組裝頁那一台，逐零件、含零件名稱與材質顏色）在瀏覽器裡現場轉出、包成 zip。
-  原始的 STEP、GLB、Blender 場景列出檔名、大小與在 repo 裡的路徑。
+  原始的 STEP、GLB、Blender 場景列出檔名與大小，路徑連到 GitHub 上的檔案頁（repo 是私有的，要有讀取權限才開得了）。
+  連結指向建置頁面時所在的分支（`build.mjs` 填入；KY ROVER-01 的檔案固定指向 `claude/zealous-bohr-vtbhw4`），所以原始檔要在那個分支上而且已經 push。
 
 圖檔、PDF 與原始 3D 檔不在 HTML 裡。`viewer/tools/collect_files.py` 把它們收到 `out/files/`（約 70 MB，不進版控）：
 圖冊 PDF 逐頁轉成 150 dpi 的 WebP、3D 原始檔打包成 zip，並寫出清單 `viewer/src/files_manifest.json`。

@@ -82,6 +82,8 @@ body { background: var(--paper); color: var(--ink); font-family: var(--text); ov
 .pack header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; }
 .pack .fn { font-weight: 600; word-break: break-all; }
 .pack .fn small { font-weight: 400; }
+.pack .fn a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--live); text-underline-offset: 2px; }
+.pack .fn a:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
 .pack .row { margin-top: auto; }
 
 /* 沙崙賽道測試面板 */
@@ -414,7 +416,7 @@ button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
 <section id="files" class="page" hidden aria-label="3D 檔">
   <h2>3D 檔</h2>
   <p class="lead">五台車的 3D 模型。「下載 GLB」是把這個頁面裡的模型（組裝頁看到的那一台，逐零件、含材質顏色）現場轉成 glTF 2.0 的 GLB 檔，包在 zip 裡；Blender 或系統內建的 3D 檢視器都能開。</p>
-  <p class="lead">原始檔（STEP、原始 GLB、Blender 場景）放在專案的 Git repo 裡，下表列出檔名與路徑：這個發佈平台只能附圖片與 PDF，沒辦法代管這幾種檔案。STEP 是 CAD 組立檔，用 FreeCAD、Fusion、SolidWorks 這類軟體開；.blend 要用 Blender。</p>
+  <p class="lead">原始檔（STEP、原始 GLB、Blender 場景）放在專案的 GitHub repo（pmascpmasc/000，私有）。下表每個檔名下面的路徑是連結，會在新分頁開 GitHub 上的檔案頁，從那裡下載；要用有這個 repo 讀取權限的帳號登入 GitHub 才開得了。連結指向分支，分支日後被合併或刪除就會失效。這個發佈平台只能附圖片與 PDF，沒辦法代管這幾種檔案。STEP 是 CAD 組立檔，用 FreeCAD、Fusion、SolidWorks 這類軟體開；.blend 要用 Blender。</p>
   <div id="packList"></div>
   <p class="lead">KY ROVER-01 兩個版本的原始檔只有 Blender 場景（車體加沙崙賽道），沒有 STEP。TANK600-RD、RE 的 Blender 場景是兩款車放在同一個檔案裡。所有模型都是參考設計：尺寸由參數化模型給定，質量與重心是估算值，市售零件只畫外形。</p>
 </section>
