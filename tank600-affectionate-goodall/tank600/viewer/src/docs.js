@@ -10,6 +10,16 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const BASE = 'files/';
 const CAR_OF = { std: 'std', RD: 'RD', RE: 'RE', KYC: 'KYC', KYS: 'KYS', M4: 'M4' };   // 3D 檔的包 → 組裝頁的車款
 
+// 原始檔在 GitHub 上的位置（KY-AI-LAB repo 的 main 分支）。repo 是私有的，要有讀取權限才開得了。
+// 清單裡的路徑是相對於這個模組（tank600-affectionate-goodall/）；
+// 帶「（xxx 分支）」的是 KY ROVER-01 的檔案，在 KY-AI-LAB 裡放在 ky-rover-01-snapfit/。
+const REPO_URL = 'https://github.com/pmascpmasc/KY-AI-LAB';
+const SRC_BRANCH = 'main';
+function srcLink(f) {
+  const m = /^(.*?)（(.+?) 分支）$/.exec(f.path);
+  const path = (m ? 'ky-rover-01-snapfit/' : 'tank600-affectionate-goodall/') + (m ? m[1] : f.path);
+  return `<small><a href="${REPO_URL}/blob/${SRC_BRANCH}/${esc(path)}" target="_blank" rel="noopener">${esc(path)}</a></small>`;
+}
 const HOSTED = !!window.claude?.use;      // 發佈在 claude.ai 上（有平台的下載功能）；否則是離線版
 // 存檔：發佈版要經過平台的下載功能（會先問使用者）；離線版讓瀏覽器直接下載。
 // src 是頁面旁邊的檔案路徑，或一個產生 Blob 的函式。
@@ -141,10 +151,10 @@ export function initDocs({ showCar, exportCar }) {
   setSet(MANIFEST.sets[0].id);
 
   // ---------------------------------------------------------------- 3D 檔
-  // 每台車一張卡：原始檔清單（在 repo 裡的路徑）、由頁面模型轉出的 GLB、離線版另有原始檔 zip
+  // 每台車一張卡：原始檔清單（路徑連到 GitHub 上的檔案頁）、由頁面模型轉出的 GLB、離線版另有原始檔 zip
   $('#packList').innerHTML = MANIFEST.packs.map((p) => `<article class="pack">
     <header><h3>${esc(p.name)}</h3></header>
-    <div class="tbl"><table><thead><tr><th>原始檔</th><th>大小</th><th>內容</th></tr></thead><tbody>${p.items.map((f) => `<tr><td class="fn">${esc(f.name)}<small>${esc(f.path)}</small></td><td class="num">${mb(f.size)}</td><td>${esc(f.desc)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="tbl"><table><thead><tr><th>原始檔</th><th>大小</th><th>內容</th></tr></thead><tbody>${p.items.map((f) => `<tr><td class="fn">${esc(f.name)}${srcLink(f)}</td><td class="num">${mb(f.size)}</td><td>${esc(f.desc)}</td></tr>`).join('')}</tbody></table></div>
     <div class="row">${CAR_OF[p.id] ? `<button class="primary" data-glb="${CAR_OF[p.id]}" data-name="${esc(p.zip.replace(/_(3D|blend)\.zip$/, ''))}">下載 GLB（zip）</button>` : ''}${HOSTED ? '' : `<button data-zip="${esc(p.zip)}">原始檔 zip（${mb(p.size)}）</button>`}${CAR_OF[p.id] ? `<button data-show="${CAR_OF[p.id]}">在組裝頁看這台車</button>` : ''}<span class="hint" aria-live="polite"></span></div>
   </article>`).join('');
   $('#packList').addEventListener('click', (e) => {
